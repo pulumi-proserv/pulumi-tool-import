@@ -856,8 +856,6 @@ func PatchStateWithArchiveOptions(
 	// Build field sets keyed by both full and short type.
 	// The fields file uses full type keys (aws:secretsmanager/secret:Secret),
 	// but we match state resources by short type (secret:Secret) for convenience.
-	notReadByType := buildNotReadByType(fieldsFile)
-
 	// Build provider version map: provider URN → version string.
 	providerVersions := buildProviderVersions(resourcesRaw)
 
@@ -892,127 +890,15 @@ func PatchStateWithArchiveOptions(
 	nameMap := BuildDigestNameMap(digest, moduleMappings, resourceMappings, nil, stateInfos)
 
 	result := &PatchStateResult{DigestMapped: len(nameMap)}
-	programGoals := map[string]PreviewStep{}
-	if archiveOptions.Preview != nil {
-		for _, step := range archiveOptions.Preview.Steps {
-			urn := step.URN
-			if urn == "" {
-				urn, _ = step.NewState["urn"].(string)
-			}
-			programGoals[urn] = step
+	patchOpts := newBridgedPatchOptions(fieldsFile, configSecrets, configDir, archiveOptions, providerVersions)
+	matchSource := func(_, name, _ string) providers.SourceRecord {
+		if r := nameMap[name]; r != nil {
+			return TFSource{Resource: r}
 		}
+		return nil
 	}
-
-	// Patch resources.
-	for i, raw := range resourcesRaw {
-		rMap, ok := raw.(map[string]interface{})
-		if !ok {
-			continue
-		}
-		custom, _ := rMap["custom"].(bool)
-		if !custom {
-			continue
-		}
-		urn, _ := rMap["urn"].(string)
-		resType, _ := rMap["type"].(string)
-		name := urnName(urn)
-
-		notReadFields, hasFields := notReadByType.lookup(resType)
-		if !hasFields {
-			result.NoFields++
-			continue
-		}
-
-		digResource := nameMap[name]
-		archiveRequested := resType == "aws:lambda/function:Function" && notReadFields["code"].Asset == "FileArchive"
-		archiveSourcePresent := digResource != nil && digResource.Attributes["filename"] != nil && digResource.Attributes["filename"] != ""
-		if goal, ok := programGoals[urn]; ok && goal.NewState != nil && archiveRequested && archiveSourcePresent {
-			preview := PreviewDigest{Steps: []PreviewStep{goal}}
-			paths, err := preview.LambdaArchivePaths(archiveOptions.ProjectDir)
-			if err != nil {
-				return nil, nil, err
-			}
-			path, hasPath := paths[urn]
-			if !hasPath {
-				return nil, nil, fmt.Errorf("lambda %s does not declare a local code archive in the preview; omit code from the fields file for an image/S3-based program, or wire the deployed ZIP into the program", urn)
-			}
-			resourceCopy := *digResource
-			resourceCopy.Attributes = make(map[string]interface{}, len(digResource.Attributes))
-			for key, value := range digResource.Attributes {
-				resourceCopy.Attributes[key] = value
-			}
-			resourceCopy.Attributes["filename"] = path
-			digResource = &resourceCopy
-		}
-
-		inputsRaw, _ := rMap["inputs"].(map[string]interface{})
-		outputsRaw, _ := rMap["outputs"].(map[string]interface{})
-		if inputsRaw == nil {
-			inputsRaw = map[string]interface{}{}
-		}
-		if outputsRaw == nil {
-			outputsRaw = map[string]interface{}{}
-		}
-
-		// Determine if this resource's provider suppresses falsy defaults.
-		suppressFalsy := false
-		if fieldsFile.FalsyDefaultSuppression != nil {
-			pkg := providerPackage(resType)
-			if minVersion, ok := fieldsFile.FalsyDefaultSuppression[pkg]; ok {
-				providerRef, _ := rMap["provider"].(string)
-				provVersion := lookupProviderVersion(providerRef, providerVersions)
-				if provVersion != "" && semverAtLeast(provVersion, minVersion) {
-					suppressFalsy = true
-				}
-			}
-		}
-
-		// Build field descriptors from the fields file.
-		var fields []patchFieldDescriptor
-		for pulumiField, meta := range notReadFields {
-			suppressDefault := suppressFalsy && meta.Default != nil && isFalsyDefault(meta.Default)
-			if suppressDefault {
-				result.SkippedFalsySuppressed++
-			}
-			fields = append(fields, patchFieldDescriptor{
-				PulumiName:              pulumiField,
-				TFName:                  tfNameForPulumiField(pulumiField),
-				Default:                 meta.Default,
-				HasDefault:              meta.Default != nil,
-				SuppressDefaultFallback: suppressDefault,
-				AssetType:               meta.Asset,
-				AssetKind:               meta.AssetKind,
-				ArchiveFormat:           meta.ArchiveFormat,
-				HashField:               meta.HashField,
-			})
-		}
-
-		patchResult, inputsRaw, outputsRaw, err := patchAndValidateResource(
-			urn, name, fields, inputsRaw, outputsRaw, digResource, configSecrets, configDir,
-		)
-		if err != nil {
-			return nil, nil, err
-		}
-		result.FieldsFromDigest += patchResult.fieldsFromDigest
-		result.FieldsFromDefaults += patchResult.fieldsFromDefaults
-		result.SkippedSensitive += patchResult.skippedSensitive
-		if patchResult.patched {
-			result.Patched++
-		}
-		if patchResult.deltaValidated {
-			result.DeltaValidated++
-		}
-		if patchResult.deltaFailed {
-			result.DeltaFailed++
-		}
-		if !patchResult.patched && digResource == nil {
-			result.NoMatch++
-			result.NoMatchNotes = append(result.NoMatchNotes, noMatchNote(urn, name, "the fields file"))
-		}
-
-		rMap["inputs"] = inputsRaw
-		rMap["outputs"] = outputsRaw
-		resourcesRaw[i] = rMap
+	if err := patchResources(context.Background(), resourcesRaw, newPatchRegistry(patchOpts), matchSource, result); err != nil {
+		return nil, nil, err
 	}
 
 	deployment["resources"] = resourcesRaw

@@ -15,9 +15,12 @@
 package pkg
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	"github.com/pulumi-proserv/pulumi-tool-import/pkg/providers"
 )
 
 // logicalIDFromName extracts the CFN logical ID from a Pulumi resource name,
@@ -114,104 +117,18 @@ func PatchStateFromCFN(
 		return nil, nil, fmt.Errorf("state missing resources")
 	}
 
-	notReadByType := buildNotReadByType(fieldsFile)
 	providerVersions := buildProviderVersions(resourcesRaw)
 
 	result := &PatchStateResult{DigestMapped: len(nameMapByLogicalID)}
-
-	for i, raw := range resourcesRaw {
-		rMap, ok := raw.(map[string]interface{})
-		if !ok {
-			continue
+	patchOpts := newBridgedPatchOptions(fieldsFile, configSecrets, configDir, ArchiveOptions{}, providerVersions)
+	matchSource := func(_, name, _ string) providers.SourceRecord {
+		if r := nameMapByLogicalID[logicalIDFromName(name)]; r != nil {
+			return CFNSource{Resource: r}
 		}
-		custom, _ := rMap["custom"].(bool)
-		if !custom {
-			continue
-		}
-		urn, _ := rMap["urn"].(string)
-		resType, _ := rMap["type"].(string)
-		name := urnName(urn)
-
-		notReadFields, hasFields := notReadByType.lookup(resType)
-		if !hasFields {
-			result.NoFields++
-			continue
-		}
-
-		logicalID := logicalIDFromName(name)
-		digResource := nameMapByLogicalID[logicalID]
-
-		inputsRaw, _ := rMap["inputs"].(map[string]interface{})
-		outputsRaw, _ := rMap["outputs"].(map[string]interface{})
-		if inputsRaw == nil {
-			inputsRaw = map[string]interface{}{}
-		}
-		if outputsRaw == nil {
-			outputsRaw = map[string]interface{}{}
-		}
-
-		// Determine if this resource's provider suppresses falsy defaults.
-		suppressFalsy := false
-		if fieldsFile.FalsyDefaultSuppression != nil {
-			pkgName := providerPackage(resType)
-			if minVersion, ok := fieldsFile.FalsyDefaultSuppression[pkgName]; ok {
-				providerRef, _ := rMap["provider"].(string)
-				provVersion := lookupProviderVersion(providerRef, providerVersions)
-				if provVersion != "" && semverAtLeast(provVersion, minVersion) {
-					suppressFalsy = true
-				}
-			}
-		}
-
-		// Build field descriptors from the fields file. The CFN nameMap's
-		// Attributes are keyed by Pulumi field name, so TFName is set to the
-		// Pulumi field name itself (identity), unlike PatchState which maps
-		// through pulumiToTFField.
-		var fields []patchFieldDescriptor
-		for pulumiField, meta := range notReadFields {
-			suppressDefault := suppressFalsy && meta.Default != nil && isFalsyDefault(meta.Default)
-			if suppressDefault {
-				result.SkippedFalsySuppressed++
-			}
-			fields = append(fields, patchFieldDescriptor{
-				PulumiName:              pulumiField,
-				TFName:                  pulumiField,
-				Default:                 meta.Default,
-				HasDefault:              meta.Default != nil,
-				SuppressDefaultFallback: suppressDefault,
-				AssetType:               meta.Asset,
-				AssetKind:               meta.AssetKind,
-				ArchiveFormat:           meta.ArchiveFormat,
-				HashField:               meta.HashField,
-			})
-		}
-
-		patchResult, inputsRaw, outputsRaw, err := patchAndValidateResource(
-			urn, name, fields, inputsRaw, outputsRaw, digResource, configSecrets, configDir,
-		)
-		if err != nil {
-			return nil, nil, err
-		}
-		result.FieldsFromDigest += patchResult.fieldsFromDigest
-		result.FieldsFromDefaults += patchResult.fieldsFromDefaults
-		result.SkippedSensitive += patchResult.skippedSensitive
-		if patchResult.patched {
-			result.Patched++
-		}
-		if patchResult.deltaValidated {
-			result.DeltaValidated++
-		}
-		if patchResult.deltaFailed {
-			result.DeltaFailed++
-		}
-		if !patchResult.patched && digResource == nil {
-			result.NoMatch++
-			result.NoMatchNotes = append(result.NoMatchNotes, noMatchNote(urn, name, "the fields file"))
-		}
-
-		rMap["inputs"] = inputsRaw
-		rMap["outputs"] = outputsRaw
-		resourcesRaw[i] = rMap
+		return nil
+	}
+	if err := patchResources(context.Background(), resourcesRaw, newPatchRegistry(patchOpts), matchSource, result); err != nil {
+		return nil, nil, err
 	}
 
 	deployment["resources"] = resourcesRaw

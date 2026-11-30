@@ -55,6 +55,14 @@ func newBridgedPatchOptions(fields *FieldsFile, configSecrets map[string]string,
 	return o
 }
 
+// newPatchRegistry serves patch-state. A fields file can name types from any
+// bridged package, so packages without their own strategy fall back to the
+// bridged patcher rather than Unsupported.
+func newPatchRegistry(opts *bridgedPatchOptions) *providers.Registry {
+	bridged := bridgedOptions{patch: opts}
+	return newRegistry(bridged).WithFallback(newBridgedStrategy("", bridged))
+}
+
 // bridgedCorrectionsState is Corrections.State for the bridged strategy: the
 // final maps, after a Recover revert when one happened.
 type bridgedCorrectionsState struct {
