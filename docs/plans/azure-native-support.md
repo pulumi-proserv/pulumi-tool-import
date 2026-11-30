@@ -1,0 +1,326 @@
+# Plan: Azure Native support and provider strategies
+
+Tracks #141, parent #128, with #140 covering the Azure Native patch rules.
+The evidence is in #128 and #140.
+
+## Goal
+
+pulumi-tool-import handles the destination provider explicitly. Bridged AWS
+keeps its current behaviour, Azure Native gets its own, and any other
+provider gets a clear "not supported for this step" message instead of AWS
+logic.
+
+## The two axes
+
+- **Source:** where the cloud resources come from, and how each one is
+  matched to a Pulumi resource. The sources are Terraform state, CloudFormation,
+  and an import file or resource list.
+- **Provider strategy:** what the destination provider needs. It covers
+  import IDs, whether a type can be imported, which state fields to add,
+  drop or report, and how the state is written.
+
+A source produces `Match` records. A strategy consumes them. Neither knows
+the other's internals.
+
+## The interface
+
+```go
+package providers
+
+// Registry maps a package prefix ("aws", "azure-native") to its strategy.
+// Lookup uses providerPackage(type) (moved from state_patcher.go) and
+// returns the Unsupported strategy for unknown packages.
+type Registry interface {
+    Lookup(resourceType string) Strategy
+}
+
+// Strategy is created once per package. Open binds it to a provider
+// version, because catalogs, schemas, metadata and field data are all
+// versioned. The version comes from lookupProviderVersion or the
+// import-file entry.
+type Strategy interface {
+    Package() string
+    Open(ctx context.Context, version string) (Provider, error)
+}
+
+// Provider exposes optional capabilities. A nil capability means the step
+// is not supported for this provider, which is how the Unsupported
+// fallback and partial support work without special cases.
+type Provider interface {
+    ImportIDs() ImportIDResolver      // nil: the user supplies IDs
+    Importability() ImportabilityChecker
+    Patcher() StatePatcher            // nil: patch-state skips with a note
+}
+```
+
+### Match: what every source produces
+
+```go
+type Match struct {
+    URN     string
+    Type    string         // Pulumi type token
+    Parent  *Match         // for child IDs (subnet in VNet, slot in site)
+    Source  SourceRecord   // opaque to the engine; strategies type-assert
+}
+
+// SourceRecord is the source's view of the cloud resource.
+//   tf:          *ModuleResource (attributes, TF address)
+//   cfn:         CloudFormation physical ID and properties
+//   import file: name, resource group or scope, and an optional cloud ID
+type SourceRecord interface{ Kind() string }
+```
+
+A strategy states which `SourceRecord` kinds it understands. The bridged
+strategy accepts `tf` and `cfn`. Azure Native accepts `import-file`, and
+`tf` later for azurerm migrations. A pairing that is not supported gets a
+per-resource message.
+
+### ImportIDResolver
+
+```go
+type ImportIDResolver interface {
+    ImportID(ctx context.Context, m Match) (ImportID, error)
+}
+type ImportID struct {
+    ID       string
+    Evidence string   // "catalog:aws_vpc", "arm-path:2024-05-01", "custom:..."
+    Warning  string   // e.g. importid.VersionWarning
+}
+```
+
+- **Bridged:** this is today's `importid.ForAWSVersion` plus `Expand` over
+  the TF attributes. The `hashicorp/aws` check in `LoadFormats` becomes a
+  check that the catalog belongs to this strategy's package.
+- **Azure Native:** fill in the metadata `path` for the type, such as
+  `/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.Network/virtualNetworks/{virtualNetworkName}/subnets/{subnetName}`.
+  Values come from the import-file entry, provider config, and the parent's
+  resolved ID.
+
+### ImportabilityChecker
+
+```go
+type ImportabilityChecker interface {
+    Importable(ctx context.Context, resourceType string) (importsupport.Support, string /*reason*/)
+}
+```
+
+- **Bridged:** today's tofu probe and `importsupport.Classify`.
+- **Azure Native:** read from metadata. Singletons and `defaultBody`
+  resources are importable, with a note that delete only resets them.
+  Types with no GET are unsupported.
+
+### StatePatcher: Compare, then WriteState
+
+```go
+type StatePatcher interface {
+    Compare(ctx context.Context, req CompareRequest) (Corrections, error)
+    WriteState(res *StateResource, c Corrections) error
+}
+
+type CompareRequest struct {
+    Match   Match
+    Inputs  resource.PropertyMap  // imported state inputs
+    Outputs resource.PropertyMap  // imported state outputs
+    Program resource.PropertyMap  // checked inputs from preview; nil if unavailable
+    Fields  FieldData             // this provider's data file, for this version
+}
+
+type Corrections struct {
+    Adds        []FieldChange  // set in state; the import lacked it
+    Drops       []FieldChange  // remove from state inputs; verified harmless
+    Differences []Difference   // left for preview to show; would change the cloud
+    Notes       []string
+}
+
+type FieldChange struct {
+    Path     resource.PropertyPath  // nested: subnet.privateEndpointNetworkPolicies
+    Value    resource.PropertyValue
+    Reason   string  // "schema-default", "matches-output", "not_read", "omit_safe"
+    Evidence string  // "metadata", "spec", "write-test", "check_tf_code", ...
+}
+
+type Difference struct {
+    Path            resource.PropertyPath
+    Imported, Program resource.PropertyValue
+    Why             string  // "map replaced as whole", "unverified", ...
+}
+```
+
+`Compare` has no side effects. `WriteState` is the only call that writes.
+
+Splitting them gives us:
+
+- the per-resource report from #140, which is just the `Corrections`;
+- a dry-run mode;
+- unit tests on property maps with no state files;
+- reruns that diff the new `Corrections` against the previous one, so earlier
+  corrections are kept and changes are reported.
+
+`Path` is nested because Azure Native's fixes sit inside objects. The
+current `FieldInfo` handles top-level fields only.
+
+#### Bridged
+
+- **Compare:** today's `patchResourceFields`. It covers `not_read` fields from
+  the fields file, the TF digest value, asset sentinels, config secrets,
+  `FalsyDefaultSuppression` and version gating with `semverAtLeast`.
+  `configDir` and `configSecrets` become options on the bridged strategy, not
+  engine arguments. `Program` is optional, and patching still works from the
+  TF digest without it.
+- **WriteState:** write inputs, outputs and the `__meta` raw-state delta
+  (`raw_state_delta.go`, `buildArrayDelta`, `injectAssetDeltas`). The Lambda
+  code download stays inside this strategy.
+
+#### Azure Native
+
+- **Compare:**
+  - **Add:** a field is added when the program sets it, it is absent
+    from `Inputs`, and its value equals the schema default or `Outputs` at the
+    same path. In the test these were the five group-1 fields, including
+    the replacement-forcing `subnet.*NetworkPolicies`.
+  - **Drop:** a field is dropped when it is in `Inputs` but not in `Program`,
+    and either it or an ancestor is `maintainSubResourceIfUnset`, or `Fields`
+    marks it `omit_safe`.
+  - **Difference:** everything else in `Inputs` but not in `Program`. Map-valued
+    fields such as `tags` are always reported.
+  - `Program` is required. With no program, the corrections are all notes.
+- **WriteState:** write inputs only. Outputs and `__meta` are left alone.
+
+### FieldData
+
+The AWS file keeps its format. Its loader converts the existing
+`not_read` categories into the generic form:
+
+```json
+{
+  "provider": "azure-native",
+  "versions": ">=3.0.0 <4.0.0",
+  "fields": {
+    "azure-native:web:WebApp": {
+      "siteConfig.http20Enabled": { "category": "omit_safe", "evidence": "write-test" },
+      "tags":                     { "category": "omit_changes", "evidence": "write-test" }
+    }
+  }
+}
+```
+
+Files are found at `data/<package>-import-diff-fields.json`.
+
+### Unsupported strategy
+
+- `Open` succeeds and returns a `Provider` whose capabilities are all nil.
+- `import` and the import skeleton still work, because neither needs a
+  strategy.
+- `resolve` and `patch-state` print one line per resource, such as "gcp: import
+  IDs not supported; supply them in the import file". They change nothing and
+  exit 0, unless `--strict` is set.
+
+### Engine, after the refactor
+
+`PatchState` keeps the state file handling (parsing the deployment and
+indexing resources) and the reporting. For each `Match` it runs:
+
+```
+registry.Lookup → Open(version) → Patcher → Compare → WriteState
+```
+
+Sources turn their input into `[]Match`: the TF digest name map
+(`BuildDigestNameMap`), the cfn matcher, or the import file.
+
+## azurerm → `azure` (bridged) as the first second provider
+
+Pulumi's `azure` package bridges `hashicorp/azurerm` and is still released.
+The latest are v6.40.2 (2026-10-27) and v7.0.0-alpha.0, with azurerm at
+v5.15.0 on 2026-11-24. A Terraform migration from azurerm to `azure` keeps
+the same schema and Read code on both sides. That makes it the cleanest
+Azure path, and the bridged strategy should be generic over the Terraform
+provider:
+
+- `pkg/providermap` already maps `hashicorp/azurerm` → `azure`.
+- Import IDs:
+  - Most azurerm resources import by their ARM ID, which is the TF state `id`.
+  - The catalog is mostly `{id}`, plus a list of exceptions for
+    composite or association IDs.
+  - It's generated with the same evidence-driven process as the AWS catalog
+    (`importids/<provider>/v<major>`).
+- Importability: the tofu probe is already provider-agnostic.
+- Field data: `data/azure-import-diff-fields.json`, built from azurerm code
+  with the AWS method (`not_read`, `read_filtered`, and so on).
+- AWS-only code stays behind an `aws` check inside the bridged strategy:
+  - the Lambda code download;
+  - `default_tags` migration;
+  - the `aws6`/`aws7` catalog imports in `importid/catalogs.go`.
+
+Why it should migrate cleanly:
+
+- The bridged provider runs azurerm's own schema and Read code.
+- The source and destination therefore agree on field names, defaults and
+  what import reads back.
+- It mostly avoids the Azure Native problems seen in the import test (#140):
+  full GET responses copied into inputs, and spec `readOnly` fields leaking
+  into inputs.
+
+Verify before relying on it:
+
+- **Non-`id` import IDs:** count how many azurerm resources need an import ID
+  other than the state `id`, using an end-to-end run from a real azurerm
+  workspace.
+- **azurerm version:** find which azurerm major `azure` v6 and v7 are built
+  on. This decides which workspaces migrate without version drift. The
+  catalog is keyed by Pulumi major, as for AWS.
+
+Order: azurerm → `azure` is the first new provider after the Phase 1 seam.
+It proves the seam with a second bridged provider, using machinery that
+already exists, before Azure Native adds a new kind of strategy.
+
+## Phases
+
+0. **Lock in today's behaviour.** Record golden snapshots for `resolve`,
+   `patch-state` (tf and cfn) and `import_filler` on existing testdata.
+1. **Add the seam, AWS only, with no behaviour change.**
+   1. Create `pkg/providers` with the registry and the Unsupported strategy.
+   2. Move `ImportIDResolver` into the bridged strategy.
+   3. Move `ImportabilityChecker`.
+   4. Split `PatchState` into the engine plus the bridged `Compare` and `WriteState`.
+   5. Generalise the `FieldData` loader.
+
+   Each step is one PR that must pass the Phase 0 snapshots.
+1b. **Add azurerm → `azure` (bridged).**
+   - Parameterise the bridged strategy by Terraform provider.
+   - Add the azurerm ID catalog and `data/azure-import-diff-fields.json`.
+   - Run an end-to-end test from an azurerm workspace. Success means
+     `resolve` fills every ID, `patch-state` runs cleanly and preview shows
+     no changes. Record any resources that need a non-`id` import ID, and
+     the azurerm/`azure` version pairing used.
+2. **Build the Azure Native data.**
+   - A metadata loader, versioned and cached.
+   - A spec classifier, built from the `specwalk.py` prototype.
+   - A write-test harness based on the `pti-omit` prototype, starting with
+     Subnet, VirtualNetwork, PrivateEndpoint, AppServicePlan, WebApp and
+     WebAppSlot.
+3. **Build the Azure Native strategy:** `ImportIDs`, `Importability`,
+   `Compare` and `WriteState`, plus reading `Program` from preview JSON
+   (`newState.inputs`).
+4. **Add the import-file source:**
+   - IDs filled by the strategy;
+   - URN matching for `patch-state`;
+   - program inputs kept for component and provider resources.
+5. **Validate and update the docs.**
+   - Validation: run end to end on the read-only Azure test stack. Success is
+     0 replacements, with only reported differences left in preview.
+   - Docs: a support matrix per provider and step, then the README,
+     `importids/README` and the skills.
+
+## Open questions
+
+- Which azurerm major does each `azure` major bridge, and do we support
+  migrations that cross azurerm majors?
+
+- Does the program's checked input come from preview JSON, or from a
+  Check RPC call to the provider? Preview is simpler and already uses the
+  user's program, but it means running preview before patching.
+- Should Azure Native metadata come from the published provider
+  repo or from extraction from the binary? It must match the pinned version
+  exactly.
+- How should a resource be matched when the program changes its name
+  between runs? This matters for the rerun criterion in #140.
