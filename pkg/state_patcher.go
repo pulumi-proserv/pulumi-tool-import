@@ -37,6 +37,7 @@ import (
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/lambda"
 	"github.com/pulumi-proserv/pulumi-tool-import/internal/tfaddr"
+	"github.com/pulumi-proserv/pulumi-tool-import/pkg/providers"
 	"github.com/pulumi/pulumi-terraform-bridge/v3/pkg/tfbridge"
 	"github.com/pulumi/pulumi/sdk/v3/go/common/resource"
 	pulumiarchive "github.com/pulumi/pulumi/sdk/v3/go/common/resource/archive"
@@ -334,10 +335,7 @@ func buildProviderVersions(resourcesRaw []interface{}) map[string]string {
 // providerPackage extracts the provider package name from a Pulumi resource type token.
 // "aws:s3/bucket:Bucket" → "aws"
 func providerPackage(resourceType string) string {
-	if idx := strings.IndexByte(resourceType, ':'); idx > 0 {
-		return resourceType[:idx]
-	}
-	return ""
+	return providers.PackageOf(resourceType)
 }
 
 // lookupProviderVersion extracts the provider version for a resource.
