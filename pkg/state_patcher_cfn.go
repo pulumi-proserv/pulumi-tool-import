@@ -127,7 +127,7 @@ func PatchStateFromCFN(
 		}
 		return nil
 	}
-	if err := patchResources(context.Background(), resourcesRaw, newRegistry(bridgedOptions{patch: patchOpts}), matchSource, result); err != nil {
+	if err := patchResources(context.Background(), resourcesRaw, newPatchRegistry(patchOpts), matchSource, result); err != nil {
 		return nil, nil, err
 	}
 

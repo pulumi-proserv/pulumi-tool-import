@@ -22,6 +22,7 @@ import (
 // Registry selects a strategy by the package prefix of a resource type.
 type Registry struct {
 	byPackage map[string]Strategy
+	fallback  Strategy
 }
 
 // NewRegistry panics when two strategies claim the same package.
@@ -36,10 +37,20 @@ func NewRegistry(strategies ...Strategy) *Registry {
 	return r
 }
 
-// Lookup returns Unsupported{} for packages without a strategy.
+// WithFallback returns a copy of r whose Lookup returns fallback, instead of
+// Unsupported{}, for packages without a strategy.
+func (r *Registry) WithFallback(fallback Strategy) *Registry {
+	return &Registry{byPackage: r.byPackage, fallback: fallback}
+}
+
+// Lookup returns the fallback (Unsupported{} by default) for packages without
+// a strategy.
 func (r *Registry) Lookup(resourceType string) Strategy {
 	if s, ok := r.byPackage[PackageOf(resourceType)]; ok {
 		return s
+	}
+	if r.fallback != nil {
+		return r.fallback
 	}
 	return Unsupported{}
 }
