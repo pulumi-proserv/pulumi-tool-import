@@ -1,0 +1,54 @@
+{
+  "importFile": {
+    "resources": [
+      {
+        "type": "aws:lambda/permission:Permission",
+        "name": "app-ApiPermission",
+        "id": "fn-dev-api/AllowApiGw"
+      },
+      {
+        "type": "aws:iam/policy:Policy",
+        "name": "app-TaskPolicy",
+        "id": "arn:aws:iam::123456789012:policy/p"
+      },
+      {
+        "type": "aws:apigateway/deployment:Deployment",
+        "name": "app-Dep",
+        "id": "abc/dep"
+      },
+      {
+        "type": "aws-native:apigateway:Resource",
+        "name": "app-NativeRes"
+      },
+      {
+        "type": "aws:s3/bucket:Bucket",
+        "name": "app-Bucket",
+        "id": "my-bucket"
+      },
+      {
+        "type": "aws:lambda/permission:Permission",
+        "name": "app-BadPermission"
+      },
+      {
+        "type": "aws:s3/bucket:Bucket",
+        "name": "app-Missing"
+      },
+      {
+        "type": "example:index:Component",
+        "name": "app",
+        "component": true
+      }
+    ]
+  },
+  "result": {
+    "Filled": 4,
+    "Skipped": 1,
+    "Unmatched": 3,
+    "Warnings": [
+      "empty import ID for app-NativeRes",
+      "compose failed for app-BadPermission (aws:lambda/permission:Permission): aws:lambda/permission:Permission: missing role \"statement\"",
+      "no digest match for app-Missing"
+    ],
+    "NonImportable": null
+  }
+}
