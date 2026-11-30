@@ -29,6 +29,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -357,14 +358,19 @@ func lookupProviderVersion(providerRef string, providerVersions map[string]strin
 	return providerVersions[providerRef]
 }
 
-// BuildDigestNameMap matches state resources to digest resources by name, in
-// four phases: explicit resource-level mappings, exact type+name within a
-// mapped module, a normalized-name pass (stripping the `this["key"]` wrapper),
-// and finally "exactly one unused candidate of this type".
+// BuildDigestNameMap matches state resources to digest resources: explicit
+// resource-level mappings first, then within each mapped module and at the
+// root, name matches (TF name, TF name without its `this["key"]` wrapper, or
+// the digest's translated Pulumi name), and finally "exactly one unmatched
+// state resource and exactly one unused candidate of this type". A digest
+// resource is matched at most once, and the result does not depend on map
+// iteration order.
 //
 // The guessing is deliberate: a wrong match at worst patches a value the
 // verifying preview then flags, while refusing to guess would leave real
-// resources unpatched over cosmetic name differences. InjectNonImportable
+// resources unpatched over cosmetic name differences. When several state
+// resources compete for one candidate there is nothing to guess from, so none
+// of them takes it. InjectNonImportable
 // takes the opposite stance — exact type+name or fail — because its wrong
 // match corrupts state. matchChildren (pkg/import_filler.go) is the
 // near-identical import-file counterpart: only this one has the
@@ -395,143 +401,129 @@ func BuildDigestNameMap(
 		}
 	}
 
+	// Digest resources matched by a mapping are taken; later phases must not
+	// hand them out again.
+	used := map[string]bool{}
+	for _, r := range result {
+		used[r.TerraformAddress] = true
+	}
+
 	// Phase 2: Module-level matching.
 	tfByModule := map[string][]ModuleResource{}
 	collectModuleResources(digest.Modules, tfByModule)
 
-	for tfModulePath, componentName := range moduleMappings {
+	for _, tfModulePath := range sortedKeys(moduleMappings) {
+		componentName := moduleMappings[tfModulePath]
 		tfResources, ok := tfByModule[tfModulePath]
 		if !ok {
 			continue
 		}
-
-		// Find state resources that are children of this component.
 		var children []stateResourceInfo
 		for _, info := range stateResourceNames {
 			if info.parentName == componentName {
 				children = append(children, info)
 			}
 		}
-
-		// Index TF resources by [type, name] for matching.
-		type typeNameKey struct{ pulumiType, tfName string }
-		byTypeName := map[typeNameKey]*ModuleResource{}
-		byType := map[string][]*ModuleResource{}
-
+		candidates := make([]*ModuleResource, 0, len(tfResources))
 		for i := range tfResources {
-			r := &tfResources[i]
-			if r.Mode != "managed" {
-				continue
-			}
-			pulumiType := extractTypeFromURN(r.TranslatedURN)
-			if pulumiType == "" {
-				continue
-			}
-			tfName := extractResourceName(r.TerraformAddress)
-			byTypeName[typeNameKey{pulumiType, tfName}] = r
-			byType[pulumiType] = append(byType[pulumiType], r)
+			candidates = append(candidates, &tfResources[i])
 		}
-
-		used := map[string]bool{}
-		for _, child := range children {
-			if _, already := result[child.name]; already {
-				continue
-			}
-
-			suffix := extractImportSuffix(child.name, componentName)
-
-			// Try exact match by type + name.
-			key := typeNameKey{child.resourceType, suffix}
-			if r, ok := byTypeName[key]; ok && !used[r.TerraformAddress] {
-				result[child.name] = r
-				used[r.TerraformAddress] = true
-				continue
-			}
-
-			// Try normalized match: strip "this[" wrapper and quotes from TF name,
-			// since component children often have TF names like this["key"]
-			// while Pulumi suffix is just "key".
-			matched := false
-			for tkKey, r := range byTypeName {
-				if tkKey.pulumiType != child.resourceType || used[r.TerraformAddress] {
-					continue
-				}
-				normalized := normalizeTFName(tkKey.tfName)
-				if normalized == suffix {
-					result[child.name] = r
-					used[r.TerraformAddress] = true
-					matched = true
-					break
-				}
-			}
-			if matched {
-				continue
-			}
-
-			// Fallback: exactly one unused candidate of this type.
-			var candidates []*ModuleResource
-			for _, r := range byType[child.resourceType] {
-				if !used[r.TerraformAddress] {
-					candidates = append(candidates, r)
-				}
-			}
-			if len(candidates) == 1 {
-				result[child.name] = candidates[0]
-				used[candidates[0].TerraformAddress] = true
-			}
-		}
+		matchByName(children, candidates, func(child stateResourceInfo) string {
+			return extractImportSuffix(child.name, componentName)
+		}, used, result)
 	}
 
 	// Phase 3: Root resources (parented to Stack).
-	{
-		type typeNameKey struct{ pulumiType, tfName string }
-		byTypeName := map[typeNameKey]*ModuleResource{}
-		byType := map[string][]*ModuleResource{}
-
-		for i := range digest.RootResources {
-			r := &digest.RootResources[i]
-			if r.Mode != "managed" {
-				continue
-			}
-			pulumiType := extractTypeFromURN(r.TranslatedURN)
-			if pulumiType == "" {
-				continue
-			}
-			tfName := extractResourceName(r.TerraformAddress)
-			byTypeName[typeNameKey{pulumiType, tfName}] = r
-			byType[pulumiType] = append(byType[pulumiType], r)
+	var roots []stateResourceInfo
+	for _, info := range stateResourceNames {
+		if info.isRoot {
+			roots = append(roots, info)
 		}
+	}
+	rootCandidates := make([]*ModuleResource, 0, len(digest.RootResources))
+	for i := range digest.RootResources {
+		rootCandidates = append(rootCandidates, &digest.RootResources[i])
+	}
+	matchByName(roots, rootCandidates, func(child stateResourceInfo) string { return child.name }, used, result)
 
-		used := map[string]bool{}
-		for _, info := range stateResourceNames {
-			if !info.isRoot {
-				continue
-			}
-			if _, already := result[info.name]; already {
-				continue
-			}
+	return result
+}
 
-			key := typeNameKey{info.resourceType, info.name}
-			if r, ok := byTypeName[key]; ok && !used[r.TerraformAddress] {
-				result[info.name] = r
-				used[r.TerraformAddress] = true
-				continue
-			}
+// matchByName matches state resources to digest candidates of the same
+// Pulumi type. Name matches go first, for every state resource: the TF name,
+// the TF name without its instance-key wrapper, or the digest's translated
+// Pulumi name. Only then does the fallback run, and only where it is
+// unambiguous: exactly one unmatched state resource and exactly one unused
+// candidate of a type. State resources are visited in name order so the
+// result never depends on map iteration.
+func matchByName(
+	stateRes []stateResourceInfo,
+	candidates []*ModuleResource,
+	nameOf func(stateResourceInfo) string,
+	used map[string]bool,
+	result map[string]*ModuleResource,
+) {
+	sort.Slice(stateRes, func(i, j int) bool { return stateRes[i].name < stateRes[j].name })
 
-			candidates := make([]*ModuleResource, 0)
-			for _, r := range byType[info.resourceType] {
-				if !used[r.TerraformAddress] {
-					candidates = append(candidates, r)
-				}
-			}
-			if len(candidates) == 1 {
-				result[info.name] = candidates[0]
-				used[candidates[0].TerraformAddress] = true
-			}
+	byType := map[string][]*ModuleResource{}
+	for _, r := range candidates {
+		if r.Mode != "managed" {
+			continue
+		}
+		if pulumiType := extractTypeFromURN(r.TranslatedURN); pulumiType != "" {
+			byType[pulumiType] = append(byType[pulumiType], r)
 		}
 	}
 
-	return result
+	unmatched := map[string][]stateResourceInfo{}
+	for _, info := range stateRes {
+		if _, already := result[info.name]; already {
+			continue
+		}
+		name := nameOf(info)
+		var hit *ModuleResource
+		for _, r := range byType[info.resourceType] {
+			if used[r.TerraformAddress] {
+				continue
+			}
+			tfName := extractResourceName(r.TerraformAddress)
+			if tfName == name || normalizeTFName(tfName) == name || urnName(r.TranslatedURN) == info.name {
+				hit = r
+				break
+			}
+		}
+		if hit != nil {
+			result[info.name] = hit
+			used[hit.TerraformAddress] = true
+			continue
+		}
+		unmatched[info.resourceType] = append(unmatched[info.resourceType], info)
+	}
+
+	for pulumiType, infos := range unmatched {
+		if len(infos) != 1 {
+			continue
+		}
+		var free []*ModuleResource
+		for _, r := range byType[pulumiType] {
+			if !used[r.TerraformAddress] {
+				free = append(free, r)
+			}
+		}
+		if len(free) == 1 {
+			result[infos[0].name] = free[0]
+			used[free[0].TerraformAddress] = true
+		}
+	}
+}
+
+func sortedKeys(m map[string]string) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
 }
 
 // stateResourceInfo holds the minimal info needed from a state resource for matching.
