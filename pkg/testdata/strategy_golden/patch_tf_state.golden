@@ -1,0 +1,102 @@
+{
+  "deployment": {
+    "resources": [
+      {
+        "custom": false,
+        "type": "pulumi:pulumi:Stack",
+        "urn": "urn:pulumi:dev::proj::pulumi:pulumi:Stack::proj-dev"
+      },
+      {
+        "custom": true,
+        "id": "prov-1",
+        "inputs": {
+          "version": "7.30.0"
+        },
+        "outputs": {
+          "version": "7.30.0"
+        },
+        "type": "pulumi:providers:aws",
+        "urn": "urn:pulumi:dev::proj::pulumi:providers:aws::default_7_30_0"
+      },
+      {
+        "custom": true,
+        "id": "matched",
+        "inputs": {
+          "bucket": "matched",
+          "forceDestroy": true
+        },
+        "outputs": {
+          "arn": "arn:aws:s3:::matched",
+          "bucket": "matched",
+          "forceDestroy": true
+        },
+        "parent": "urn:pulumi:dev::proj::pulumi:pulumi:Stack::proj-dev",
+        "provider": "urn:pulumi:dev::proj::pulumi:providers:aws::default_7_30_0::prov-1",
+        "type": "aws:s3/bucket:Bucket",
+        "urn": "urn:pulumi:dev::proj::aws:s3/bucket:Bucket::matched-bucket"
+      },
+      {
+        "custom": true,
+        "id": "orphan",
+        "inputs": {
+          "name": "orphan-service",
+          "waitForSteadyState": false
+        },
+        "outputs": {
+          "name": "orphan-service",
+          "waitForSteadyState": false
+        },
+        "parent": "urn:pulumi:dev::proj::pulumi:pulumi:Stack::proj-dev",
+        "type": "aws:ecs/service:Service",
+        "urn": "urn:pulumi:dev::proj::aws:ecs/service:Service::orphan-service"
+      },
+      {
+        "custom": true,
+        "id": "pinned-orphan",
+        "inputs": {
+          "name": "pinned-orphan"
+        },
+        "outputs": {
+          "name": "pinned-orphan"
+        },
+        "parent": "urn:pulumi:dev::proj::pulumi:pulumi:Stack::proj-dev",
+        "provider": "urn:pulumi:dev::proj::pulumi:providers:aws::default_7_30_0::prov-1",
+        "type": "aws:ec2/securityGroup:SecurityGroup",
+        "urn": "urn:pulumi:dev::proj::aws:ec2/securityGroup:SecurityGroup::pinned-orphan"
+      },
+      {
+        "custom": true,
+        "id": "arn:aws:secretsmanager:us-east-1:123456789012:secret:my-secret",
+        "inputs": {
+          "forceOverwriteReplicaSecret": false,
+          "name": "my-secret",
+          "recoveryWindowInDays": 0
+        },
+        "outputs": {
+          "accountId": 123456789012,
+          "forceOverwriteReplicaSecret": false,
+          "name": "my-secret",
+          "recoveryWindowInDays": 0
+        },
+        "parent": "urn:pulumi:dev::proj::pulumi:pulumi:Stack::proj-dev",
+        "type": "aws:secretsmanager/secret:Secret",
+        "urn": "urn:pulumi:dev::proj::aws:secretsmanager/secret:Secret::my-secret"
+      },
+      {
+        "custom": true,
+        "id": "abcd",
+        "inputs": {
+          "length": 4
+        },
+        "outputs": {
+          "length": 4,
+          "result": "abcd"
+        },
+        "parent": "urn:pulumi:dev::proj::pulumi:pulumi:Stack::proj-dev",
+        "type": "random:index/randomString:RandomString",
+        "urn": "urn:pulumi:dev::proj::random:index/randomString:RandomString::suffix"
+      }
+    ]
+  },
+  "version": 3
+}

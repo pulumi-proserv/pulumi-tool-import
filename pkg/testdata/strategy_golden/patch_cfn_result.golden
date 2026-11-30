@@ -1,0 +1,15 @@
+{
+  "Patched": 3,
+  "FieldsFromDigest": 2,
+  "FieldsFromDefaults": 2,
+  "SkippedSensitive": 0,
+  "SkippedFalsySuppressed": 2,
+  "NoMatch": 1,
+  "NoMatchNotes": [
+    "urn:pulumi:dev::proj::aws:ec2/securityGroup:SecurityGroup::pinned-orphan: the fields file has fields to patch, but no digest entry matched the name \"pinned-orphan\""
+  ],
+  "NoFields": 2,
+  "DigestMapped": 2,
+  "DeltaValidated": 0,
+  "DeltaFailed": 0
+}
