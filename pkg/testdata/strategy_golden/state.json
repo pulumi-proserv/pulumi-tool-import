@@ -1,0 +1,28 @@
+{
+  "version": 3,
+  "deployment": {
+    "resources": [
+      {"urn": "urn:pulumi:dev::proj::pulumi:pulumi:Stack::proj-dev", "type": "pulumi:pulumi:Stack", "custom": false},
+      {"urn": "urn:pulumi:dev::proj::pulumi:providers:aws::default_7_30_0", "type": "pulumi:providers:aws", "custom": true, "id": "prov-1",
+       "inputs": {"version": "7.30.0"}, "outputs": {"version": "7.30.0"}},
+      {"urn": "urn:pulumi:dev::proj::aws:s3/bucket:Bucket::matched-bucket", "type": "aws:s3/bucket:Bucket", "custom": true, "id": "matched",
+       "parent": "urn:pulumi:dev::proj::pulumi:pulumi:Stack::proj-dev",
+       "provider": "urn:pulumi:dev::proj::pulumi:providers:aws::default_7_30_0::prov-1",
+       "inputs": {"bucket": "matched"}, "outputs": {"bucket": "matched", "arn": "arn:aws:s3:::matched"}},
+      {"urn": "urn:pulumi:dev::proj::aws:ecs/service:Service::orphan-service", "type": "aws:ecs/service:Service", "custom": true, "id": "orphan",
+       "parent": "urn:pulumi:dev::proj::pulumi:pulumi:Stack::proj-dev",
+       "inputs": {"name": "orphan-service"}, "outputs": {"name": "orphan-service"}},
+      {"urn": "urn:pulumi:dev::proj::aws:ec2/securityGroup:SecurityGroup::pinned-orphan", "type": "aws:ec2/securityGroup:SecurityGroup", "custom": true, "id": "pinned-orphan",
+       "parent": "urn:pulumi:dev::proj::pulumi:pulumi:Stack::proj-dev",
+       "provider": "urn:pulumi:dev::proj::pulumi:providers:aws::default_7_30_0::prov-1",
+       "inputs": {"name": "pinned-orphan"}, "outputs": {"name": "pinned-orphan"}},
+      {"urn": "urn:pulumi:dev::proj::aws:secretsmanager/secret:Secret::my-secret", "type": "aws:secretsmanager/secret:Secret", "custom": true,
+       "id": "arn:aws:secretsmanager:us-east-1:123456789012:secret:my-secret",
+       "parent": "urn:pulumi:dev::proj::pulumi:pulumi:Stack::proj-dev",
+       "inputs": {"name": "my-secret"}, "outputs": {"name": "my-secret", "accountId": 123456789012}},
+      {"urn": "urn:pulumi:dev::proj::random:index/randomString:RandomString::suffix", "type": "random:index/randomString:RandomString", "custom": true,
+       "id": "abcd", "parent": "urn:pulumi:dev::proj::pulumi:pulumi:Stack::proj-dev",
+       "inputs": {"length": 4}, "outputs": {"length": 4, "result": "abcd"}}
+    ]
+  }
+}
