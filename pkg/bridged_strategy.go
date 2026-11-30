@@ -42,6 +42,8 @@ type bridgedOptions struct {
 	// set, Open needs no version: CloudFormation IDs come from the stack
 	// digest, not the catalog.
 	cfnProvider string
+	// patch configures patch-state. When set, Open needs no version.
+	patch *bridgedPatchOptions
 }
 
 // newRegistry is the registry every command dispatches through.
@@ -63,6 +65,9 @@ func newBridgedStrategy(pkgName string, opts bridgedOptions) providers.Strategy 
 func (s *bridgedStrategy) Package() string { return s.pkg }
 
 func (s *bridgedStrategy) Open(_ context.Context, req providers.OpenRequest) (providers.Provider, error) {
+	if s.opts.patch != nil {
+		return &bridgedProvider{patch: s.opts.patch}, nil
+	}
 	if s.opts.cfnProvider != "" {
 		return &bridgedProvider{cfnProvider: s.opts.cfnProvider}, nil
 	}
@@ -88,11 +93,18 @@ type bridgedProvider struct {
 	catalog     *catalog.Catalog
 	warning     string
 	cfnProvider string
+	patch       *bridgedPatchOptions
 }
 
 func (p *bridgedProvider) ImportIDs() providers.ImportIDResolver         { return p }
 func (p *bridgedProvider) Importability() providers.ImportabilityChecker { return nil }
-func (p *bridgedProvider) Patcher() providers.StatePatcher               { return nil }
+
+func (p *bridgedProvider) Patcher() providers.StatePatcher {
+	if p.patch == nil {
+		return nil
+	}
+	return bridgedPatcher{opts: p.patch}
+}
 
 // OpenWarning is reported once per opened provider, before any entry is
 // composed, matching where the catalog-age warning appeared before.
