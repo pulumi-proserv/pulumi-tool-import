@@ -29,7 +29,8 @@ via the "pulumi import" workflow.
 
 It digests source IaC (Terraform/OpenTofu state or a deployed CloudFormation
 stack), resolves the import IDs Pulumi needs, and patches imported state to a
-clean preview — targeting the same bridged Pulumi providers (AWS first).
+clean preview — through a strategy per destination Pulumi provider (today the
+bridged aws provider, plus aws-native import IDs for CloudFormation).
 
 Typical pipeline:
 
