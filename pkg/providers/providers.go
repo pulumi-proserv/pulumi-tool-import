@@ -109,8 +109,8 @@ type Corrections struct {
 	Drops       []FieldChange
 	Differences []Difference
 	Notes       []string
-	Changed     bool        // WriteState would change inputs or outputs
-	NoFieldData bool        // the provider has no field data for this type
+	Changed     bool // WriteState would change inputs or outputs
+	NoFieldData bool // the provider has no field data for this type
 	Tally       Tally
 	State       interface{} // strategy-private data handed back to WriteState
 }
