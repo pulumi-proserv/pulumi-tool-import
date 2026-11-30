@@ -15,6 +15,7 @@
 package pkg
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"sort"
@@ -23,6 +24,7 @@ import (
 	"github.com/pulumi-proserv/pulumi-tool-import/importids/catalog"
 	"github.com/pulumi-proserv/pulumi-tool-import/internal/tfaddr"
 	"github.com/pulumi-proserv/pulumi-tool-import/pkg/importid"
+	"github.com/pulumi-proserv/pulumi-tool-import/pkg/providers"
 )
 
 // ImportEntry represents a single resource in a Pulumi import file.
@@ -496,30 +498,7 @@ func TranslateImportIDs(importFile *ImportFile, digest *ModuleMap) int {
 // otherwise it uses the digest's resolved Pulumi AWS pin. Missing/unsupported
 // pins produce a diagnostic and leave IDs untouched, without cross-major fallback.
 func TranslateImportIDsForProviders(importFile *ImportFile, digest *ModuleMap, override *importid.Formats) TranslateResult {
-	catalogs := map[string]*catalog.Catalog{}
-	return translateImportIDs(importFile, digest, func(entry *ImportEntry) (*catalog.Catalog, string, error) {
-		if !strings.HasPrefix(entry.Type, "aws:") {
-			return nil, "", nil
-		}
-		version := entry.Version
-		if version == "" {
-			var err error
-			version, err = importid.AWSVersion(digest.Providers)
-			if err != nil {
-				return nil, "", err
-			}
-		}
-		c := catalogs[version]
-		if c == nil {
-			var err error
-			c, err = importid.ForAWSVersion(version, override)
-			if err != nil {
-				return nil, "", err
-			}
-			catalogs[version] = c
-		}
-		return c, importid.VersionWarning(version, c), nil
-	})
+	return translateImportIDsWithRegistry(importFile, digest, newRegistry(bridgedOptions{importIDOverride: override}))
 }
 
 // TranslateImportIDsWith rewrites each import-file entry's ID for Terraform
@@ -528,10 +507,11 @@ func TranslateImportIDsForProviders(importFile *ImportFile, digest *ModuleMap, o
 // composer, or leave the ID alone with a note quoting the
 // documented form. Types absent from the table keep the state ID.
 func TranslateImportIDsWith(importFile *ImportFile, digest *ModuleMap, c *catalog.Catalog) TranslateResult {
-	return translateImportIDs(importFile, digest, func(*ImportEntry) (*catalog.Catalog, string, error) { return c, "", nil })
+	return translateImportIDsWithRegistry(importFile, digest, newRegistry(bridgedOptions{fixedCatalog: c}))
 }
 
-func translateImportIDs(importFile *ImportFile, digest *ModuleMap, selectCatalog func(*ImportEntry) (*catalog.Catalog, string, error)) TranslateResult {
+func translateImportIDsWithRegistry(importFile *ImportFile, digest *ModuleMap, reg *providers.Registry) TranslateResult {
+	ctx := context.Background()
 	// A state ID that belongs to more than one managed resource cannot pick
 	// out the attributes to compose from: the import entry names the ID and
 	// nothing else. Whichever resource happened to be indexed last would
@@ -574,19 +554,45 @@ func translateImportIDs(importFile *ImportFile, digest *ModuleMap, selectCatalog
 			noted[message] = true
 		}
 	}
+	// One provider per (package, version), as the catalog cache did; an Open
+	// error is remembered so it is reported, not retried, per entry.
+	type openKey struct{ pkg, version string }
+	type opened struct {
+		resolver providers.ImportIDResolver
+		err      error
+	}
+	openedProviders := map[openKey]opened{}
+	openImportIDResolver := func(entry *ImportEntry) (providers.ImportIDResolver, error) {
+		strategy := reg.Lookup(entry.Type)
+		key := openKey{strategy.Package(), entry.Version}
+		if o, ok := openedProviders[key]; ok {
+			return o.resolver, o.err
+		}
+		var o opened
+		provider, err := strategy.Open(ctx, providers.OpenRequest{Version: entry.Version, Providers: digest.Providers})
+		if err != nil {
+			o.err = err
+		} else {
+			o.resolver = provider.ImportIDs()
+			if w, ok := provider.(interface{ OpenWarning() string }); ok {
+				note(w.OpenWarning())
+			}
+		}
+		openedProviders[key] = o
+		return o.resolver, o.err
+	}
 	for i := range importFile.Resources {
 		entry := &importFile.Resources[i]
 		if entry.Component || entry.ID == "" || entry.ID == "<PLACEHOLDER>" {
 			continue
 		}
 		res.Unverified++
-		c, warning, err := selectCatalog(entry)
+		resolver, err := openImportIDResolver(entry)
 		if err != nil {
 			note("AWS import IDs not composed: " + err.Error())
 			continue
 		}
-		note(warning)
-		if c == nil {
+		if resolver == nil {
 			continue
 		}
 		if addrs := ambiguous[entry.ID]; len(addrs) > 0 {
@@ -603,41 +609,15 @@ func translateImportIDs(importFile *ImportFile, digest *ModuleMap, selectCatalog
 		if tf == nil {
 			continue
 		}
-		typ := tfaddr.ResourceType(tf.TerraformAddress)
-		format, ok := c.Formats.Types[typ]
+		composed, ok, err := resolver.ImportID(ctx, providers.Match{Name: entry.Name, Type: entry.Type, Source: TFSource{Resource: tf}})
+		if err != nil {
+			res.Notes = append(res.Notes, importIDNote(err))
+			continue
+		}
 		if !ok {
 			continue
 		}
-
-		var newID string
-		switch {
-		case format.Template != "":
-			id, err := importid.Expand(format.Template, tf.Attributes, tf.ImportID)
-			if err != nil {
-				res.Notes = append(res.Notes, fmt.Sprintf("%s: cannot compose import ID %q: %v",
-					tf.TerraformAddress, format.Template, err))
-				continue
-			}
-			newID = id
-		case c.Composers[typ] != nil:
-			id, ok := c.Composers[typ](tf.Attributes, tf.ImportID)
-			if !ok {
-				res.Notes = append(res.Notes, fmt.Sprintf("%s: cannot compose import ID from state attributes; documented form: %s",
-					tf.TerraformAddress, format.Docs))
-				continue
-			}
-			newID = id
-		default:
-			// A docs-only entry is a review candidate — the docs show a
-			// composite example and no import test was found — not evidence
-			// that this resource's state ID is wrong. Warning about every one
-			// of them buries the notes that were proven by a test.
-			if !format.DocsOnly() {
-				res.Notes = append(res.Notes, fmt.Sprintf("%s: import ID must be composed by hand; documented form: %s",
-					tf.TerraformAddress, format.Docs))
-			}
-			continue
-		}
+		newID := composed.ID
 
 		if newID != "" {
 			res.Unverified--
