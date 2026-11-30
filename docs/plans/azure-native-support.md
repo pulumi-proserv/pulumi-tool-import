@@ -292,9 +292,13 @@ already exists, before Azure Native adds a new kind of strategy.
    - `Importability` is declared but not wired up. Bridged importability is
      decided while digesting Terraform state, from the Terraform type,
      before any Pulumi type exists. It moves when Azure Native needs it.
-   - Unsupported packages stay silent: the state ID is kept and the
-     resource counts in `NoFields`. The "not supported" message comes with
-     Phase 1b.
+   - For import IDs, unsupported packages stay silent: the state ID is
+     kept. The "not supported" message comes with Phase 1b.
+   - `patch-state` falls back to the bridged patcher for packages without
+     their own strategy, because a custom fields file can name types from
+     any bridged package. Packages with no field data still count in
+     `NoFields`. Azure Native will need its own strategy registered ahead
+     of this fallback.
    - CloudFormation's global `--provider classic|native` flag keeps its
      meaning. Choosing the destination per entry is follow-up work.
    - The `FieldData` loader is not generalised yet. The bridged strategy
