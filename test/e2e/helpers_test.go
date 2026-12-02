@@ -130,6 +130,26 @@ func TestCustomerGatewayAddressIsPerRunAndInTestNet3(t *testing.T) {
 	}
 }
 
+// These two run IDs derived the same address, 203.0.113.62, and their
+// concurrent CI runs shared one customer gateway.
+func TestCustomerGatewayASNSeparatesAddressCollisions(t *testing.T) {
+	t.Parallel()
+
+	a, b := "gh46920042769-1", "gh46922892223-1"
+	if customerGatewayAddress(a) != customerGatewayAddress(b) {
+		t.Fatalf("fixture run IDs no longer collide on address; pick another colliding pair")
+	}
+	if customerGatewayASN(a) == customerGatewayASN(b) {
+		t.Errorf("run IDs %s and %s derive the same address and ASN %d; AWS would hand both runs the same gateway",
+			a, b, customerGatewayASN(a))
+	}
+	for _, id := range []string{a, b, "manual"} {
+		if asn := customerGatewayASN(id); asn < 64513 || asn > 65534 {
+			t.Errorf("ASN %d for %s is outside 64513..65534 (private, and not the VPN gateway's 64512)", asn, id)
+		}
+	}
+}
+
 func TestNonImportableSidecarPath(t *testing.T) {
 	t.Parallel()
 

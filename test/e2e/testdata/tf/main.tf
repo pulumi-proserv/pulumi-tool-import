@@ -34,6 +34,13 @@ variable "cgw_ip" {
   default = "203.0.113.1" # TEST-NET-3, documentation range
 }
 
+# The other half of the dedupe key, also derived per run: 254 addresses alone
+# let concurrent runs collide.
+variable "cgw_asn" {
+  type    = number
+  default = 65000
+}
+
 locals {
   name = "tool-import-e2e-${var.run_id}"
   tags = {
@@ -79,7 +86,7 @@ resource "aws_vpn_gateway_route_propagation" "prop" {
 }
 
 resource "aws_customer_gateway" "cgw" {
-  bgp_asn    = 65000
+  bgp_asn    = var.cgw_asn
   ip_address = var.cgw_ip
   type       = "ipsec.1"
   tags       = local.tags
