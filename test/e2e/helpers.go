@@ -122,6 +122,34 @@ func sanitizedEnv(extra ...string) []string {
 	return append(env, extra...)
 }
 
+// copyTerraformDir copies a Terraform working directory, symlinking its
+// .terraform provider cache instead of copying hundreds of megabytes.
+func copyTerraformDir(src, dst string) error {
+	entries, err := os.ReadDir(src)
+	if err != nil {
+		return fmt.Errorf("reading %s: %w", src, err)
+	}
+	if err := os.MkdirAll(dst, 0o755); err != nil {
+		return fmt.Errorf("creating %s: %w", dst, err)
+	}
+	for _, entry := range entries {
+		srcPath := filepath.Join(src, entry.Name())
+		dstPath := filepath.Join(dst, entry.Name())
+		switch {
+		case entry.Name() == ".terraform":
+			err = os.Symlink(srcPath, dstPath)
+		case entry.IsDir():
+			err = copyDir(srcPath, dstPath)
+		default:
+			err = copyFile(srcPath, dstPath)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func copyDir(src, dst string) error {
 	entries, err := os.ReadDir(src)
 	if err != nil {
