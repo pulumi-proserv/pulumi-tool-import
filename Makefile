@@ -20,6 +20,7 @@ GO      ?= go
 BINARY  ?= pulumi-tool-import
 PKG     ?= ./...
 E2E_TIMEOUT ?= 40m
+E2E_PARALLEL ?= 6
 CATALOG_MODULES := importids/catalog importids/aws/v6 importids/aws/v7
 AWS_CATALOG_MAJORS ?= 6 7
 
@@ -85,7 +86,9 @@ test-e2e:
 	# "ok ... (cached)" without touching AWS at all — a stale pass that reads
 	# exactly like a fresh one, for a test whose entire purpose is to exercise
 	# real infrastructure.
-	$(GO) test -count=1 -tags e2e ./test/e2e/ -v -timeout $(E2E_TIMEOUT)
+	# -parallel caps concurrent subtests so AWS and Pulumi API calls stay
+	# under throttling limits.
+	$(GO) test -count=1 -tags e2e ./test/e2e/ -v -parallel $(E2E_PARALLEL) -timeout $(E2E_TIMEOUT)
 
 test-e2e-remote:
 	$(GO) test -count=1 -tags e2e ./test/e2e/ -run TestRemoteState -v -timeout 10m

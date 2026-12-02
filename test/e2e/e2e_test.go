@@ -211,45 +211,59 @@ func TestNonImportableStateInjection(t *testing.T) {
 	}
 
 	t.Run("PreviewGoesFromCreateToSame", func(t *testing.T) {
+		t.Parallel()
 		testPreviewGoesFromCreateToSame(t, ctx, fx)
 	})
 	t.Run("ClassificationIsNotOverBroad", func(t *testing.T) {
+		t.Parallel()
 		testClassificationIsNotOverBroad(t, ctx, fx)
 	})
 	t.Run("RevertRestoresStackExactly", func(t *testing.T) {
+		t.Parallel()
 		testRevertRestoresStackExactly(t, ctx, fx)
 	})
 	t.Run("Idempotence", func(t *testing.T) {
+		t.Parallel()
 		testIdempotence(t, ctx, fx)
 	})
 	t.Run("FileMode", func(t *testing.T) {
+		t.Parallel()
 		testFileMode(t, ctx, fx)
 	})
 	t.Run("PatchOnlyStackModeWithOutstandingDiffs", func(t *testing.T) {
+		t.Parallel()
 		testPatchOnlyStackMode(t, ctx, fx)
 	})
 	t.Run("ProviderAndDependencyEdges", func(t *testing.T) {
+		t.Parallel()
 		testInjectedStateCarriesProviderAndDependencyEdges(t, ctx, fx)
 	})
 	t.Run("KMSSecretsProvider", func(t *testing.T) {
+		t.Parallel()
 		testKMSSecretsProvider(t, ctx, fx)
 	})
 	t.Run("ComponentParent", func(t *testing.T) {
+		t.Parallel()
 		testComponentParent(t, ctx, fx)
 	})
 	t.Run("InjectionSurvivesPreExistingDrift", func(t *testing.T) {
+		t.Parallel()
 		testInjectionSurvivesPreExistingDrift(t, ctx, fx)
 	})
 	t.Run("SecretInjectedEndToEnd", func(t *testing.T) {
+		t.Parallel()
 		testSecretInjectedEndToEnd(t, ctx, fx)
 	})
 	t.Run("NestedBlockInjection", func(t *testing.T) {
+		t.Parallel()
 		testNestedBlockInjection(t, ctx, fx)
 	})
 	t.Run("CorruptDeltaFailsPreview", func(t *testing.T) {
+		t.Parallel()
 		testCorruptDeltaFailsPreview(t, ctx, fx)
 	})
 	t.Run("ComposedImportIDsImport", func(t *testing.T) {
+		t.Parallel()
 		testComposedImportIDsImport(t, ctx, fx)
 	})
 }
@@ -258,6 +272,7 @@ var stackSeq int64
 
 type provisioned struct {
 	pulumiDir        string
+	tfDir            string
 	stackName        string
 	digestPath       string
 	filledImportPath string
@@ -282,6 +297,13 @@ func provisionStackWith(t *testing.T, ctx context.Context, fx *fixture, secretsP
 		t.Fatalf("linking node_modules into %s: %v", pulumiDir, err)
 	}
 
+	// digest tf moves .terraform aside and rewrites the lock file in the
+	// directory it reads, so parallel subtests each need their own copy.
+	tfDir := filepath.Join(t.TempDir(), "tf")
+	if err := copyTerraformDir(fx.tfDir, tfDir); err != nil {
+		t.Fatalf("copying terraform fixture: %v", err)
+	}
+
 	n := atomic.AddInt64(&stackSeq, 1)
 	stackName := fmt.Sprintf("e2e-%d-%d", time.Now().UnixNano(), n)
 
@@ -303,8 +325,8 @@ func provisionStackWith(t *testing.T, ctx context.Context, fx *fixture, secretsP
 
 	digestPath := filepath.Join(t.TempDir(), "tf-digest.json")
 	runTool(t, ctx, fx.binPath, fx.repoRoot, fx.env, "digest", "tf",
-		"--from", fx.tfDir,
-		"--state-file", fx.tfStatePath,
+		"--from", tfDir,
+		"--state-file", filepath.Join(tfDir, "terraform.tfstate"),
 		"--out", digestPath,
 		"--pulumi-stack", stackName,
 		"--pulumi-project", pulumiProject,
@@ -342,6 +364,7 @@ func provisionStackWith(t *testing.T, ctx context.Context, fx *fixture, secretsP
 
 	return &provisioned{
 		pulumiDir:        pulumiDir,
+		tfDir:            tfDir,
 		stackName:        stackName,
 		digestPath:       digestPath,
 		filledImportPath: filledImportPath,
@@ -401,7 +424,7 @@ func patchStateArgs(fx *fixture, p *provisioned) []string {
 	return []string{"patch-state", "tf",
 		"--digest", p.digestPath,
 		"--fields", filepath.Join(fx.repoRoot, "data", "aws-import-diff-fields.json"),
-		"--config-dir", fx.tfDir,
+		"--config-dir", p.tfDir,
 	}
 }
 
