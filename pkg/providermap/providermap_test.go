@@ -180,9 +180,28 @@ func TestProviderMappingUsesProvidersThatExist(t *testing.T) {
 	}
 }
 
-// CheckProviderExists checks if a provider exists in the given registry
-// Example: CheckProviderExists(ctx, "registry.opentofu.org", "hashicorp", "consul")
+// checkProviderExists checks if a provider exists in the given registry,
+// retrying timeouts and unexpected statuses: this test makes over a hundred
+// live registry requests, and one slow response shouldn't fail CI. A 404 is
+// a real answer and is not retried.
+// Example: checkProviderExists(ctx, "registry.opentofu.org", "hashicorp", "consul")
 func checkProviderExists(ctx context.Context, registryHost, namespace, providerType string) (bool, error) {
+	const attempts = 4
+	var err error
+	for i := range attempts {
+		if i > 0 {
+			time.Sleep(time.Duration(i) * 2 * time.Second)
+		}
+		var ok bool
+		ok, err = checkProviderExistsOnce(ctx, registryHost, namespace, providerType)
+		if err == nil {
+			return ok, nil
+		}
+	}
+	return false, fmt.Errorf("after %d attempts: %w", attempts, err)
+}
+
+func checkProviderExistsOnce(ctx context.Context, registryHost, namespace, providerType string) (bool, error) {
 	// Registry API endpoint format varies by registry:
 	// - Terraform: https://{host}/v1/providers/{namespace}/{type}
 	// - OpenTofu: https://{host}/v1/providers/{namespace}/{type}/versions
