@@ -41,6 +41,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -106,6 +107,7 @@ type fixture struct {
 	// cgwAddress is the per-run customer gateway IP both fixtures must agree
 	// on; see customerGatewayAddress.
 	cgwAddress string
+	cgwASN     int
 }
 
 // newRunID derives the per-run name suffix: the workflow run and attempt in
@@ -159,14 +161,16 @@ func TestNonImportableStateInjection(t *testing.T) {
 	}
 	runID := newRunID()
 	cgwAddress := customerGatewayAddress(runID)
-	t.Logf("run ID %s: fixture resources are named tool-import-e2e-%s-*; customer gateway at %s",
-		runID, runID, cgwAddress)
+	cgwASN := customerGatewayASN(runID)
+	t.Logf("run ID %s: fixture resources are named tool-import-e2e-%s-*; customer gateway at %s, ASN %d",
+		runID, runID, cgwAddress, cgwASN)
 	env := sanitizedEnv(
 		"PULUMI_BACKEND_URL=file://"+backendDir,
 		"PULUMI_CONFIG_PASSPHRASE=",
 		"PULUMI_HOME="+pulumiHomeDir,
 		"TF_VAR_run_id="+runID,
 		"TF_VAR_cgw_ip="+cgwAddress,
+		fmt.Sprintf("TF_VAR_cgw_asn=%d", cgwASN),
 	)
 
 	pulumiFixtureDir := filepath.Join(repoRoot, "test", "e2e", "testdata", "pulumi-ts")
@@ -208,6 +212,7 @@ func TestNonImportableStateInjection(t *testing.T) {
 		env:              env,
 		runID:            runID,
 		cgwAddress:       cgwAddress,
+		cgwASN:           cgwASN,
 	}
 
 	t.Run("PreviewGoesFromCreateToSame", func(t *testing.T) {
@@ -315,6 +320,7 @@ func provisionStackWith(t *testing.T, ctx context.Context, fx *fixture, secretsP
 	runPulumi(t, ctx, pulumiDir, fx.env, "config", "set", "aws:region", "us-west-2")
 	runPulumi(t, ctx, pulumiDir, fx.env, "config", "set", "e2e:runId", fx.runID)
 	runPulumi(t, ctx, pulumiDir, fx.env, "config", "set", "e2e:cgwIp", fx.cgwAddress)
+	runPulumi(t, ctx, pulumiDir, fx.env, "config", "set", "e2e:cgwAsn", strconv.Itoa(fx.cgwASN))
 
 	runPulumi(t, ctx, pulumiDir, fx.env, "up",
 		"--stack", stackName,

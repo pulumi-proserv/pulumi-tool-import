@@ -33,6 +33,8 @@ const runId = e2eConfig.require("runId");
 const name = `tool-import-e2e-${runId}`;
 // Per-run customer gateway address, same value as main.tf's var.cgw_ip.
 const cgwIp = e2eConfig.require("cgwIp");
+// Per-run BGP ASN, same value as main.tf's var.cgw_asn.
+const cgwAsn = e2eConfig.require("cgwAsn");
 
 const tags = {
     Name: name,
@@ -77,7 +79,7 @@ const props = routeTables.map((rt, i) => new aws.ec2.VpnGatewayRoutePropagation(
 }));
 
 const cgw = new aws.ec2.CustomerGateway("cgw", {
-    bgpAsn: "65000",
+    bgpAsn: cgwAsn,
     ipAddress: cgwIp,
     type: "ipsec.1",
     tags: tags,
