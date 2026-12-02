@@ -26,6 +26,7 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 
 	"github.com/apparentlymart/go-versions/versions"
@@ -40,6 +41,7 @@ import (
 	"github.com/pulumi/pulumi-terraform-bridge/v3/pkg/vendored/opentofu/providercache"
 	"github.com/pulumi/pulumi-terraform-bridge/v3/pkg/vendored/opentofu/providers"
 	"github.com/pulumi/pulumi/sdk/v3/go/common/util/contract"
+	"github.com/pulumi/pulumi/sdk/v3/go/common/util/fsutil"
 	"github.com/pulumi/pulumi/sdk/v3/go/common/workspace"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -96,8 +98,27 @@ func getPluginCache() (string, error) {
 	return workspace.GetPulumiPath("dynamic_tf_plugins")
 }
 
-func lockProviderInstall(cacheDir string, addr addrs.Provider, version versions.Version) func() {
-	return pathlock.Acquire(cacheDir + "\x00" + addr.String() + "\x00" + version.String())
+// lockProviderInstall serializes installing and starting a provider version
+// across goroutines and across processes sharing the cache. Without the file
+// lock, one process can exec a binary another is still extracting, which
+// fails with "text file busy".
+func lockProviderInstall(cacheDir string, addr addrs.Provider, version versions.Version) (func(), error) {
+	release := pathlock.Acquire(cacheDir + "\x00" + addr.String() + "\x00" + version.String())
+
+	if err := os.MkdirAll(cacheDir, 0o755); err != nil {
+		release()
+		return nil, fmt.Errorf("creating provider cache %s: %w", cacheDir, err)
+	}
+	name := strings.NewReplacer("/", "_", ":", "_").Replace(addr.String()) + "_" + version.String() + ".lock"
+	fileLock := fsutil.NewFileMutex(filepath.Join(cacheDir, "."+name))
+	if err := fileLock.Lock(); err != nil {
+		release()
+		return nil, fmt.Errorf("locking provider cache for %s %s: %w", addr, version, err)
+	}
+	return func() {
+		_ = fileLock.Unlock()
+		release()
+	}, nil
 }
 
 func getProviderServer(
@@ -109,7 +130,11 @@ func getProviderServer(
 		return nil, err
 	}
 
-	defer lockProviderInstall(cacheDir, addr, version)()
+	unlock, err := lockProviderInstall(cacheDir, addr, version)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
 
 	systemCache := providercache.NewDir(cacheDir)
 
