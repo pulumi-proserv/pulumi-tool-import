@@ -15,7 +15,6 @@
 package bridgedproviders
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -23,7 +22,6 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/pulumi/pulumi/sdk/v3/go/common/workspace"
@@ -130,7 +128,7 @@ func reapOrphanedProviders(cacheDir string) ([]int, error) {
 
 	pids := orphans(procs)
 	for _, pid := range pids {
-		_ = syscall.Kill(pid, syscall.SIGTERM)
+		terminateProcess(pid)
 	}
 	deadline = time.Now().Add(termWait)
 	for _, pid := range pids {
@@ -138,7 +136,7 @@ func reapOrphanedProviders(cacheDir string) ([]int, error) {
 			time.Sleep(pollInterval)
 		}
 		if processExists(pid) {
-			_ = syscall.Kill(pid, syscall.SIGKILL)
+			killProcess(pid)
 		}
 	}
 	return pids, nil
@@ -153,9 +151,4 @@ func anyAwaitingReparent(procs []providerProcess) bool {
 		}
 	}
 	return false
-}
-
-func processExists(pid int) bool {
-	err := syscall.Kill(pid, 0)
-	return err == nil || errors.Is(err, syscall.EPERM)
 }
