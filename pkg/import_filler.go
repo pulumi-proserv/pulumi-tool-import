@@ -562,6 +562,12 @@ func translateImportIDsWithRegistry(importFile *ImportFile, digest *ModuleMap, r
 		err      error
 	}
 	openedProviders := map[openKey]opened{}
+	label := func(entry *ImportEntry) string {
+		if l, ok := reg.Lookup(entry.Type).(interface{ Label() string }); ok {
+			return l.Label()
+		}
+		return reg.Lookup(entry.Type).Package()
+	}
 	openImportIDResolver := func(entry *ImportEntry) (providers.ImportIDResolver, error) {
 		strategy := reg.Lookup(entry.Type)
 		key := openKey{strategy.Package(), entry.Version}
@@ -589,7 +595,7 @@ func translateImportIDsWithRegistry(importFile *ImportFile, digest *ModuleMap, r
 		res.Unverified++
 		resolver, err := openImportIDResolver(entry)
 		if err != nil {
-			note("AWS import IDs not composed: " + err.Error())
+			note(label(entry) + " import IDs not composed: " + err.Error())
 			continue
 		}
 		if resolver == nil {

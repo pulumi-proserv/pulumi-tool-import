@@ -27,6 +27,7 @@ require (
 	github.com/opentracing/opentracing-go v1.2.0
 	github.com/pulumi-proserv/pulumi-tool-import/importids/aws/v6 v6.0.0
 	github.com/pulumi-proserv/pulumi-tool-import/importids/aws/v7 v7.0.0
+	github.com/pulumi-proserv/pulumi-tool-import/importids/azure/v6 v6.0.0
 	github.com/pulumi-proserv/pulumi-tool-import/importids/catalog v0.1.0
 	github.com/pulumi/opentofu v0.0.0-20260520131844-8a7d20a2ff2d
 	github.com/pulumi/pulumi-terraform-bridge/v3 v3.138.0
@@ -289,3 +290,5 @@ replace github.com/pulumi-proserv/pulumi-tool-import/importids/catalog => ./impo
 replace github.com/pulumi-proserv/pulumi-tool-import/importids/aws/v6 => ./importids/aws/v6
 
 replace github.com/pulumi-proserv/pulumi-tool-import/importids/aws/v7 => ./importids/aws/v7
+
+replace github.com/pulumi-proserv/pulumi-tool-import/importids/azure/v6 => ./importids/azure/v6
