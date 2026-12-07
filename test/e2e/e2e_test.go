@@ -23,7 +23,7 @@
 //     the in-process backstop.
 //   - Start it detached, not in a shell with its own timeout: a harness that
 //     kills the process mid-run leaves t.Cleanup's "tofu destroy" unrun, which
-//     is how a VPN connection got orphaned.
+//     is how a VPN connection (since removed from the fixture) got orphaned.
 //
 // See "make test-e2e".
 package e2e
@@ -41,7 +41,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
-	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -56,9 +55,10 @@ var wantNonImportable = map[string]string{
 	"prop[0]": "aws:ec2/vpnGatewayRoutePropagation:VpnGatewayRoutePropagation",
 	"prop[1]": "aws:ec2/vpnGatewayRoutePropagation:VpnGatewayRoutePropagation",
 	"prop[2]": "aws:ec2/vpnGatewayRoutePropagation:VpnGatewayRoutePropagation",
-	"route":   "aws:ec2/vpnConnectionRoute:VpnConnectionRoute",
 	"cert":    "aws:iot/certificate:Certificate",
 	"attach":  "aws:vpclattice/targetGroupAttachment:TargetGroupAttachment",
+
+	"membership": "aws:iam/groupMembership:GroupMembership",
 
 	"east": "aws:iot/certificate:Certificate",
 
@@ -103,11 +103,6 @@ type fixture struct {
 	// runID suffixes every AWS-unique name in the fixture (see main.tf's
 	// var.run_id), so concurrent runs share the account without colliding.
 	runID string
-
-	// cgwAddress is the per-run customer gateway IP both fixtures must agree
-	// on; see customerGatewayAddress.
-	cgwAddress string
-	cgwASN     int
 }
 
 // newRunID derives the per-run name suffix: the workflow run and attempt in
@@ -160,17 +155,12 @@ func TestNonImportableStateInjection(t *testing.T) {
 		}
 	}
 	runID := newRunID()
-	cgwAddress := customerGatewayAddress(runID)
-	cgwASN := customerGatewayASN(runID)
-	t.Logf("run ID %s: fixture resources are named tool-import-e2e-%s-*; customer gateway at %s, ASN %d",
-		runID, runID, cgwAddress, cgwASN)
+	t.Logf("run ID %s: fixture resources are named tool-import-e2e-%s-*", runID, runID)
 	env := sanitizedEnv(
 		"PULUMI_BACKEND_URL=file://"+backendDir,
 		"PULUMI_CONFIG_PASSPHRASE=",
 		"PULUMI_HOME="+pulumiHomeDir,
 		"TF_VAR_run_id="+runID,
-		"TF_VAR_cgw_ip="+cgwAddress,
-		fmt.Sprintf("TF_VAR_cgw_asn=%d", cgwASN),
 	)
 
 	pulumiFixtureDir := filepath.Join(repoRoot, "test", "e2e", "testdata", "pulumi-ts")
@@ -211,8 +201,6 @@ func TestNonImportableStateInjection(t *testing.T) {
 		nodeModulesDir:   nodeModulesDir,
 		env:              env,
 		runID:            runID,
-		cgwAddress:       cgwAddress,
-		cgwASN:           cgwASN,
 	}
 
 	t.Run("PreviewGoesFromCreateToSame", func(t *testing.T) {
@@ -319,8 +307,6 @@ func provisionStackWith(t *testing.T, ctx context.Context, fx *fixture, secretsP
 	runPulumi(t, ctx, pulumiDir, fx.env, initArgs...)
 	runPulumi(t, ctx, pulumiDir, fx.env, "config", "set", "aws:region", "us-west-2")
 	runPulumi(t, ctx, pulumiDir, fx.env, "config", "set", "e2e:runId", fx.runID)
-	runPulumi(t, ctx, pulumiDir, fx.env, "config", "set", "e2e:cgwIp", fx.cgwAddress)
-	runPulumi(t, ctx, pulumiDir, fx.env, "config", "set", "e2e:cgwAsn", strconv.Itoa(fx.cgwASN))
 
 	runPulumi(t, ctx, pulumiDir, fx.env, "up",
 		"--stack", stackName,

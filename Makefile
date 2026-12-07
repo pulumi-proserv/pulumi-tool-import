@@ -56,7 +56,7 @@ lint-module:
 	GOWORK=off golangci-lint run
 
 # test-e2e creates and destroys real AWS infrastructure (a VPN gateway,
-# route tables, a VPN connection) to prove non-importable resources go from
+# route tables, an IAM group membership) to prove non-importable resources go from
 # "create" to "same" across "patch-state tf --non-importable" — see
 # test/e2e/e2e_test.go for what it proves and why "pulumi refresh" cannot be
 # used for this.

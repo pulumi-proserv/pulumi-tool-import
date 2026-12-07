@@ -27,20 +27,6 @@ variable "run_id" {
   default = "manual"
 }
 
-# AWS deduplicates customer gateways by IP, ASN, and type, so a fixed address
-# makes concurrent runs share one gateway; the harness derives this per run.
-variable "cgw_ip" {
-  type    = string
-  default = "203.0.113.1" # TEST-NET-3, documentation range
-}
-
-# The other half of the dedupe key, also derived per run: 254 addresses alone
-# let concurrent runs collide.
-variable "cgw_asn" {
-  type    = number
-  default = 65000
-}
-
 locals {
   name = "tool-import-e2e-${var.run_id}"
   tags = {
@@ -52,8 +38,8 @@ locals {
 
 # The topology mirrors the v0.2.0 end-to-end run: a VPC with three route
 # tables, a VPN gateway whose route propagation onto each table is a resource
-# type Terraform cannot import, and a VPN connection carrying a static route
-# which likewise cannot be imported. It also carries six resources (igw/route,
+# type Terraform cannot import, and an IAM group membership which likewise
+# cannot be imported. It also carries six resources (igw/route,
 # sg/sgrule, subnet/assoc, stream, lg/ls, rpa) added solely to prove that
 # "resolve tf"'s COMPOSED import IDs -- not just passthrough ones -- actually
 # import; see the comment block above them.
@@ -85,26 +71,23 @@ resource "aws_vpn_gateway_route_propagation" "prop" {
   route_table_id = aws_route_table.rt[count.index].id
 }
 
-resource "aws_customer_gateway" "cgw" {
-  bgp_asn    = var.cgw_asn
-  ip_address = var.cgw_ip
-  type       = "ipsec.1"
-  tags       = local.tags
+# aws_iam_group_membership is the second non-importable type in this fixture.
+# It replaced an aws_vpn_connection_route, whose parent VPN connection took
+# six minutes to create and billed by the hour; the group and user create in
+# seconds and cost nothing.
+resource "aws_iam_group" "group" {
+  name = "${local.name}-group"
 }
 
-# static_routes_only is required for aws_vpn_connection_route to be usable.
-resource "aws_vpn_connection" "vpn" {
-  vpn_gateway_id      = aws_vpn_gateway.vgw.id
-  customer_gateway_id = aws_customer_gateway.cgw.id
-  type                = "ipsec.1"
-  static_routes_only  = true
-  tags                = local.tags
+resource "aws_iam_user" "user" {
+  name = "${local.name}-user"
+  tags = local.tags
 }
 
-# aws_vpn_connection_route is the second non-importable type in this fixture.
-resource "aws_vpn_connection_route" "route" {
-  destination_cidr_block = "10.99.0.0/16"
-  vpn_connection_id      = aws_vpn_connection.vpn.id
+resource "aws_iam_group_membership" "membership" {
+  name  = "${local.name}-membership"
+  group = aws_iam_group.group.name
+  users = [aws_iam_user.user.name]
 }
 
 # aws_iot_certificate declares no importer and is the only resource in this
@@ -336,10 +319,6 @@ output "kms_key_id" {
 
 output "vpc_id" {
   value = aws_vpc.main.id
-}
-
-output "vpn_connection_id" {
-  value = aws_vpn_connection.vpn.id
 }
 
 # See modules/certs: a module exists here so the migration has a

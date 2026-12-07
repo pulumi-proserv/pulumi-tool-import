@@ -18,7 +18,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"hash/fnv"
 	"io"
 	"os"
 	"path/filepath"
@@ -30,31 +29,6 @@ import (
 
 func expectedURN(project, stack, typ, name string) string {
 	return fmt.Sprintf("urn:pulumi:%s::%s::%s::%s", stack, project, typ, name)
-}
-
-// customerGatewayAddress derives the fixture's customer gateway IP from the
-// run ID. AWS deduplicates customer gateways by IP address, BGP ASN, and
-// type: CreateCustomerGateway with the same triple returns the existing
-// gateway rather than a new one. With a fixed address every concurrent run
-// shared one gateway, and whichever run tore down first failed with
-// "customer gateway is in use" because another run's VPN connection was
-// still attached. Per-run names (var.run_id) do not help, since the name is
-// only a tag. The address stays inside TEST-NET-3, the documentation range,
-// so nothing is ever reachable at it.
-func customerGatewayAddress(runID string) string {
-	h := fnv.New32a()
-	_, _ = h.Write([]byte(runID))
-	return fmt.Sprintf("203.0.113.%d", h.Sum32()%254+1)
-}
-
-// customerGatewayASN derives the customer gateway's BGP ASN from the run ID,
-// the other half of AWS's dedupe key. The address alone has only 254 values,
-// and two concurrent runs did land on the same one. The ASN is a private
-// 16-bit ASN above 64512, which the VPN gateway's Amazon side uses.
-func customerGatewayASN(runID string) int {
-	h := fnv.New32a()
-	_, _ = h.Write([]byte(runID + "/asn"))
-	return 64513 + int(h.Sum32()%(65534-64513+1))
 }
 
 func nonImportableSidecarPath(importFilePath string) string {
@@ -211,8 +185,8 @@ func copyFile(src, dst string) error {
 type fixtureResourceIDs struct {
 	vpcID              string
 	vpnGatewayID       string
-	customerGatewayID  string
-	vpnConnectionID    string
+	iamGroupName       string
+	iamUserName        string
 	iotCertificateID   string
 	targetGroupID      string
 	lambdaFunctionName string
@@ -280,10 +254,10 @@ func loadFixtureResourceIDs(tfDir string) (fixtureResourceIDs, error) {
 			ids.vpcID = attrString(attrs, "id")
 		case r.Type == "aws_vpn_gateway" && r.Name == "vgw":
 			ids.vpnGatewayID = attrString(attrs, "id")
-		case r.Type == "aws_customer_gateway" && r.Name == "cgw":
-			ids.customerGatewayID = attrString(attrs, "id")
-		case r.Type == "aws_vpn_connection" && r.Name == "vpn":
-			ids.vpnConnectionID = attrString(attrs, "id")
+		case r.Type == "aws_iam_group" && r.Name == "group":
+			ids.iamGroupName = attrString(attrs, "name")
+		case r.Type == "aws_iam_user" && r.Name == "user":
+			ids.iamUserName = attrString(attrs, "name")
 		case r.Type == "aws_iot_certificate" && r.Name == "cert":
 			ids.iotCertificateID = attrString(attrs, "id")
 		case r.Type == "aws_iot_certificate" && r.Name == "east":
@@ -315,11 +289,9 @@ func loadFixtureResourceIDs(tfDir string) (fixtureResourceIDs, error) {
 }
 
 var goneErrorCodes = map[string]bool{
-	"InvalidVpnConnectionID.NotFound":   true,
-	"InvalidVpnGatewayID.NotFound":      true,
-	"InvalidCustomerGatewayID.NotFound": true,
-	"ResourceNotFoundException":         true,
-	"NoSuchEntity":                      true,
+	"InvalidVpnGatewayID.NotFound": true,
+	"ResourceNotFoundException":    true,
+	"NoSuchEntity":                 true,
 }
 
 func isNotFoundErr(err error) bool {
