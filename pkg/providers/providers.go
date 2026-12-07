@@ -21,6 +21,16 @@ import "context"
 // Strategies type-assert the kinds they understand.
 type SourceRecord interface{ Kind() string }
 
+// ImportFileSource is an entry of a Pulumi import file, with the program's
+// checked inputs for that resource when a preview supplied them. Native
+// providers such as azure-native compose import IDs from these inputs.
+type ImportFileSource struct {
+	ID     string                 // the entry's import ID; "" when not yet known
+	Inputs map[string]interface{} // the program's inputs; nil without a preview
+}
+
+func (ImportFileSource) Kind() string { return "import-file" }
+
 // Match pairs a Pulumi resource with what the source knows about it.
 type Match struct {
 	URN, Name, Type string // Type is the Pulumi type token
