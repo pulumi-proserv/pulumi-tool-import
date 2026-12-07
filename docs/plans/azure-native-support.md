@@ -313,19 +313,33 @@ already exists, before Azure Native adds a new kind of strategy.
      `resolve` fills every ID, `patch-state` runs cleanly and preview shows
      no changes. Record any resources that need a non-`id` import ID, and
      the azurerm/`azure` version pairing used.
-2. **Build the Azure Native data.**
-   - A metadata loader, versioned and cached.
-   - A spec classifier, built from the `specwalk.py` prototype.
-   - A write-test harness based on the `pti-omit` prototype, starting with
-     Subnet, VirtualNetwork, PrivateEndpoint, AppServicePlan, WebApp and
-     WebAppSlot.
-3. **Build the Azure Native strategy:** `ImportIDs`, `Importability`,
-   `Compare` and `WriteState`, plus reading `Program` from preview JSON
-   (`newState.inputs`).
-4. **Add the import-file source:**
-   - IDs filled by the strategy;
-   - URN matching for `patch-state`;
-   - program inputs kept for component and provider resources.
+2. **Build the Azure Native data.** Partly done, in `pkg/azurenative`.
+   - Done: a metadata loader, versioned and cached. It extracts
+     `metadata-compact.json` from the installed plugin binary for the exact
+     version and keeps a gzipped copy in the user cache. The upstream repo
+     ignores the generated file and releases do not publish it, so the
+     binary is the only source that matches a pinned version.
+   - Done: `data/azure-native-import-diff-fields.json`, with only the
+     fields the #140 write test and #128 import test settled. A test checks
+     each entry is an input in the 3.27.0 metadata.
+   - Not done: the spec classifier (`specwalk.py`) and the write-test
+     harness (`pti-omit`). Neither prototype is in the repo.
+3. **Build the Azure Native strategy.** Done.
+   - `ImportIDs` fills the metadata path from the program's inputs, then an
+     ARM ancestor's ID, then the subscription. Names with autoname `copy`
+     fall back to the Pulumi name, with a warning.
+   - `Importability`: HEAD-read types are unsupported, POST-read types
+     unknown, singletons and `defaultBody` types importable with a note.
+   - `Compare` and `WriteState` follow the rules above. Field data adds a
+     third category, `absent_means`, for values GET leaves out (the slot's
+     `identity.type: None`, which has no metadata default).
+   - `Program` comes from preview JSON (`newState.inputs`).
+4. **Add the import-file source.** Done: `resolve import-file` and
+   `patch-state import-file`.
+   - Entries are matched to preview steps by type and name. Parents are
+     resolved first, so children can use their IDs.
+   - Component resources get the program inputs their state lacks. Provider
+     resources are not filled yet.
 5. **Validate and update the docs.**
    - Validation: run end to end on the read-only Azure test stack. Success is
      0 replacements, with only reported differences left in preview.
