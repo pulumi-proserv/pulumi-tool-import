@@ -25,11 +25,11 @@ E2E_PARALLEL ?= 6
 # suite across jobs. Empty runs everything.
 E2E_RUN ?=
 E2E_SKIP ?=
-CATALOG_MODULES := importids/catalog importids/aws/v6 importids/aws/v7
+CATALOG_MODULES := importids/catalog importids/aws/v6 importids/aws/v7 importids/azure/v6
 AWS_CATALOG_MAJORS ?= 6 7
 
 .PHONY: all build test test-e2e test-e2e-remote lint lint-e2e fmt fmt-check vet vet-e2e tidy check clean \
-	update-import-id-formats import-id-formats-check test-catalogs vet-catalogs lint-catalogs lint-module \
+	update-import-id-formats import-id-formats-check update-azure-import-id-formats test-catalogs vet-catalogs lint-catalogs lint-module \
 	verify-archive-policy verify-archive-policy-mutations
 
 all: build
@@ -153,6 +153,14 @@ import-id-formats-check:
 	@for major in $(AWS_CATALOG_MAJORS); do \
 	    $(GO) run ./internal/tools/importidscrape --source importids/aws/v$$major/source.json \
 	        --out importids/aws/v$$major/formats.json --check || exit $$?; done
+
+# azurerm tables are generated from a local checkout at the source pin:
+#   git clone --depth 1 --branch v4.81.0 https://github.com/hashicorp/terraform-provider-azurerm <dir>
+#   make update-azure-import-id-formats AZURERM_CHECKOUT=<dir>
+update-azure-import-id-formats:
+	@test -n "$(AZURERM_CHECKOUT)" || { echo "set AZURERM_CHECKOUT"; exit 1; }
+	$(GO) run ./internal/tools/azurermimportids --source importids/azure/v6/source.json \
+	    --out importids/azure/v6/formats.json --checkout $(AZURERM_CHECKOUT)
 
 check: fmt-check vet lint import-id-formats-check
 

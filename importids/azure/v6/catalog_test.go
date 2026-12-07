@@ -1,0 +1,28 @@
+// Copyright 2016-2026, Pulumi Corporation.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package azure
+
+import "testing"
+
+func TestCatalog(t *testing.T) {
+	c := Load()
+	if c.Formats.PulumiVersion != "v6.40.2" || c.Formats.Version != "v4.81.0" {
+		t.Fatal("wrong generation pin")
+	}
+	got, ok := c.Formats.Types["azurerm_subnet_network_security_group_association"]
+	if !ok || got.Template != "{id}" {
+		t.Fatalf("association resources import by their state ID; got %+v", got)
+	}
+}
