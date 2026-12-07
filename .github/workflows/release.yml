@@ -29,11 +29,19 @@ jobs:
             exit 1
           fi
       - name: Extract release notes from the CHANGELOG
-        # The top section of CHANGELOG.md (from the first '## [' heading to
-        # the next) is what this release ships; GoReleaser otherwise builds
-        # notes from commit subjects, and behavior changes documented only in
-        # the repo file never reach the release page.
-        run: awk '/^## \[/{n++} n==1' CHANGELOG.md > /tmp/release-notes.md
+        # The CHANGELOG.md section for the tag's version is what this release
+        # ships; GoReleaser otherwise builds notes from commit subjects, and
+        # behavior changes documented only in the repo file never reach the
+        # release page. Match the version, not the top section: the top
+        # section is the (empty) [Unreleased] heading. Fail if it is missing
+        # or empty rather than publish a release without notes.
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          awk -v v="$v" '/^## \[/{p = index($0, "## [" v "]") == 1; next} p' CHANGELOG.md > /tmp/release-notes.md
+          if ! grep -q '[^[:space:]]' /tmp/release-notes.md; then
+            echo "::error::CHANGELOG.md has no notes under '## [$v]'"
+            exit 1
+          fi
       - name: Install Go
         uses: actions/setup-go@v7
         with:
