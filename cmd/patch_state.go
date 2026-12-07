@@ -23,6 +23,7 @@ func newPatchStateCmd() *cobra.Command {
 	}
 	cmd.AddCommand(newPatchStateTfCmd())
 	cmd.AddCommand(newPatchStateCfnCmd())
+	cmd.AddCommand(newPatchStateImportFileCmd())
 	return cmd
 }
 

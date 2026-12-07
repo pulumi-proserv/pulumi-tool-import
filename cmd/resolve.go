@@ -23,6 +23,7 @@ func newResolveCmd() *cobra.Command {
 	}
 	cmd.AddCommand(newResolveTfCmd())
 	cmd.AddCommand(newResolveCfnCmd())
+	cmd.AddCommand(newResolveImportFileCmd())
 	return cmd
 }
 
