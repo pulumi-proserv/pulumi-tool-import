@@ -1,0 +1,22 @@
+{
+  "_comment": "Fields that patch-state patches into imported Pulumi azure state. Built from terraform-provider-azurerm v4.81.0 (Pulumi azure v6.40.2): fields that acceptance-test ImportSteps ignore and Read never sets. See docs/azure-import-diff-fields.md.",
+  "provider": "pulumi-azure",
+  "fields": {
+    "azure:mssql/server:Server": {
+      "not_read": {
+        "administratorLoginPassword": {}
+      }
+    },
+    "azure:mssql/database:Database": {
+      "not_read": {
+        "sampleName": {},
+        "restoreDroppedDatabaseId": {}
+      }
+    },
+    "azure:appservice/linuxWebApp:LinuxWebApp": {
+      "not_read": {
+        "zipDeployFile": {}
+      }
+    }
+  }
+}

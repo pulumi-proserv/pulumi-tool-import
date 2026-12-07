@@ -70,3 +70,12 @@ func TestLoadFieldData_RepositoryData(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotEmpty(t, ff.Fields)
 }
+
+func TestLoadFieldData_AzureData(t *testing.T) {
+	ff, err := LoadFieldData(FieldDataPath(filepath.Join("..", "data"), "azure"))
+	require.NoError(t, err)
+	server := ff.Fields["azure:mssql/server:Server"].NotRead
+	require.Contains(t, server, "administratorLoginPassword")
+	assert.Nil(t, server["administratorLoginPassword"].Default, "the password comes from the TF digest or config secrets, never a default")
+	assert.Contains(t, ff.Fields["azure:appservice/linuxWebApp:LinuxWebApp"].NotRead, "zipDeployFile")
+}

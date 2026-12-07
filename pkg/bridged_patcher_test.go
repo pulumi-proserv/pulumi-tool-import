@@ -18,6 +18,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"testing"
 
 	"github.com/pulumi-proserv/pulumi-tool-import/pkg/providers"
@@ -143,4 +144,25 @@ func TestBridgedCompare_LambdaDownloadOnlyForAWS(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "cannot reconstruct")
 	assert.False(t, called, "must not call the Lambda API")
+}
+
+func TestBridgedCompare_AzureFieldsFromDigest(t *testing.T) {
+	t.Parallel()
+	ff, err := LoadFieldData(FieldDataPath(filepath.Join("..", "data"), "azure"))
+	require.NoError(t, err)
+	patcher := openBridgedPatcher(t, newBridgedPatchOptions(ff, nil, "", ArchiveOptions{}, nil))
+	req := providers.CompareRequest{
+		Match: providers.Match{URN: "urn:pulumi:dev::proj::azure:mssql/database:Database::db", Name: "db",
+			Type: "azure:mssql/database:Database",
+			Source: TFSource{Resource: &ModuleResource{TerraformAddress: "azurerm_mssql_database.db",
+				Attributes: map[string]interface{}{"name": "db", "sample_name": "AdventureWorksLT"}}}},
+		Inputs:  map[string]interface{}{"name": "db"},
+		Outputs: map[string]interface{}{"name": "db"},
+	}
+
+	c, err := patcher.Compare(context.Background(), req)
+	require.NoError(t, err)
+	require.Len(t, c.Adds, 1)
+	assert.Equal(t, "sampleName", c.Adds[0].Path)
+	assert.Equal(t, "AdventureWorksLT", c.Adds[0].Value)
 }
