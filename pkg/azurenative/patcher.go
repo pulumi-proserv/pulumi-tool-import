@@ -1,0 +1,323 @@
+// Copyright 2016-2026, Pulumi Corporation.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package azurenative
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"reflect"
+	"sort"
+
+	"github.com/pulumi-proserv/pulumi-tool-import/pkg/providers"
+)
+
+const (
+	secretSig    = "4dabf18193072939515e22adb298388d"
+	unknownValue = "04da6b54-80e4-46f7-96ec-b56ff0331ba9"
+)
+
+// Patcher compares an imported azure-native resource with the program's
+// checked inputs. Imports copy the whole GET response into inputs, so the
+// comparison runs both ways:
+//
+//   - Add: the program sets a field the import lacks, and the value is the
+//     schema default, the live output, or what field data says Azure's
+//     absence means. Without it preview shows a false update or replace.
+//   - Drop: the import has a field the program does not set, and omitting it
+//     leaves Azure unchanged: the provider re-reads it
+//     (maintainSubResourceIfUnset on it or an ancestor) or field data marks
+//     it omit_safe.
+//   - Difference: every other import-only field, and every map-valued field
+//     (tags) whose imported keys the program does not keep, since a PUT
+//     replaces the whole map. Left in state for preview to show.
+type Patcher struct {
+	Meta    *Metadata
+	Fields  *FieldData // nil, or data that applies to Version
+	Version string
+}
+
+type walker struct {
+	meta   *Metadata
+	fields *FieldData
+	typ    string
+	c      *providers.Corrections
+}
+
+func (p *Patcher) Compare(_ context.Context, req providers.CompareRequest) (providers.Corrections, error) {
+	res := p.Meta.Resource(req.Match.Type)
+	if res == nil {
+		return providers.Corrections{NoFieldData: true, Notes: []string{
+			fmt.Sprintf("%s: %s is not in azure-native %s metadata", req.Match.URN, req.Match.Type, p.Version)}}, nil
+	}
+	if req.Program == nil {
+		return providers.Corrections{Notes: []string{fmt.Sprintf(
+			"%s: no program inputs; run \"pulumi preview --json\" and pass it so the import can be compared",
+			req.Match.URN)}}, nil
+	}
+	c := providers.Corrections{}
+	w := walker{meta: p.Meta, fields: p.Fields, typ: req.Match.Type, c: &c}
+	w.object("", res.InputProperties(), req.Inputs, req.Program, req.Outputs, false, req.Match.URN)
+	c.Changed = len(c.Adds)+len(c.Drops) > 0
+	return c, nil
+}
+
+func (w walker) object(prefix string, props map[string]*Property, in, prog, out map[string]interface{},
+	maintained bool, urn string,
+) {
+	for _, k := range unionKeys(in, prog) {
+		path := joinPath(prefix, k)
+		prop := props[k]
+		iv, inOK := in[k]
+		pv, progOK := prog[k]
+		ov, outOK := lookup(out, k)
+
+		if progOK {
+			if why := opaque(pv); why != "" {
+				w.c.Notes = append(w.c.Notes, fmt.Sprintf("%s: %s is %s in the program; not compared", urn, path, why))
+				continue
+			}
+		}
+
+		switch {
+		case progOK && !inOK:
+			if reason, evidence, ok := w.explained(path, pv, prop, ov, outOK); ok {
+				w.c.Adds = append(w.c.Adds, providers.FieldChange{Path: path, Value: pv, Reason: reason, Evidence: evidence})
+			} else {
+				w.c.Differences = append(w.c.Differences, providers.Difference{Path: path, Program: pv,
+					Why: "program sets a value the import lacks"})
+			}
+
+		case inOK && !progOK:
+			w.importOnly(path, prop, iv, maintained)
+
+		case inOK && progOK:
+			if prop.IsMap() {
+				if !mapKeepsKeys(pv, iv) {
+					w.c.Differences = append(w.c.Differences, providers.Difference{Path: path, Imported: iv, Program: pv,
+						Why: "map replaced as whole"})
+				}
+				continue
+			}
+			im, iok := iv.(map[string]interface{})
+			pm, pok := pv.(map[string]interface{})
+			if !iok || !pok || prop == nil || prop.Ref == "" {
+				// Scalars and arrays the program sets: preview shows any
+				// change, and it is the program's to make.
+				continue
+			}
+			om, _ := ov.(map[string]interface{})
+			w.object(path, w.meta.ResolveRef(prop.Ref).SDKProperties(), im, pm, om,
+				maintained || prop.MaintainSubResourceIfUnset, urn)
+		}
+	}
+}
+
+func (w walker) importOnly(path string, prop *Property, iv interface{}, maintained bool) {
+	entry, hasEntry := w.fields.Lookup(w.typ, path)
+	switch {
+	case prop.IsMap():
+		w.c.Differences = append(w.c.Differences, providers.Difference{Path: path, Imported: iv, Why: "map replaced as whole"})
+	case maintained || (prop != nil && prop.MaintainSubResourceIfUnset):
+		w.c.Drops = append(w.c.Drops, providers.FieldChange{Path: path, Value: iv,
+			Reason: "maintain-sub-resource", Evidence: "metadata"})
+	case hasEntry && entry.Category == CategoryOmitSafe:
+		w.c.Drops = append(w.c.Drops, providers.FieldChange{Path: path, Value: iv,
+			Reason: CategoryOmitSafe, Evidence: entry.Evidence})
+	case hasEntry && entry.Category == CategoryOmitChanges:
+		w.c.Differences = append(w.c.Differences, providers.Difference{Path: path, Imported: iv,
+			Why: "omitting changes Azure (" + entry.Evidence + ")"})
+	default:
+		w.c.Differences = append(w.c.Differences, providers.Difference{Path: path, Imported: iv, Why: "unverified"})
+	}
+}
+
+// explained reports why a program value the import lacks is safe to add: it
+// is what Azure already holds.
+func (w walker) explained(path string, pv interface{}, prop *Property, ov interface{}, outOK bool,
+) (reason, evidence string, ok bool) {
+	if outOK && equal(pv, ov) {
+		return "matches-output", "outputs", true
+	}
+	if e, has := w.fields.Lookup(w.typ, path); has && e.Category == CategoryAbsentMeans && equal(pv, e.Value) {
+		return CategoryAbsentMeans, e.Evidence, true
+	}
+	if prop != nil && prop.Default != nil && equal(pv, prop.Default) {
+		return "schema-default", "metadata", true
+	}
+	// An object the import lacks entirely is explained when every field the
+	// program sets in it is.
+	pm, isMap := pv.(map[string]interface{})
+	if !isMap || len(pm) == 0 || prop == nil || prop.Ref == "" {
+		return "", "", false
+	}
+	props := w.meta.ResolveRef(prop.Ref).SDKProperties()
+	om, _ := ov.(map[string]interface{})
+	reasons := map[string]string{}
+	for _, k := range sortedKeys(pm) {
+		cv, cok := lookup(om, k)
+		r, e, ok := w.explained(joinPath(path, k), pm[k], props[k], cv, cok)
+		if !ok {
+			return "", "", false
+		}
+		reasons[r] = e
+	}
+	if len(reasons) == 1 {
+		for r, e := range reasons {
+			return r, e, true
+		}
+	}
+	return "explained-by-fields", "mixed", true
+}
+
+// opaque names why a program value cannot be compared, or "".
+func opaque(v interface{}) string {
+	switch x := v.(type) {
+	case string:
+		if x == unknownValue {
+			return "unknown"
+		}
+	case map[string]interface{}:
+		if _, ok := x[secretSig]; ok {
+			return "secret"
+		}
+	}
+	return ""
+}
+
+// mapKeepsKeys reports whether the program's map keeps every imported key
+// with its value, so a whole-map PUT loses nothing.
+func mapKeepsKeys(program, imported interface{}) bool {
+	pm, _ := program.(map[string]interface{})
+	im, _ := imported.(map[string]interface{})
+	for k, v := range im {
+		pv, ok := pm[k]
+		if !ok || !equal(pv, v) {
+			return false
+		}
+	}
+	return true
+}
+
+func lookup(m map[string]interface{}, k string) (interface{}, bool) {
+	if m == nil {
+		return nil, false
+	}
+	v, ok := m[k]
+	return v, ok
+}
+
+func unionKeys(a, b map[string]interface{}) []string {
+	seen := map[string]bool{}
+	for k := range a {
+		seen[k] = true
+	}
+	for k := range b {
+		seen[k] = true
+	}
+	out := make([]string, 0, len(seen))
+	for k := range seen {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func sortedKeys(m map[string]interface{}) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// equal compares JSON-shaped values, treating every numeric representation
+// (json.Number, float64, int) by value.
+func equal(a, b interface{}) bool {
+	return reflect.DeepEqual(normalize(a), normalize(b))
+}
+
+func normalize(v interface{}) interface{} {
+	switch x := v.(type) {
+	case json.Number:
+		if f, err := x.Float64(); err == nil {
+			return f
+		}
+		return x.String()
+	case int:
+		return float64(x)
+	case int64:
+		return float64(x)
+	case float32:
+		return float64(x)
+	case map[string]interface{}:
+		out := make(map[string]interface{}, len(x))
+		for k, e := range x {
+			out[k] = normalize(e)
+		}
+		return out
+	case []interface{}:
+		out := make([]interface{}, len(x))
+		for i, e := range x {
+			out[i] = normalize(e)
+		}
+		return out
+	}
+	return v
+}
+
+// WriteState applies Adds and Drops to the resource's inputs. Outputs and
+// __meta are left alone: azure-native reads them back on refresh.
+func (p *Patcher) WriteState(resource map[string]interface{}, c providers.Corrections) error {
+	if len(c.Adds) == 0 && len(c.Drops) == 0 {
+		return nil
+	}
+	inputs, _ := resource["inputs"].(map[string]interface{})
+	if inputs == nil {
+		inputs = map[string]interface{}{}
+		resource["inputs"] = inputs
+	}
+	for _, a := range c.Adds {
+		setPath(inputs, splitPath(a.Path), a.Value)
+	}
+	for _, d := range c.Drops {
+		deletePath(inputs, splitPath(d.Path))
+	}
+	return nil
+}
+
+func setPath(m map[string]interface{}, parts []string, v interface{}) {
+	for _, k := range parts[:len(parts)-1] {
+		next, ok := m[k].(map[string]interface{})
+		if !ok {
+			next = map[string]interface{}{}
+			m[k] = next
+		}
+		m = next
+	}
+	m[parts[len(parts)-1]] = v
+}
+
+func deletePath(m map[string]interface{}, parts []string) {
+	for _, k := range parts[:len(parts)-1] {
+		next, ok := m[k].(map[string]interface{})
+		if !ok {
+			return
+		}
+		m = next
+	}
+	delete(m, parts[len(parts)-1])
+}

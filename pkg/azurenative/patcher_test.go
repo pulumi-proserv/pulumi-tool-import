@@ -1,0 +1,277 @@
+// Copyright 2016-2026, Pulumi Corporation.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package azurenative
+
+import (
+	"context"
+	"encoding/json"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/pulumi-proserv/pulumi-tool-import/pkg/providers"
+)
+
+type obj = map[string]interface{}
+
+func compare(t *testing.T, fields *FieldData, typ string, inputs, outputs, program obj) providers.Corrections {
+	t.Helper()
+	p := &Patcher{Meta: testMetadata(t), Fields: fields, Version: "3.27.0"}
+	c, err := p.Compare(context.Background(), providers.CompareRequest{
+		Match:   providers.Match{URN: "urn:pulumi:s::p::" + typ + "::r", Type: typ},
+		Inputs:  inputs,
+		Outputs: outputs,
+		Program: program,
+	})
+	require.NoError(t, err)
+	return c
+}
+
+func paths(changes []providers.FieldChange) map[string]providers.FieldChange {
+	out := map[string]providers.FieldChange{}
+	for _, c := range changes {
+		out[c.Path] = c
+	}
+	return out
+}
+
+func diffPaths(ds []providers.Difference) map[string]providers.Difference {
+	out := map[string]providers.Difference{}
+	for _, d := range ds {
+		out[d.Path] = d
+	}
+	return out
+}
+
+func TestCompare_PrivateEndpointSubnetDefaultsAreAdded(t *testing.T) {
+	t.Parallel()
+	subnetID := "/subscriptions/s/resourceGroups/rg/providers/Microsoft.Network/virtualNetworks/v/subnets/pe"
+	c := compare(t, nil, "azure-native:network:PrivateEndpoint",
+		obj{"resourceGroupName": "rg", "subnet": obj{"id": subnetID}},
+		obj{"customDnsConfigs": []interface{}{}, "subnet": obj{"id": subnetID}},
+		obj{
+			"resourceGroupName": "rg",
+			"customDnsConfigs":  []interface{}{},
+			"subnet": obj{
+				"id":                                subnetID,
+				"privateEndpointNetworkPolicies":    "Disabled",
+				"privateLinkServiceNetworkPolicies": "Enabled",
+			},
+		})
+
+	adds := paths(c.Adds)
+	require.Len(t, adds, 3, "%+v", c)
+	assert.Equal(t, providers.FieldChange{Path: "subnet.privateEndpointNetworkPolicies", Value: "Disabled",
+		Reason: "schema-default", Evidence: "metadata"}, adds["subnet.privateEndpointNetworkPolicies"])
+	assert.Equal(t, "Enabled", adds["subnet.privateLinkServiceNetworkPolicies"].Value)
+	assert.Equal(t, "matches-output", adds["customDnsConfigs"].Reason)
+	assert.Empty(t, c.Drops)
+	assert.Empty(t, c.Differences)
+	assert.True(t, c.Changed)
+}
+
+func TestCompare_VirtualNetwork(t *testing.T) {
+	t.Parallel()
+	c := compare(t, nil, "azure-native:network:VirtualNetwork",
+		obj{
+			"addressSpace":           obj{"addressPrefixes": []interface{}{"10.0.0.0/16"}},
+			"subnets":                []interface{}{obj{"name": "a"}},
+			"virtualNetworkPeerings": []interface{}{obj{"name": "hub"}},
+			"encryption":             obj{"enabled": false, "enforcement": "AllowUnencrypted"},
+			"tags":                   obj{"env": "test", "hidden-link: /app-insights-resource-id": "x"},
+		},
+		obj{},
+		obj{
+			"addressSpace":       obj{"addressPrefixes": []interface{}{"10.0.0.0/16"}},
+			"enableVmProtection": false,
+			"tags":               obj{"env": "test"},
+		})
+
+	adds := paths(c.Adds)
+	assert.Equal(t, providers.FieldChange{Path: "enableVmProtection", Value: false,
+		Reason: "schema-default", Evidence: "metadata"}, adds["enableVmProtection"])
+
+	drops := paths(c.Drops)
+	require.Len(t, drops, 2)
+	assert.Equal(t, "maintain-sub-resource", drops["subnets"].Reason)
+	assert.Equal(t, "metadata", drops["virtualNetworkPeerings"].Evidence)
+
+	diffs := diffPaths(c.Differences)
+	require.Len(t, diffs, 2, "%+v", c.Differences)
+	assert.Equal(t, "unverified", diffs["encryption"].Why)
+	assert.Equal(t, "map replaced as whole", diffs["tags"].Why)
+	assert.Equal(t, obj{"env": "test"}, diffs["tags"].Program)
+}
+
+func TestCompare_TagsAlwaysReportedEvenWhenFieldDataSaysOmitSafe(t *testing.T) {
+	t.Parallel()
+	fields := mustFields(t, `{"provider":"azure-native","fields":{"azure-native:web:WebApp":{
+		"tags":{"category":"omit_safe","evidence":"test"}}}}`)
+	c := compare(t, fields, "azure-native:web:WebApp",
+		obj{"tags": obj{"a": "b"}}, obj{}, obj{})
+	assert.Empty(t, c.Drops)
+	require.Len(t, c.Differences, 1)
+	assert.Equal(t, "map replaced as whole", c.Differences[0].Why)
+}
+
+func TestCompare_NestedOmitSafeFromFieldData(t *testing.T) {
+	t.Parallel()
+	inputs := obj{"siteConfig": obj{"http20Enabled": false, "netFrameworkVersion": "v4.0", "alwaysOn": true}}
+	program := obj{"siteConfig": obj{"alwaysOn": true}}
+
+	without := compare(t, nil, "azure-native:web:WebApp", inputs, obj{}, program)
+	assert.Empty(t, without.Drops)
+	assert.ElementsMatch(t, []string{"siteConfig.http20Enabled", "siteConfig.netFrameworkVersion"},
+		keys(diffPaths(without.Differences)))
+
+	fields := mustFields(t, `{"provider":"azure-native","fields":{"azure-native:web:WebApp":{
+		"siteConfig.http20Enabled":{"category":"omit_safe","evidence":"write-test"}}}}`)
+	with := compare(t, fields, "azure-native:web:WebApp", inputs, obj{}, program)
+	drops := paths(with.Drops)
+	require.Len(t, drops, 1)
+	assert.Equal(t, providers.FieldChange{Path: "siteConfig.http20Enabled", Value: false,
+		Reason: "omit_safe", Evidence: "write-test"}, drops["siteConfig.http20Enabled"])
+	assert.Equal(t, []string{"siteConfig.netFrameworkVersion"}, keys(diffPaths(with.Differences)))
+}
+
+func TestCompare_OmitChangesIsReported(t *testing.T) {
+	t.Parallel()
+	fields := mustFields(t, `{"provider":"azure-native","fields":{"azure-native:web:WebApp":{
+		"siteConfig.alwaysOn":{"category":"omit_changes","evidence":"write-test"}}}}`)
+	c := compare(t, fields, "azure-native:web:WebApp",
+		obj{"siteConfig": obj{"alwaysOn": true}}, obj{}, obj{"siteConfig": obj{}})
+	require.Len(t, c.Differences, 1)
+	assert.Equal(t, "omitting changes Azure (write-test)", c.Differences[0].Why)
+}
+
+func TestCompare_AbsentMeansFromFieldData(t *testing.T) {
+	t.Parallel()
+	fields := mustFields(t, `{"provider":"azure-native","fields":{"azure-native:web:WebAppSlot":{
+		"identity.type":{"category":"absent_means","value":"None","evidence":"import-test"}}}}`)
+	program := obj{"identity": obj{"type": "None"}}
+
+	without := compare(t, nil, "azure-native:web:WebAppSlot", obj{}, obj{}, program)
+	assert.Empty(t, without.Adds)
+	require.Len(t, without.Differences, 1)
+	assert.Equal(t, "program sets a value the import lacks", without.Differences[0].Why)
+
+	with := compare(t, fields, "azure-native:web:WebAppSlot", obj{}, obj{}, program)
+	require.Len(t, with.Adds, 1)
+	assert.Equal(t, providers.FieldChange{Path: "identity", Value: obj{"type": "None"},
+		Reason: "absent_means", Evidence: "import-test"}, with.Adds[0])
+}
+
+func TestCompare_ProgramValueThatIsNotADefaultIsADifference(t *testing.T) {
+	t.Parallel()
+	c := compare(t, nil, "azure-native:network:VirtualNetwork", obj{}, obj{}, obj{"enableVmProtection": true})
+	assert.Empty(t, c.Adds)
+	require.Len(t, c.Differences, 1)
+	assert.Equal(t, true, c.Differences[0].Program)
+}
+
+func TestCompare_NumbersCompareByValue(t *testing.T) {
+	t.Parallel()
+	c := compare(t, nil, "azure-native:web:AppServicePlan",
+		obj{}, obj{"maximumElasticWorkerCount": json.Number("1")},
+		obj{"maximumElasticWorkerCount": float64(1)})
+	require.Len(t, c.Adds, 1)
+	assert.Equal(t, "matches-output", c.Adds[0].Reason)
+}
+
+func TestCompare_SecretsAndUnknownsAreSkipped(t *testing.T) {
+	t.Parallel()
+	secret := obj{"4dabf18193072939515e22adb298388d": "1b47061264138c4ac30d75fd1eb44270", "value": "x"}
+	c := compare(t, nil, "azure-native:web:WebApp",
+		obj{}, obj{},
+		obj{"clientCertExclusionPaths": secret, "serverFarmId": "04da6b54-80e4-46f7-96ec-b56ff0331ba9"})
+	assert.Empty(t, c.Adds)
+	assert.Empty(t, c.Differences)
+	assert.Len(t, c.Notes, 2)
+}
+
+func TestCompare_NoProgramIsNotesOnly(t *testing.T) {
+	t.Parallel()
+	c := compare(t, nil, "azure-native:network:VirtualNetwork", obj{"subnets": []interface{}{}}, obj{}, nil)
+	assert.Empty(t, c.Adds)
+	assert.Empty(t, c.Drops)
+	assert.Empty(t, c.Differences)
+	assert.False(t, c.Changed)
+	require.Len(t, c.Notes, 1)
+	assert.Contains(t, c.Notes[0], "no program inputs")
+}
+
+func TestCompare_UnknownTypeHasNoFieldData(t *testing.T) {
+	t.Parallel()
+	c := compare(t, nil, "azure-native:compute:VirtualMachine", obj{}, obj{}, obj{})
+	assert.True(t, c.NoFieldData)
+}
+
+func TestCompare_DoesNotMutateRequest(t *testing.T) {
+	t.Parallel()
+	inputs := obj{"subnets": []interface{}{}, "subnet": obj{"id": "x"}}
+	program := obj{"enableVmProtection": false}
+	_ = compare(t, nil, "azure-native:network:VirtualNetwork", inputs, obj{}, program)
+	assert.Equal(t, obj{"subnets": []interface{}{}, "subnet": obj{"id": "x"}}, inputs)
+	assert.Equal(t, obj{"enableVmProtection": false}, program)
+}
+
+func TestWriteState_InputsOnly(t *testing.T) {
+	t.Parallel()
+	res := obj{
+		"inputs":  obj{"subnet": obj{"id": "x"}, "subnets": []interface{}{obj{}}, "siteConfig": obj{"a": 1, "b": 2}},
+		"outputs": obj{"subnets": []interface{}{obj{}}},
+		"__meta":  "unchanged",
+	}
+	c := providers.Corrections{
+		Adds: []providers.FieldChange{
+			{Path: "subnet.privateEndpointNetworkPolicies", Value: "Disabled"},
+			{Path: "identity.type", Value: "None"},
+		},
+		Drops: []providers.FieldChange{{Path: "subnets"}, {Path: "siteConfig.a"}, {Path: "missing.path"}},
+	}
+	require.NoError(t, (&Patcher{}).WriteState(res, c))
+	assert.Equal(t, obj{
+		"subnet":     obj{"id": "x", "privateEndpointNetworkPolicies": "Disabled"},
+		"identity":   obj{"type": "None"},
+		"siteConfig": obj{"b": 2},
+	}, res["inputs"])
+	assert.Equal(t, obj{"subnets": []interface{}{obj{}}}, res["outputs"])
+	assert.Equal(t, "unchanged", res["__meta"])
+}
+
+func TestWriteState_NoInputsCreatesThem(t *testing.T) {
+	t.Parallel()
+	res := obj{}
+	require.NoError(t, (&Patcher{}).WriteState(res, providers.Corrections{
+		Adds: []providers.FieldChange{{Path: "a", Value: 1}},
+	}))
+	assert.Equal(t, obj{"a": 1}, res["inputs"])
+}
+
+func mustFields(t *testing.T, s string) *FieldData {
+	t.Helper()
+	f, err := ParseFieldData([]byte(s))
+	require.NoError(t, err)
+	return f
+}
+
+func keys[V any](m map[string]V) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	return out
+}
