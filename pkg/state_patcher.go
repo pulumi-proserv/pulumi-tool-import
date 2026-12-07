@@ -108,6 +108,9 @@ type PatchStateResult struct {
 	DigestMapped   int
 	DeltaValidated int // resources whose delta passed Recover validation
 	DeltaFailed    int // resources whose delta failed Recover (outputs reverted)
+	// Resources is the per-resource report, recorded by strategies that
+	// compare against the program (azure-native).
+	Resources []ResourceCorrections `json:",omitempty"`
 }
 
 // patchFieldDescriptor describes a single field to consider for patching.

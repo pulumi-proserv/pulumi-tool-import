@@ -16,6 +16,7 @@ package pkg
 
 import (
 	"context"
+	"strings"
 
 	"github.com/pulumi-proserv/pulumi-tool-import/pkg/providers"
 )
@@ -26,6 +27,32 @@ import (
 func patchResources(ctx context.Context, resourcesRaw []interface{}, reg *providers.Registry,
 	matchSource func(urn, name, resType string) providers.SourceRecord, result *PatchStateResult,
 ) error {
+	return patchResourcesWith(ctx, resourcesRaw, reg, matchSource, patchEngineOptions{}, result)
+}
+
+// patchEngineOptions are the engine's optional inputs.
+type patchEngineOptions struct {
+	// program returns the program's checked inputs for a URN, or nil.
+	program func(urn string) map[string]interface{}
+	// report records each resource's corrections in result.Resources.
+	report bool
+}
+
+// ResourceCorrections is one resource's entry in the patch-state report.
+type ResourceCorrections struct {
+	URN         string
+	Type        string
+	Adds        []providers.FieldChange `json:",omitempty"`
+	Drops       []providers.FieldChange `json:",omitempty"`
+	Differences []providers.Difference  `json:",omitempty"`
+	Notes       []string                `json:",omitempty"`
+}
+
+func patchResourcesWith(ctx context.Context, resourcesRaw []interface{}, reg *providers.Registry,
+	matchSource func(urn, name, resType string) providers.SourceRecord, opts patchEngineOptions,
+	result *PatchStateResult,
+) error {
+	providerVersions := buildProviderVersions(resourcesRaw)
 	for i, raw := range resourcesRaw {
 		rMap, ok := raw.(map[string]interface{})
 		if !ok {
@@ -40,7 +67,9 @@ func patchResources(ctx context.Context, resourcesRaw []interface{}, reg *provid
 		providerRef, _ := rMap["provider"].(string)
 		name := urnName(urn)
 
-		provider, err := reg.Lookup(resType).Open(ctx, providers.OpenRequest{})
+		provider, err := reg.Lookup(resType).Open(ctx, providers.OpenRequest{
+			Version: providerVersions[providerURN(providerRef)],
+		})
 		if err != nil {
 			return err
 		}
@@ -53,13 +82,22 @@ func patchResources(ctx context.Context, resourcesRaw []interface{}, reg *provid
 		source := matchSource(urn, name, resType)
 		inputsRaw, _ := rMap["inputs"].(map[string]interface{})
 		outputsRaw, _ := rMap["outputs"].(map[string]interface{})
+		var program map[string]interface{}
+		if opts.program != nil {
+			program = opts.program(urn)
+		}
 		c, err := patcher.Compare(ctx, providers.CompareRequest{
 			Match:   providers.Match{URN: urn, Name: name, Type: resType, Source: source, ProviderRef: providerRef},
 			Inputs:  inputsRaw,
 			Outputs: outputsRaw,
+			Program: program,
 		})
 		if err != nil {
 			return err
+		}
+		if opts.report && (len(c.Adds)+len(c.Drops)+len(c.Differences)+len(c.Notes) > 0) {
+			result.Resources = append(result.Resources, ResourceCorrections{URN: urn, Type: resType,
+				Adds: c.Adds, Drops: c.Drops, Differences: c.Differences, Notes: c.Notes})
 		}
 		if c.NoFieldData {
 			result.NoFields++
@@ -90,4 +128,12 @@ func patchResources(ctx context.Context, resourcesRaw []interface{}, reg *provid
 		resourcesRaw[i] = rMap
 	}
 	return nil
+}
+
+// providerURN strips the "::<id>" suffix from a provider reference.
+func providerURN(ref string) string {
+	if i := strings.LastIndex(ref, "::"); i > 0 {
+		return ref[:i]
+	}
+	return ref
 }
