@@ -31,10 +31,6 @@ import * as aws from "@pulumi/aws";
 const e2eConfig = new pulumi.Config("e2e");
 const runId = e2eConfig.require("runId");
 const name = `tool-import-e2e-${runId}`;
-// Per-run customer gateway address, same value as main.tf's var.cgw_ip.
-const cgwIp = e2eConfig.require("cgwIp");
-// Per-run BGP ASN, same value as main.tf's var.cgw_asn.
-const cgwAsn = e2eConfig.require("cgwAsn");
 
 const tags = {
     Name: name,
@@ -58,9 +54,9 @@ const routeTables = [0, 1, 2].map(i => new aws.ec2.RouteTable(`rt[${i}]`, {
     },
 }));
 
-// amazonSideAsn and cgw's bgpAsn are declared as strings here where the YAML
-// fixture writes bare numbers. The provider's schema type is string in
-// aws v7, so YAML was relying on coercion; TypeScript's checker rejects it.
+// amazonSideAsn is declared as a string here where the YAML fixture wrote a
+// bare number. The provider's schema type is string in aws v7, so YAML was
+// relying on coercion; TypeScript's checker rejects it.
 // Both programs send the same value to the provider -- verified by comparing
 // the previews' resource inputs, not just their import files.
 const vgw = new aws.ec2.VpnGateway("vgw", {
@@ -78,25 +74,20 @@ const props = routeTables.map((rt, i) => new aws.ec2.VpnGatewayRoutePropagation(
     routeTableId: rt.id,
 }));
 
-const cgw = new aws.ec2.CustomerGateway("cgw", {
-    bgpAsn: cgwAsn,
-    ipAddress: cgwIp,
-    type: "ipsec.1",
+const group = new aws.iam.Group("group", {
+    name: `${name}-group`,
+});
+
+const user = new aws.iam.User("user", {
+    name: `${name}-user`,
     tags: tags,
 });
 
-const vpn = new aws.ec2.VpnConnection("vpn", {
-    vpnGatewayId: vgw.id,
-    customerGatewayId: cgw.id,
-    type: "ipsec.1",
-    staticRoutesOnly: true,
-    tags: tags,
-});
-
-// Non-importable: the second sidecar entry (see prop[0..2] above).
-const route = new aws.ec2.VpnConnectionRoute("route", {
-    destinationCidrBlock: "10.99.0.0/16",
-    vpnConnectionId: vpn.id,
+// Non-importable: the second sidecar type (see prop[0..2] above).
+const membership = new aws.iam.GroupMembership("membership", {
+    name: `${name}-membership`,
+    group: group.name,
+    users: [user.name],
 });
 
 // Non-importable, and the only resource in this program with Sensitive
@@ -119,7 +110,7 @@ const cert = new aws.iot.Certificate("cert", {
 // LAMBDA rather than IP: an IP target with nothing listening behind it never
 // becomes healthy, timing out "tofu apply"). Both are importable and matched
 // by Terraform address (aws_iam_role.lambda, aws_lambda_function.target), so
-// they are imported like main/rt*/vgw/cgw/vpn/tg above -- their real,
+// they are imported like main/rt*/vgw/group/user/tg above -- their real,
 // account-specific ARNs are never written into this file, only referenced.
 const lambdaRole = new aws.iam.Role("lambda", {
     assumeRolePolicy: `{

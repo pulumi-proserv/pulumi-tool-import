@@ -107,49 +107,6 @@ func TestExpectedURN(t *testing.T) {
 	}
 }
 
-func TestCustomerGatewayAddressIsPerRunAndInTestNet3(t *testing.T) {
-	t.Parallel()
-
-	a := customerGatewayAddress("gh35742336679-1")
-	b := customerGatewayAddress("gh35742227700-1")
-	if a == b {
-		t.Fatalf("two run IDs derived the same customer gateway address %q; "+
-			"AWS would hand both runs the same gateway", a)
-	}
-	if a != customerGatewayAddress("gh35742336679-1") {
-		t.Errorf("address is not deterministic for one run ID: %q then %q", a, customerGatewayAddress("gh35742336679-1"))
-	}
-	for _, addr := range []string{a, b, customerGatewayAddress("manual")} {
-		var last int
-		if _, err := fmt.Sscanf(addr, "203.0.113.%d", &last); err != nil {
-			t.Fatalf("address %q is not in TEST-NET-3 (203.0.113.0/24): %v", addr, err)
-		}
-		if last < 1 || last > 254 {
-			t.Errorf("address %q uses host part %d; want 1..254 so it is neither the network nor the broadcast address", addr, last)
-		}
-	}
-}
-
-// These two run IDs derived the same address, 203.0.113.62, and their
-// concurrent CI runs shared one customer gateway.
-func TestCustomerGatewayASNSeparatesAddressCollisions(t *testing.T) {
-	t.Parallel()
-
-	a, b := "gh46920042769-1", "gh46922892223-1"
-	if customerGatewayAddress(a) != customerGatewayAddress(b) {
-		t.Fatalf("fixture run IDs no longer collide on address; pick another colliding pair")
-	}
-	if customerGatewayASN(a) == customerGatewayASN(b) {
-		t.Errorf("run IDs %s and %s derive the same address and ASN %d; AWS would hand both runs the same gateway",
-			a, b, customerGatewayASN(a))
-	}
-	for _, id := range []string{a, b, "manual"} {
-		if asn := customerGatewayASN(id); asn < 64513 || asn > 65534 {
-			t.Errorf("ASN %d for %s is outside 64513..65534 (private, and not the VPN gateway's 64512)", asn, id)
-		}
-	}
-}
-
 func TestNonImportableSidecarPath(t *testing.T) {
 	t.Parallel()
 
@@ -247,10 +204,10 @@ const fixtureStateJSON = `{
      "instances":[{"attributes":{"id":"vpc-0abc"}}]},
     {"mode":"managed","type":"aws_vpn_gateway","name":"vgw",
      "instances":[{"attributes":{"id":"vgw-0abc"}}]},
-    {"mode":"managed","type":"aws_customer_gateway","name":"cgw",
-     "instances":[{"attributes":{"id":"cgw-0abc"}}]},
-    {"mode":"managed","type":"aws_vpn_connection","name":"vpn",
-     "instances":[{"attributes":{"id":"vpn-0abc"}}]},
+    {"mode":"managed","type":"aws_iam_group","name":"group",
+     "instances":[{"attributes":{"id":"tool-import-e2e-group","name":"tool-import-e2e-group"}}]},
+    {"mode":"managed","type":"aws_iam_user","name":"user",
+     "instances":[{"attributes":{"id":"tool-import-e2e-user","name":"tool-import-e2e-user"}}]},
     {"mode":"managed","type":"aws_iot_certificate","name":"cert",
      "instances":[{"attributes":{"id":"cert-west"}}]},
     {"mode":"managed","type":"aws_iot_certificate","name":"east",
@@ -318,8 +275,8 @@ func TestLoadFixtureResourceIDsReadsEveryCheckedResource(t *testing.T) {
 	}{
 		{"vpcID", ids.vpcID, "vpc-0abc"},
 		{"vpnGatewayID", ids.vpnGatewayID, "vgw-0abc"},
-		{"customerGatewayID", ids.customerGatewayID, "cgw-0abc"},
-		{"vpnConnectionID", ids.vpnConnectionID, "vpn-0abc"},
+		{"iamGroupName", ids.iamGroupName, "tool-import-e2e-group"},
+		{"iamUserName", ids.iamUserName, "tool-import-e2e-user"},
 		{"iotCertificateID", ids.iotCertificateID, "cert-west"},
 		{"eastIoTCertificateID", ids.eastIoTCertificateID, "cert-east"},
 		{"moduleIoTCertificateID", ids.moduleIoTCertificateID, "cert-inmodule"},
@@ -356,9 +313,7 @@ func TestIsNotFoundErrRecognisesEveryServicesGoneCode(t *testing.T) {
 		{"iam NoSuchEntity", &iamtypes.NoSuchEntityException{}, true},
 		{"lambda ResourceNotFound", &lambdatypes.ResourceNotFoundException{}, true},
 		{"iot ResourceNotFound", &iottypes.ResourceNotFoundException{}, true},
-		{"ec2 vpn connection", &smithy.GenericAPIError{Code: "InvalidVpnConnectionID.NotFound"}, true},
 		{"ec2 vpn gateway", &smithy.GenericAPIError{Code: "InvalidVpnGatewayID.NotFound"}, true},
-		{"ec2 customer gateway", &smithy.GenericAPIError{Code: "InvalidCustomerGatewayID.NotFound"}, true},
 		{"wrapped", fmt.Errorf("verifying role: %w", &iamtypes.NoSuchEntityException{}), true},
 
 		{"access denied", &smithy.GenericAPIError{Code: "AccessDenied"}, false},
@@ -380,8 +335,7 @@ func TestIsNotFoundErrCoversEveryCheckedService(t *testing.T) {
 	t.Parallel()
 
 	for _, code := range []string{
-		"InvalidVpnConnectionID.NotFound", "InvalidVpnGatewayID.NotFound",
-		"InvalidCustomerGatewayID.NotFound", "ResourceNotFoundException", "NoSuchEntity",
+		"InvalidVpnGatewayID.NotFound", "ResourceNotFoundException", "NoSuchEntity",
 	} {
 		if !goneErrorCodes[code] {
 			t.Errorf("goneErrorCodes is missing %q — the check using it will "+
@@ -396,8 +350,8 @@ func TestEveryFixtureResourceIsAccountedForByTheOrphanSweep(t *testing.T) {
 	checkedByID := map[string]bool{
 		"aws_vpc.main":                       true,
 		"aws_vpn_gateway.vgw":                true,
-		"aws_customer_gateway.cgw":           true,
-		"aws_vpn_connection.vpn":             true,
+		"aws_iam_group.group":                true,
+		"aws_iam_user.user":                  true,
 		"aws_iot_certificate.cert":           true,
 		"aws_iot_certificate.east":           true,
 		"aws_iot_certificate.each":           true,
@@ -412,7 +366,7 @@ func TestEveryFixtureResourceIsAccountedForByTheOrphanSweep(t *testing.T) {
 
 	exempt := map[string]string{
 		"aws_route_table.rt":                            "inside the VPC; the tag scan reports the VPC, and a route table cannot outlive it",
-		"aws_vpn_connection_route.route":                "a property of the VPN connection, which is checked by ID",
+		"aws_iam_group_membership.membership":           "an association between two resources both checked by name",
 		"aws_vpn_gateway_route_propagation.prop":        "an association between two resources both checked by ID",
 		"aws_iot_policy.policy":                         "free, and orphaning one is invisible to billing",
 		"aws_iot_policy_attachment.policy_attach":       "an attachment between two resources both checked by ID",

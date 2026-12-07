@@ -317,8 +317,8 @@ either way.
 ## End-to-end test
 
 `test/e2e/e2e_test.go` (build tag `e2e`) drives a real AWS fixture — a VPN
-gateway with three `aws_vpn_gateway_route_propagation` and a
-`aws_vpn_connection_route`, both non-importable — through digest → resolve →
+gateway with three `aws_vpn_gateway_route_propagation` and an
+`aws_iam_group_membership`, both non-importable — through digest → resolve →
 `pulumi import` → `patch-state tf --non-importable`, and asserts those
 resources preview as `create` before injection and `same` after, which is the
 only check that validates injected values (see

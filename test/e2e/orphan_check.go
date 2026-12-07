@@ -108,14 +108,14 @@ func verifyFixtureResourcesGone(t *testing.T, ctx context.Context, ids fixtureRe
 	kinesisClient := kinesis.NewFromConfig(cfg)
 	logsClient := cloudwatchlogs.NewFromConfig(cfg)
 
-	if ids.vpnConnectionID != "" {
-		checkVPNConnectionGone(t, ctx, ec2Client, ids.vpnConnectionID)
-	}
 	if ids.vpnGatewayID != "" {
 		checkVPNGatewayGone(t, ctx, ec2Client, ids.vpnGatewayID)
 	}
-	if ids.customerGatewayID != "" {
-		checkCustomerGatewayGone(t, ctx, ec2Client, ids.customerGatewayID)
+	if ids.iamUserName != "" {
+		checkIAMUserGone(t, ctx, iamClient, ids.iamUserName)
+	}
+	if ids.iamGroupName != "" {
+		checkIAMGroupGone(t, ctx, iamClient, ids.iamGroupName)
 	}
 	if ids.iotCertificateID != "" {
 		checkIoTCertificateGone(t, ctx, iotClient, ids.iotCertificateID)
@@ -170,26 +170,6 @@ func loadAWSConfigForRegion(ctx context.Context, region string) (aws.Config, err
 	return awsconfig.LoadDefaultConfig(ctx, awsconfig.WithRegion(region))
 }
 
-func checkVPNConnectionGone(t *testing.T, ctx context.Context, c *ec2.Client, id string) {
-	t.Helper()
-	eventuallyGone(t, fmt.Sprintf("VPN connection %s (this resource bills)", id), func() (bool, string, error) {
-		out, err := c.DescribeVpnConnections(ctx, &ec2.DescribeVpnConnectionsInput{VpnConnectionIds: []string{id}})
-		if err != nil {
-			if isNotFoundErr(err) {
-				return true, "", nil
-			}
-			return false, "", err
-		}
-		for _, conn := range out.VpnConnections {
-			state := string(conn.State)
-			if !terraformDoneStates[strings.ToLower(state)] {
-				return false, fmt.Sprintf("state=%q", state), nil
-			}
-		}
-		return true, "", nil
-	})
-}
-
 func checkVPNGatewayGone(t *testing.T, ctx context.Context, c *ec2.Client, id string) {
 	t.Helper()
 	eventuallyGone(t, fmt.Sprintf("VPN gateway %s", id), func() (bool, string, error) {
@@ -210,23 +190,31 @@ func checkVPNGatewayGone(t *testing.T, ctx context.Context, c *ec2.Client, id st
 	})
 }
 
-func checkCustomerGatewayGone(t *testing.T, ctx context.Context, c *ec2.Client, id string) {
+func checkIAMUserGone(t *testing.T, ctx context.Context, c *iam.Client, name string) {
 	t.Helper()
-	eventuallyGone(t, fmt.Sprintf("customer gateway %s", id), func() (bool, string, error) {
-		out, err := c.DescribeCustomerGateways(ctx, &ec2.DescribeCustomerGatewaysInput{CustomerGatewayIds: []string{id}})
-		if err != nil {
-			if isNotFoundErr(err) {
-				return true, "", nil
-			}
-			return false, "", err
+	eventuallyGone(t, fmt.Sprintf("IAM user %s", name), func() (bool, string, error) {
+		_, err := c.GetUser(ctx, &iam.GetUserInput{UserName: aws.String(name)})
+		if err == nil {
+			return false, "still describable", nil
 		}
-		for _, gw := range out.CustomerGateways {
-			state := aws.ToString(gw.State)
-			if !terraformDoneStates[strings.ToLower(state)] {
-				return false, fmt.Sprintf("state=%q", state), nil
-			}
+		if isNotFoundErr(err) {
+			return true, "", nil
 		}
-		return true, "", nil
+		return false, "", err
+	})
+}
+
+func checkIAMGroupGone(t *testing.T, ctx context.Context, c *iam.Client, name string) {
+	t.Helper()
+	eventuallyGone(t, fmt.Sprintf("IAM group %s", name), func() (bool, string, error) {
+		_, err := c.GetGroup(ctx, &iam.GetGroupInput{GroupName: aws.String(name)})
+		if err == nil {
+			return false, "still describable", nil
+		}
+		if isNotFoundErr(err) {
+			return true, "", nil
+		}
+		return false, "", err
 	})
 }
 
