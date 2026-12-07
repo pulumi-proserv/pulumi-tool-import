@@ -1,0 +1,68 @@
+// Copyright 2016-2026, Pulumi Corporation.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package azurenative
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestRepoFieldData(t *testing.T) {
+	t.Parallel()
+	f, err := LoadFieldData("../../data/azure-native-import-diff-fields.json")
+	require.NoError(t, err)
+	assert.True(t, f.AppliesTo("3.27.0"))
+	assert.False(t, f.AppliesTo("2.90.0"))
+	assert.False(t, f.AppliesTo("4.0.0"))
+
+	m := testMetadata(t)
+	for typ, fields := range f.Fields {
+		res := m.Resource(typ)
+		require.NotNil(t, res, typ)
+		for path := range fields {
+			assert.NotNil(t, propertyAt(m, res.InputProperties(), path), "%s %s is not an input", typ, path)
+		}
+	}
+}
+
+func TestParseFieldData_Rejects(t *testing.T) {
+	t.Parallel()
+	for name, data := range map[string]string{
+		"wrong provider":   `{"provider":"aws"}`,
+		"bad range":        `{"provider":"azure-native","versions":"nope"}`,
+		"unknown category": `{"provider":"azure-native","fields":{"t":{"a":{"category":"x","evidence":"e"}}}}`,
+		"no evidence":      `{"provider":"azure-native","fields":{"t":{"a":{"category":"omit_safe"}}}}`,
+		"absent no value":  `{"provider":"azure-native","fields":{"t":{"a":{"category":"absent_means","evidence":"e"}}}}`,
+	} {
+		_, err := ParseFieldData([]byte(data))
+		assert.Error(t, err, name)
+	}
+}
+
+func propertyAt(m *Metadata, props map[string]*Property, path string) *Property {
+	var prop *Property
+	for i, part := range splitPath(path) {
+		if i > 0 {
+			if prop == nil || prop.Ref == "" {
+				return nil
+			}
+			props = m.ResolveRef(prop.Ref).SDKProperties()
+		}
+		prop = props[part]
+	}
+	return prop
+}

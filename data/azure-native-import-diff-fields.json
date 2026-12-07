@@ -1,0 +1,55 @@
+{
+  "provider": "azure-native",
+  "versions": ">=3.27.0 <4.0.0",
+  "evidence": {
+    "write-test": "pulumi-proserv/pulumi-tool-import#140: pti-omit-rg (azure-native 3.27.0). Imported, then up with the field omitted; GET responses before and after compared.",
+    "import-test": "pulumi-proserv/pulumi-tool-import#128: import of a portal-built App Service and network slice (azure-native 3.27.0). Adding the field to imported state cleared the preview diff."
+  },
+  "fields": {
+    "azure-native:web:WebApp": {
+      "siteConfig.http20Enabled": {
+        "category": "omit_safe",
+        "evidence": "write-test",
+        "note": "live false (spec default true); unchanged after omission"
+      },
+      "siteConfig.netFrameworkVersion": {
+        "category": "omit_safe",
+        "evidence": "write-test",
+        "note": "live v4.0 (not the spec default); unchanged after omission"
+      },
+      "tags": {
+        "category": "omit_changes",
+        "evidence": "write-test",
+        "note": "the portal's hidden-link tag was removed; tags are sent as a whole map"
+      }
+    },
+    "azure-native:web:WebAppSlot": {
+      "siteConfig.http20Enabled": {
+        "category": "omit_safe",
+        "evidence": "write-test",
+        "note": "slot: 61 import-only fields omitted, 0 changed in Azure"
+      },
+      "siteConfig.netFrameworkVersion": {
+        "category": "omit_safe",
+        "evidence": "write-test",
+        "note": "slot: 61 import-only fields omitted, 0 changed in Azure"
+      },
+      "identity.type": {
+        "category": "absent_means",
+        "value": "None",
+        "evidence": "import-test",
+        "note": "GET omits identity when it is None"
+      }
+    },
+    "azure-native:network:PrivateEndpoint": {
+      "customNetworkInterfaceName": {
+        "category": "omit_safe",
+        "evidence": "write-test"
+      },
+      "customDnsConfigs": {
+        "category": "omit_safe",
+        "evidence": "write-test"
+      }
+    }
+  }
+}
