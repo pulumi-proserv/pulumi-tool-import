@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-07
+
 ### Added
 
 - Add Gobra verification and mutation checks for archive replacement and field-local patch decisions
@@ -70,6 +72,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`patch-state tf` could patch one resource's Terraform values onto
+  another, differently on each run.** Root-level matching compared the
+  Terraform name with the Pulumi name, and the type fallback picked
+  whichever same-typed resource Go map iteration reached first. Name matches,
+  including the digest's translated Pulumi name, now come first in name order.
+  The fallback applies only when exactly one resource and one candidate
+  remain, and digest entries matched through `--resource-mapping` can't be
+  reused (#151).
+- **Concurrent runs sharing `PULUMI_HOME` could misclassify non-importable
+  resources.** The Terraform provider cache's install lock held only within
+  one process, so a second process could start the AWS provider while the
+  first was still extracting it ("text file busy"). The import-support check
+  then fell back to its curated list. The cache is now locked across
+  processes (#152).
 - **ZIP/state repair could retain stale or corrupt artifacts.** Correct, verified
   ZIP bytes can now repair a populated archive and inconsistent inputs/outputs.
   Binary ZIP entries and metadata remain opaque bytes, explicit ZIPs take priority
@@ -149,6 +165,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `aws:iam/group:Group`. Full-token keys now match exactly; authoring the
   short `name:Name` form in a fields file remains the explicit opt-in to
   suffix matching (#67).
+
+### Security
+
+- Drop `github.com/go-jose/go-jose/v3`, which has no patched release for
+  its JWK-parsing DoS and JSON/CBC-HMAC panics, by moving
+  `github.com/openbao/openbao/api/v2` to v2.7.1 (go-jose v4). Bump the
+  OpenTelemetry modules to v1.47.0 for the `AttributeValueLengthLimit`
+  bypass (#143).
 
 ## [0.3.0] - 2026-08-25
 
@@ -400,6 +424,8 @@ First release under the new repository.
 - Committed `.envrc` containing a developer-specific AWS profile (replaced with
   `.envrc.example`).
 
-[Unreleased]: https://github.com/pulumi-proserv/pulumi-tool-import/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/pulumi-proserv/pulumi-tool-import/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/pulumi-proserv/pulumi-tool-import/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/pulumi-proserv/pulumi-tool-import/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/pulumi-proserv/pulumi-tool-import/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/pulumi-proserv/pulumi-tool-import/releases/tag/v0.1.0
