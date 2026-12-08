@@ -140,6 +140,17 @@ func wildcardPath(path string) string {
 	return strings.Join(parts, ".")
 }
 
+// splitPath returns the keys of a dotted path, dropping array selectors:
+// "subnets[name=a].x" → ["subnets", "x"].
+func splitPath(path string) []string {
+	steps := parsePath(path)
+	keys := make([]string, len(steps))
+	for i, st := range steps {
+		keys[i] = st.key
+	}
+	return keys
+}
+
 func joinPath(prefix, key string) string {
 	if prefix == "" {
 		return key

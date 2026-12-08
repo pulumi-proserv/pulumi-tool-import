@@ -21,6 +21,21 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// A path through an array element finds a classified ancestor, so element
+// paths from the array compare are covered by the spec data.
+func TestSpecFields_LookupThroughArrayElement(t *testing.T) {
+	s := &SpecFields{Resources: map[string]*SpecResource{
+		"azure-native:network:VirtualNetwork": {
+			APIVersion: "2024-05-01",
+			Fields:     map[string]string{"subnets.routeTable": "read_only"},
+		},
+	}}
+	f, ok := s.Lookup("azure-native:network:VirtualNetwork", "2024-05-01", "subnets[name=a].routeTable.provisioningState")
+	require.True(t, ok)
+	assert.Equal(t, "subnets.routeTable", f.Path)
+	assert.Equal(t, "read_only", f.Category)
+}
+
 const specFieldsJSON = `{
   "provider": "azure-native",
   "providerVersion": "3.27.0",
