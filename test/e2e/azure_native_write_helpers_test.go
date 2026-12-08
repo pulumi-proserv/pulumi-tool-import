@@ -33,6 +33,7 @@ const writeStateFixture = `{"deployment":{"resources":[
 func TestFillImportIDsFromState(t *testing.T) {
 	t.Parallel()
 	skeleton := []byte(`{"resources":[
+	  {"type":"pulumi:providers:azure-native","name":"anp"},
 	  {"type":"azure-native:resources:ResourceGroup","name":"rg","id":""},
 	  {"type":"azure-native:web:WebApp","name":"app","id":"","parent":"rg"},
 	  {"type":"azure-native:web:WebAppSlot","name":"slot","id":""}]}`)
@@ -43,9 +44,10 @@ func TestFillImportIDsFromState(t *testing.T) {
 		Resources []map[string]interface{} `json:"resources"`
 	}
 	require.NoError(t, json.Unmarshal(out, &f))
-	assert.Equal(t, "/subscriptions/s/resourceGroups/g", f.Resources[0]["id"])
-	assert.Equal(t, "/subscriptions/s/resourceGroups/g/providers/Microsoft.Web/sites/x", f.Resources[1]["id"])
-	assert.Equal(t, "rg", f.Resources[1]["parent"], "other keys survive")
+	assert.NotContains(t, f.Resources[0], "id", "pulumi import creates providers, so they take no ID")
+	assert.Equal(t, "/subscriptions/s/resourceGroups/g", f.Resources[1]["id"])
+	assert.Equal(t, "/subscriptions/s/resourceGroups/g/providers/Microsoft.Web/sites/x", f.Resources[2]["id"])
+	assert.Equal(t, "rg", f.Resources[2]["parent"], "other keys survive")
 }
 
 func TestStateOutputsByURN(t *testing.T) {

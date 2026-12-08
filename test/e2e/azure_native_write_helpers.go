@@ -89,7 +89,9 @@ func fillImportIDsFromState(importFile, state []byte) ([]byte, []string, error) 
 	var missing []string
 	for _, e := range entries {
 		m, ok := e.(map[string]interface{})
-		if !ok || m["component"] == true {
+		// pulumi import creates providers rather than reading them, and
+		// rejects a provider entry that has an ID.
+		if !ok || m["component"] == true || strings.HasPrefix(fmt.Sprint(m["type"]), "pulumi:providers:") {
 			continue
 		}
 		key := fmt.Sprint(m["type"]) + "::" + fmt.Sprint(m["name"])
