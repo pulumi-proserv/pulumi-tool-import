@@ -1,0 +1,5 @@
+name: tool-import-composed
+runtime: nodejs
+description: >
+  Pulumi program mirroring test/e2e/testdata/composed/tf/main.tf, for
+  TestComposedImportIDsAgainstMockedAWS (test/e2e/composed_test.go).

@@ -38,42 +38,6 @@ const tags = {
     Purpose: "issue-22-non-importable-injection",
 };
 
-const main = new aws.ec2.Vpc("main", {
-    cidrBlock: "10.42.0.0/16",
-    enableDnsHostnames: true,
-    tags: tags,
-});
-
-// count-indexed in Terraform, so the logical names carry brackets.
-const routeTables = [0, 1, 2].map(i => new aws.ec2.RouteTable(`rt[${i}]`, {
-    vpcId: main.id,
-    tags: {
-        Name: `${name}-rt-${i}`,
-        ManagedBy: "pulumi-tool-import-e2e",
-        Purpose: "issue-22-non-importable-injection",
-    },
-}));
-
-// amazonSideAsn is declared as a string here where the YAML fixture wrote a
-// bare number. The provider's schema type is string in aws v7, so YAML was
-// relying on coercion; TypeScript's checker rejects it.
-// Both programs send the same value to the provider -- verified by comparing
-// the previews' resource inputs, not just their import files.
-const vgw = new aws.ec2.VpnGateway("vgw", {
-    vpcId: main.id,
-    amazonSideAsn: "64512",
-    tags: tags,
-});
-
-// Non-importable: "resolve tf" drops these three from the generated import
-// file and writes them to the *.non-importable.json sidecar instead. Before
-// injection they must preview as "create"; after
-// "patch-state tf --non-importable" they must preview as "same".
-const props = routeTables.map((rt, i) => new aws.ec2.VpnGatewayRoutePropagation(`prop[${i}]`, {
-    vpnGatewayId: vgw.id,
-    routeTableId: rt.id,
-}));
-
 const group = new aws.iam.Group("group", {
     name: `${name}-group`,
 });
@@ -83,7 +47,7 @@ const user = new aws.iam.User("user", {
     tags: tags,
 });
 
-// Non-importable: the second sidecar type (see prop[0..2] above).
+// Non-importable: one of the sidecar types (see pa[0..2] below).
 const membership = new aws.iam.GroupMembership("membership", {
     name: `${name}-membership`,
     group: group.name,
@@ -106,11 +70,27 @@ const cert = new aws.iot.Certificate("cert", {
     active: true,
 });
 
+// count-indexed in Terraform, so the logical names carry brackets. The
+// policies are importable; the attachments are not: "resolve tf" drops them
+// from the generated import file and writes them to the *.non-importable.json
+// sidecar instead. Before injection they must preview as "create"; after
+// "patch-state tf --non-importable" they must preview as "same".
+const pps = [0, 1, 2].map(i => new aws.iot.Policy(`pp[${i}]`, {
+    name: `${name}-pp-${i}`,
+    policy: `{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["iot:Connect"],"Resource":["*"]}]}
+`,
+}));
+
+const pas = pps.map((pp, i) => new aws.iot.PolicyAttachment(`pa[${i}]`, {
+    policy: pp.name,
+    target: cert.arn,
+}));
+
 // Backs the LAMBDA-type target group below (see testdata/tf/main.tf for why
 // LAMBDA rather than IP: an IP target with nothing listening behind it never
 // becomes healthy, timing out "tofu apply"). Both are importable and matched
 // by Terraform address (aws_iam_role.lambda, aws_lambda_function.target), so
-// they are imported like main/rt*/vgw/group/user/tg above -- their real,
+// they are imported like group/user/pp*/tg -- their real,
 // account-specific ARNs are never written into this file, only referenced.
 const lambdaRole = new aws.iam.Role("lambda", {
     assumeRolePolicy: `{
@@ -237,85 +217,3 @@ class Certs extends pulumi.ComponentResource {
 }
 
 const certs = new Certs("certs");
-
-// ---------------------------------------------------------------------------
-// Composed import IDs. Six resources, one per composition category in
-// pkg/importid, mirroring the block of the same name in testdata/tf/main.tf --
-// added to prove "resolve tf"'s COMPOSED import IDs actually import, not just
-// its passthrough ones:
-//   - aws.ec2.Route: one-of-three destination attributes joined onto the
-//     route table ID (TFCustom).
-//   - aws.ec2.SecurityGroupRule: a list attribute (cidrBlocks) joined into
-//     the ID (TFCustom).
-//   - aws.ec2.RouteTableAssociation: a conditional choice between two
-//     possible target attributes (TFCustom).
-//   - aws.kinesis.Stream: the state ID is the ARN, but the composer must
-//     import by name instead (TFCustom alias).
-//   - aws.cloudwatch.LogStream: a scraped two-field template.
-//   - aws.iam.RolePolicyAttachment: a scraped two-field template.
-// ---------------------------------------------------------------------------
-
-const igw = new aws.ec2.InternetGateway("igw", {
-    vpcId: main.id,
-    tags: tags,
-});
-
-const igwRoute = new aws.ec2.Route("igw_route", {
-    routeTableId: routeTables[0].id,
-    destinationCidrBlock: "0.0.0.0/0",
-    gatewayId: igw.id,
-});
-
-// description is ForceNew and the two toolchains default it differently
-// ("Managed by Terraform" vs "Managed by Pulumi"). Left unset, the imported
-// group previews as a replacement, and the rule below is replaced with it —
-// which reads as a wrong import ID when it is only a mismatched default.
-const sg = new aws.ec2.SecurityGroup("sg", {
-    name: `${name}-sg`,
-    description: "Managed by Terraform",
-    vpcId: main.id,
-    tags: tags,
-});
-
-const sgrule = new aws.ec2.SecurityGroupRule("sgrule", {
-    type: "ingress",
-    securityGroupId: sg.id,
-    fromPort: 443,
-    toPort: 443,
-    protocol: "tcp",
-    cidrBlocks: ["10.0.0.0/8", "10.1.0.0/16"],
-});
-
-const subnet = new aws.ec2.Subnet("subnet", {
-    vpcId: main.id,
-    cidrBlock: "10.42.1.0/24",
-    tags: tags,
-});
-
-const assoc = new aws.ec2.RouteTableAssociation("assoc", {
-    subnetId: subnet.id,
-    routeTableId: routeTables[0].id,
-});
-
-const stream = new aws.kinesis.Stream("stream", {
-    name: `${name}-stream`,
-    shardCount: 1,
-    retentionPeriod: 24,
-    tags: tags,
-});
-
-const lg = new aws.cloudwatch.LogGroup("lg", {
-    name: `/${name}/lg`,
-    retentionInDays: 1,
-    tags: tags,
-});
-
-const ls = new aws.cloudwatch.LogStream("ls", {
-    name: `${name}-ls`,
-    logGroupName: lg.name,
-});
-
-const rpa = new aws.iam.RolePolicyAttachment("rpa", {
-    role: lambdaRole.name,
-    policyArn: "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole",
-});

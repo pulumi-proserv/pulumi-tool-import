@@ -183,8 +183,6 @@ func copyFile(src, dst string) error {
 }
 
 type fixtureResourceIDs struct {
-	vpcID              string
-	vpnGatewayID       string
 	iamGroupName       string
 	iamUserName        string
 	iotCertificateID   string
@@ -197,12 +195,6 @@ type fixtureResourceIDs struct {
 	eachIoTCertificateIDs []string
 
 	moduleIoTCertificateID string
-
-	kinesisStreamName string
-	logGroupName      string
-
-	rpaRoleName  string
-	rpaPolicyArn string
 }
 
 func loadFixtureResourceIDs(tfDir string) (fixtureResourceIDs, error) {
@@ -250,10 +242,6 @@ func loadFixtureResourceIDs(tfDir string) (fixtureResourceIDs, error) {
 		}
 		attrs := r.Instances[0].Attributes
 		switch {
-		case r.Type == "aws_vpc" && r.Name == "main":
-			ids.vpcID = attrString(attrs, "id")
-		case r.Type == "aws_vpn_gateway" && r.Name == "vgw":
-			ids.vpnGatewayID = attrString(attrs, "id")
 		case r.Type == "aws_iam_group" && r.Name == "group":
 			ids.iamGroupName = attrString(attrs, "name")
 		case r.Type == "aws_iam_user" && r.Name == "user":
@@ -276,22 +264,14 @@ func loadFixtureResourceIDs(tfDir string) (fixtureResourceIDs, error) {
 			ids.lambdaFunctionName = attrString(attrs, "function_name")
 		case r.Type == "aws_iam_role" && r.Name == "lambda":
 			ids.iamRoleName = attrString(attrs, "name")
-		case r.Type == "aws_kinesis_stream" && r.Name == "stream":
-			ids.kinesisStreamName = attrString(attrs, "name")
-		case r.Type == "aws_cloudwatch_log_group" && r.Name == "lg":
-			ids.logGroupName = attrString(attrs, "name")
-		case r.Type == "aws_iam_role_policy_attachment" && r.Name == "rpa":
-			ids.rpaRoleName = attrString(attrs, "role")
-			ids.rpaPolicyArn = attrString(attrs, "policy_arn")
 		}
 	}
 	return ids, nil
 }
 
 var goneErrorCodes = map[string]bool{
-	"InvalidVpnGatewayID.NotFound": true,
-	"ResourceNotFoundException":    true,
-	"NoSuchEntity":                 true,
+	"ResourceNotFoundException": true,
+	"NoSuchEntity":              true,
 }
 
 func isNotFoundErr(err error) bool {

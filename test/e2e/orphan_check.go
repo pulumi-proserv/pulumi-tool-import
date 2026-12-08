@@ -20,18 +20,13 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
-	"github.com/aws/aws-sdk-go-v2/service/cloudwatchlogs"
-	"github.com/aws/aws-sdk-go-v2/service/ec2"
-	ec2types "github.com/aws/aws-sdk-go-v2/service/ec2/types"
 	"github.com/aws/aws-sdk-go-v2/service/iam"
 	"github.com/aws/aws-sdk-go-v2/service/iot"
-	"github.com/aws/aws-sdk-go-v2/service/kinesis"
 	"github.com/aws/aws-sdk-go-v2/service/lambda"
 	"github.com/aws/aws-sdk-go-v2/service/vpclattice"
 )
@@ -39,13 +34,6 @@ import (
 const fixtureRegion = "us-west-2"
 
 const secondaryRegion = "us-east-1"
-
-const fixtureManagedByTag = "pulumi-tool-import-e2e"
-
-var terraformDoneStates = map[string]bool{
-	"deleted":  true,
-	"deleting": true,
-}
 
 // orphanPollInterval and orphanPollDeadline control eventuallyGone's polling.
 // They are vars, not consts, so a test can shorten them.
@@ -90,7 +78,7 @@ func orphanedMessage(what, detail string) string {
 	return fmt.Sprintf("ORPHANED: %s still exists in AWS after teardown (%s) — delete it by hand", what, detail)
 }
 
-func verifyFixtureResourcesGone(t *testing.T, ctx context.Context, ids fixtureResourceIDs, runID string) {
+func verifyFixtureResourcesGone(t *testing.T, ctx context.Context, ids fixtureResourceIDs) {
 	t.Helper()
 
 	cfg, err := loadRegionalAWSConfig(ctx)
@@ -100,17 +88,11 @@ func verifyFixtureResourcesGone(t *testing.T, ctx context.Context, ids fixtureRe
 		return
 	}
 
-	ec2Client := ec2.NewFromConfig(cfg)
 	iotClient := iot.NewFromConfig(cfg)
 	vpcLatticeClient := vpclattice.NewFromConfig(cfg)
 	lambdaClient := lambda.NewFromConfig(cfg)
 	iamClient := iam.NewFromConfig(cfg)
-	kinesisClient := kinesis.NewFromConfig(cfg)
-	logsClient := cloudwatchlogs.NewFromConfig(cfg)
 
-	if ids.vpnGatewayID != "" {
-		checkVPNGatewayGone(t, ctx, ec2Client, ids.vpnGatewayID)
-	}
 	if ids.iamUserName != "" {
 		checkIAMUserGone(t, ctx, iamClient, ids.iamUserName)
 	}
@@ -145,17 +127,6 @@ func verifyFixtureResourcesGone(t *testing.T, ctx context.Context, ids fixtureRe
 	if ids.iamRoleName != "" {
 		checkIAMRoleGone(t, ctx, iamClient, ids.iamRoleName)
 	}
-	if ids.kinesisStreamName != "" {
-		checkKinesisStreamGone(t, ctx, kinesisClient, ids.kinesisStreamName)
-	}
-	if ids.logGroupName != "" {
-		checkLogGroupGone(t, ctx, logsClient, ids.logGroupName)
-	}
-	if ids.rpaRoleName != "" && ids.rpaPolicyArn != "" {
-		checkRolePolicyAttachmentGone(t, ctx, iamClient, ids.rpaRoleName, ids.rpaPolicyArn)
-	}
-
-	checkNoTaggedVPCsRemain(t, ctx, ec2Client, runID)
 }
 
 func loadRegionalAWSConfig(ctx context.Context) (aws.Config, error) {
@@ -168,26 +139,6 @@ func loadAWSConfigForRegion(ctx context.Context, region string) (aws.Config, err
 		defer os.Setenv("AWS_PROFILE", prev)
 	}
 	return awsconfig.LoadDefaultConfig(ctx, awsconfig.WithRegion(region))
-}
-
-func checkVPNGatewayGone(t *testing.T, ctx context.Context, c *ec2.Client, id string) {
-	t.Helper()
-	eventuallyGone(t, fmt.Sprintf("VPN gateway %s", id), func() (bool, string, error) {
-		out, err := c.DescribeVpnGateways(ctx, &ec2.DescribeVpnGatewaysInput{VpnGatewayIds: []string{id}})
-		if err != nil {
-			if isNotFoundErr(err) {
-				return true, "", nil
-			}
-			return false, "", err
-		}
-		for _, gw := range out.VpnGateways {
-			state := string(gw.State)
-			if !terraformDoneStates[strings.ToLower(state)] {
-				return false, fmt.Sprintf("state=%q", state), nil
-			}
-		}
-		return true, "", nil
-	})
 }
 
 func checkIAMUserGone(t *testing.T, ctx context.Context, c *iam.Client, name string) {
@@ -276,88 +227,4 @@ func checkIAMRoleGone(t *testing.T, ctx context.Context, c *iam.Client, name str
 		}
 		return false, "", err
 	})
-}
-
-func checkKinesisStreamGone(t *testing.T, ctx context.Context, c *kinesis.Client, name string) {
-	t.Helper()
-	eventuallyGone(t, fmt.Sprintf("Kinesis stream %s", name), func() (bool, string, error) {
-		_, err := c.DescribeStreamSummary(ctx, &kinesis.DescribeStreamSummaryInput{StreamName: aws.String(name)})
-		if err == nil {
-			return false, "still describable", nil
-		}
-		if isNotFoundErr(err) {
-			return true, "", nil
-		}
-		return false, "", err
-	})
-}
-
-func checkLogGroupGone(t *testing.T, ctx context.Context, c *cloudwatchlogs.Client, name string) {
-	t.Helper()
-	eventuallyGone(t, fmt.Sprintf("CloudWatch log group %s", name), func() (bool, string, error) {
-		out, err := c.DescribeLogGroups(ctx, &cloudwatchlogs.DescribeLogGroupsInput{
-			LogGroupNamePrefix: aws.String(name),
-		})
-		if err != nil {
-			if isNotFoundErr(err) {
-				return true, "", nil
-			}
-			return false, "", err
-		}
-		for _, lg := range out.LogGroups {
-			if aws.ToString(lg.LogGroupName) == name {
-				return false, "still listed", nil
-			}
-		}
-		return true, "", nil
-	})
-}
-
-func checkRolePolicyAttachmentGone(t *testing.T, ctx context.Context, c *iam.Client, role, policyArn string) {
-	t.Helper()
-	eventuallyGone(t, fmt.Sprintf("IAM role policy attachment %s/%s", role, policyArn), func() (bool, string, error) {
-		out, err := c.ListAttachedRolePolicies(ctx, &iam.ListAttachedRolePoliciesInput{RoleName: aws.String(role)})
-		if err != nil {
-			if isNotFoundErr(err) {
-				// The role itself is gone, so the attachment cannot have survived it.
-				return true, "", nil
-			}
-			return false, "", err
-		}
-		for _, p := range out.AttachedPolicies {
-			if aws.ToString(p.PolicyArn) == policyArn {
-				return false, "still attached", nil
-			}
-		}
-		return true, "", nil
-	})
-}
-
-// checkNoTaggedVPCsRemain scans by this run's Name tag, not ManagedBy alone:
-// another run may be live in the same account, and its VPC is not a leak.
-func checkNoTaggedVPCsRemain(t *testing.T, ctx context.Context, c *ec2.Client, runID string) {
-	t.Helper()
-	nameTag := "tool-import-e2e-" + runID
-	eventuallyGone(t, fmt.Sprintf("VPC(s) tagged Name=%s in %s (and everything still attached to them)", nameTag, fixtureRegion),
-		func() (bool, string, error) {
-			out, err := c.DescribeVpcs(ctx, &ec2.DescribeVpcsInput{
-				Filters: []ec2types.Filter{
-					{Name: aws.String("tag:ManagedBy"), Values: []string{fixtureManagedByTag}},
-					{Name: aws.String("tag:Name"), Values: []string{nameTag}},
-				},
-			})
-			if err != nil {
-				return false, "", err
-			}
-			var leftover []string
-			for _, vpc := range out.Vpcs {
-				if string(vpc.State) == "" || strings.ToLower(string(vpc.State)) != "deleted" {
-					leftover = append(leftover, aws.ToString(vpc.VpcId))
-				}
-			}
-			if len(leftover) > 0 {
-				return false, fmt.Sprintf("%d VPC(s) still exist: %s", len(leftover), strings.Join(leftover, ", ")), nil
-			}
-			return true, "", nil
-		})
 }

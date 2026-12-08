@@ -21,6 +21,10 @@ BINARY  ?= pulumi-tool-import
 PKG     ?= ./...
 E2E_TIMEOUT ?= 40m
 E2E_PARALLEL ?= 6
+# "go test" -run and -skip patterns for test-e2e; CI uses them to split the
+# suite across jobs. Empty runs everything.
+E2E_RUN ?=
+E2E_SKIP ?=
 CATALOG_MODULES := importids/catalog importids/aws/v6 importids/aws/v7
 AWS_CATALOG_MAJORS ?= 6 7
 
@@ -55,8 +59,9 @@ lint-catalogs:
 lint-module:
 	GOWORK=off golangci-lint run
 
-# test-e2e creates and destroys real AWS infrastructure (a VPN gateway,
-# route tables, an IAM group membership) to prove non-importable resources go from
+# test-e2e creates and destroys real AWS infrastructure (IoT certificates and
+# policy attachments, an IAM group membership, a VPC Lattice target group) to
+# prove non-importable resources go from
 # "create" to "same" across "patch-state tf --non-importable" — see
 # test/e2e/e2e_test.go for what it proves and why "pulumi refresh" cannot be
 # used for this.
@@ -88,7 +93,8 @@ test-e2e:
 	# real infrastructure.
 	# -parallel caps concurrent subtests so AWS and Pulumi API calls stay
 	# under throttling limits.
-	$(GO) test -count=1 -tags e2e ./test/e2e/ -v -parallel $(E2E_PARALLEL) -timeout $(E2E_TIMEOUT)
+	$(GO) test -count=1 -tags e2e ./test/e2e/ -v -parallel $(E2E_PARALLEL) -timeout $(E2E_TIMEOUT) \
+		$(if $(E2E_RUN),-run '$(E2E_RUN)') $(if $(E2E_SKIP),-skip '$(E2E_SKIP)')
 
 test-e2e-remote:
 	$(GO) test -count=1 -tags e2e ./test/e2e/ -run TestRemoteState -v -timeout 10m

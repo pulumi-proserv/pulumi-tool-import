@@ -52,11 +52,11 @@ import (
 const pulumiProject = "tool-import-e2e"
 
 var wantNonImportable = map[string]string{
-	"prop[0]": "aws:ec2/vpnGatewayRoutePropagation:VpnGatewayRoutePropagation",
-	"prop[1]": "aws:ec2/vpnGatewayRoutePropagation:VpnGatewayRoutePropagation",
-	"prop[2]": "aws:ec2/vpnGatewayRoutePropagation:VpnGatewayRoutePropagation",
-	"cert":    "aws:iot/certificate:Certificate",
-	"attach":  "aws:vpclattice/targetGroupAttachment:TargetGroupAttachment",
+	"pa[0]":  "aws:iot/policyAttachment:PolicyAttachment",
+	"pa[1]":  "aws:iot/policyAttachment:PolicyAttachment",
+	"pa[2]":  "aws:iot/policyAttachment:PolicyAttachment",
+	"cert":   "aws:iot/certificate:Certificate",
+	"attach": "aws:vpclattice/targetGroupAttachment:TargetGroupAttachment",
 
 	"membership": "aws:iam/groupMembership:GroupMembership",
 
@@ -115,7 +115,12 @@ func newRunID() string {
 		if attempt == "" {
 			attempt = "1"
 		}
-		return "gh" + run + "-" + attempt
+		id := "gh" + run + "-" + attempt
+		// Shards of one run apply the fixture side by side.
+		if shard := os.Getenv("E2E_SHARD"); shard != "" {
+			id += "-s" + shard
+		}
+		return id
 	}
 	var b [4]byte
 	if _, err := rand.Read(b[:]); err != nil {
@@ -126,6 +131,7 @@ func newRunID() string {
 
 func TestNonImportableStateInjection(t *testing.T) {
 	ctx := context.Background()
+	shard := e2eShard(t)
 
 	logCallerIdentity(t, ctx)
 	requireBinary(t, "tofu")
@@ -188,7 +194,7 @@ func TestNonImportableStateInjection(t *testing.T) {
 			t.Errorf("tofu destroy failed — clean up by hand from %s (terraform state left in place):\n%v\n%s",
 				tfDir, err, out)
 		}
-		verifyFixtureResourcesGone(t, ctx, ids, runID)
+		verifyFixtureResourcesGone(t, ctx, ids)
 	})
 	runTofu(t, ctx, tfDir, env, "apply", "-auto-approve", "-input=false")
 
@@ -203,62 +209,64 @@ func TestNonImportableStateInjection(t *testing.T) {
 		runID:            runID,
 	}
 
-	t.Run("PreviewGoesFromCreateToSame", func(t *testing.T) {
-		t.Parallel()
-		testPreviewGoesFromCreateToSame(t, ctx, fx)
-	})
-	t.Run("ClassificationIsNotOverBroad", func(t *testing.T) {
-		t.Parallel()
-		testClassificationIsNotOverBroad(t, ctx, fx)
-	})
-	t.Run("RevertRestoresStackExactly", func(t *testing.T) {
-		t.Parallel()
-		testRevertRestoresStackExactly(t, ctx, fx)
-	})
-	t.Run("Idempotence", func(t *testing.T) {
-		t.Parallel()
-		testIdempotence(t, ctx, fx)
-	})
-	t.Run("FileMode", func(t *testing.T) {
-		t.Parallel()
-		testFileMode(t, ctx, fx)
-	})
-	t.Run("PatchOnlyStackModeWithOutstandingDiffs", func(t *testing.T) {
-		t.Parallel()
-		testPatchOnlyStackMode(t, ctx, fx)
-	})
-	t.Run("ProviderAndDependencyEdges", func(t *testing.T) {
-		t.Parallel()
-		testInjectedStateCarriesProviderAndDependencyEdges(t, ctx, fx)
-	})
-	t.Run("KMSSecretsProvider", func(t *testing.T) {
-		t.Parallel()
-		testKMSSecretsProvider(t, ctx, fx)
-	})
-	t.Run("ComponentParent", func(t *testing.T) {
-		t.Parallel()
-		testComponentParent(t, ctx, fx)
-	})
-	t.Run("InjectionSurvivesPreExistingDrift", func(t *testing.T) {
-		t.Parallel()
-		testInjectionSurvivesPreExistingDrift(t, ctx, fx)
-	})
-	t.Run("SecretInjectedEndToEnd", func(t *testing.T) {
-		t.Parallel()
-		testSecretInjectedEndToEnd(t, ctx, fx)
-	})
-	t.Run("NestedBlockInjection", func(t *testing.T) {
-		t.Parallel()
-		testNestedBlockInjection(t, ctx, fx)
-	})
-	t.Run("CorruptDeltaFailsPreview", func(t *testing.T) {
-		t.Parallel()
-		testCorruptDeltaFailsPreview(t, ctx, fx)
-	})
-	t.Run("ComposedImportIDsImport", func(t *testing.T) {
-		t.Parallel()
-		testComposedImportIDsImport(t, ctx, fx)
-	})
+	for _, st := range injectionSubtests {
+		if shard != 0 && st.shard != shard {
+			continue
+		}
+		t.Run(st.name, func(t *testing.T) {
+			t.Parallel()
+			st.run(t, ctx, fx)
+		})
+	}
+}
+
+// e2eShards is how many CI jobs split injectionSubtests between them. The
+// E2E workflow's matrix must have the same number of entries; e2eShard
+// fails the run if it does not.
+const e2eShards = 4
+
+// injectionSubtests assigns each subtest to a shard. Each shard applies its
+// own copy of the fixture, so the split only needs to balance run time; the
+// comments give each subtest's duration from a run before the split.
+var injectionSubtests = []struct {
+	name  string
+	shard int
+	run   func(*testing.T, context.Context, *fixture)
+}{
+	{"PreviewGoesFromCreateToSame", 1, testPreviewGoesFromCreateToSame},                   // 121s
+	{"SecretInjectedEndToEnd", 1, testSecretInjectedEndToEnd},                             // 124s
+	{"ClassificationIsNotOverBroad", 1, testClassificationIsNotOverBroad},                 // 45s
+	{"CorruptDeltaFailsPreview", 1, testCorruptDeltaFailsPreview},                         // 56s
+	{"NestedBlockInjection", 2, testNestedBlockInjection},                                 // 126s
+	{"InjectionSurvivesPreExistingDrift", 2, testInjectionSurvivesPreExistingDrift},       // 123s
+	{"FileMode", 2, testFileMode},                                                         // 84s
+	{"KMSSecretsProvider", 3, testKMSSecretsProvider},                                     // 112s
+	{"Idempotence", 3, testIdempotence},                                                   // 116s
+	{"RevertRestoresStackExactly", 3, testRevertRestoresStackExactly},                     // 88s
+	{"ComponentParent", 4, testComponentParent},                                           // 108s
+	{"PatchOnlyStackModeWithOutstandingDiffs", 4, testPatchOnlyStackMode},                 // 103s
+	{"ProviderAndDependencyEdges", 4, testInjectedStateCarriesProviderAndDependencyEdges}, // 100s
+}
+
+// e2eShard reads E2E_SHARD (1-based) and E2E_SHARD_TOTAL from the
+// environment. Unset means run every subtest, which is what "make test-e2e"
+// does locally.
+func e2eShard(t *testing.T) int {
+	t.Helper()
+	raw := os.Getenv("E2E_SHARD")
+	if raw == "" {
+		return 0
+	}
+	var shard int
+	if _, err := fmt.Sscanf(raw, "%d", &shard); err != nil || shard < 1 || shard > e2eShards {
+		t.Fatalf("E2E_SHARD=%q: want a number from 1 to %d", raw, e2eShards)
+	}
+	if total := os.Getenv("E2E_SHARD_TOTAL"); total != fmt.Sprint(e2eShards) {
+		t.Fatalf("E2E_SHARD_TOTAL=%q, but injectionSubtests is split into %d shards: "+
+			"some subtests would never run. Make the E2E workflow's shard matrix match e2eShards.",
+			total, e2eShards)
+	}
+	return shard
 }
 
 var stackSeq int64
@@ -832,7 +840,7 @@ func introduceProgramDrift(t *testing.T, pulumiDir, stackName string) string {
 func testRevertRestoresStackExactly(t *testing.T, ctx context.Context, fx *fixture) {
 	p := provisionStack(t, ctx, fx)
 
-	corruptedPath, corruptedName := corruptSidecarRouteTableID(t, p.sidecarPath)
+	corruptedPath, corruptedName := corruptSidecarPolicyName(t, p.sidecarPath)
 
 	before := canonicalStackExport(t, ctx, p.pulumiDir, fx.env, p.stackName)
 
@@ -845,7 +853,7 @@ func testRevertRestoresStackExactly(t *testing.T, ctx context.Context, fx *fixtu
 	out, err := runToolAllowFail(t, ctx, fx.binPath, fx.repoRoot, fx.env, args...)
 	if err == nil {
 		t.Fatalf("patch-state tf --non-importable unexpectedly succeeded with a corrupted "+
-			"route table ID for %s; output:\n%s", corruptedName, out)
+			"policy name for %s; output:\n%s", corruptedName, out)
 	}
 	if !strings.Contains(out, corruptedName) {
 		t.Errorf("failure output does not name the corrupted resource %q; output:\n%s", corruptedName, out)
@@ -1471,7 +1479,10 @@ func canonicalizeJSON(data []byte) ([]byte, error) {
 	return out, nil
 }
 
-func corruptSidecarRouteTableID(t *testing.T, sidecarPath string) (corruptedPath, corruptedName string) {
+// corruptSidecarPolicyName gives pa[0] the policy name of pa[1]. "policy" is
+// force-new and the attachment's Read never resets it, so only the preview
+// can catch the wrong value.
+func corruptSidecarPolicyName(t *testing.T, sidecarPath string) (corruptedPath, corruptedName string) {
 	t.Helper()
 
 	sidecar, err := pkg.LoadNonImportableFile(sidecarPath)
@@ -1479,35 +1490,35 @@ func corruptSidecarRouteTableID(t *testing.T, sidecarPath string) (corruptedPath
 		t.Fatalf("loading sidecar %s to corrupt: %v", sidecarPath, err)
 	}
 
-	var propagations []*pkg.NonImportableResource
+	var attachments []*pkg.NonImportableResource
 	for i := range sidecar.Resources {
-		if strings.HasPrefix(sidecar.Resources[i].Name, "prop[") {
-			propagations = append(propagations, &sidecar.Resources[i])
+		if strings.HasPrefix(sidecar.Resources[i].Name, "pa[") {
+			attachments = append(attachments, &sidecar.Resources[i])
 		}
 	}
-	if len(propagations) < 2 {
-		t.Fatalf("expected at least 2 \"prop[*]\" entries in the sidecar to swap a route table ID "+
-			"between, found %d: %+v", len(propagations), sidecar.Resources)
+	if len(attachments) < 2 {
+		t.Fatalf("expected at least 2 \"pa[*]\" entries in the sidecar to swap a policy name "+
+			"between, found %d: %+v", len(attachments), sidecar.Resources)
 	}
-	target, donor := propagations[0], propagations[1]
+	target, donor := attachments[0], attachments[1]
 	corruptedName = target.Name
 
 	corrupted := false
-	if v, ok := donor.Attributes["route_table_id"]; ok {
-		target.Attributes["route_table_id"] = v
+	if v, ok := donor.Attributes["policy"]; ok {
+		target.Attributes["policy"] = v
 		corrupted = true
 	}
 	if donorOutputs := donor.PulumiOutputs; donorOutputs != nil {
-		if v, ok := donorOutputs["routeTableId"]; ok {
+		if v, ok := donorOutputs["policy"]; ok {
 			if target.PulumiOutputs == nil {
 				target.PulumiOutputs = map[string]interface{}{}
 			}
-			target.PulumiOutputs["routeTableId"] = v
+			target.PulumiOutputs["policy"] = v
 			corrupted = true
 		}
 	}
 	if !corrupted {
-		t.Fatalf("neither Attributes[\"route_table_id\"] nor PulumiOutputs[\"routeTableId\"] was "+
+		t.Fatalf("neither Attributes[\"policy\"] nor PulumiOutputs[\"policy\"] was "+
 			"present on the donor %q — nothing was corrupted, so this scenario would prove nothing. "+
 			"donor: %+v", donor.Name, donor)
 	}
@@ -1653,30 +1664,15 @@ func testCorruptDeltaFailsPreview(t *testing.T, ctx context.Context, fx *fixture
 		"correctness, not merely consistent with it.", corruptedURN, previewErr)
 }
 
-// composedImportIDCases pairs the Pulumi type and logical name of each
-// resource added solely to prove that "resolve tf"'s COMPOSED import IDs
-// (not just its passthrough ones) actually import. See the comment block
-// above these resources in testdata/tf/main.tf and testdata/pulumi-ts/index.ts.
-var composedImportIDCases = []struct {
-	typ, name string
-}{
-	{"aws:ec2/route:Route", "igw_route"},
-	{"aws:ec2/securityGroupRule:SecurityGroupRule", "sgrule"},
-	{"aws:ec2/routeTableAssociation:RouteTableAssociation", "assoc"},
-	{"aws:kinesis/stream:Stream", "stream"},
-	{"aws:cloudwatch/logStream:LogStream", "ls"},
-	{"aws:iam/rolePolicyAttachment:RolePolicyAttachment", "rpa"},
-}
-
 // logComposedImportDiff re-runs the preview with --diff and logs the block
 // for the given resource's URN, so a CI run that shows a composed import ID
 // previewing as something other than "same" also shows which property
 // differs, rather than leaving the controller to guess.
-func logComposedImportDiff(t *testing.T, ctx context.Context, p *provisioned, fx *fixture, typ, name string) {
+func logComposedImportDiff(t *testing.T, ctx context.Context, pulumiDir, stackName string, env []string, typ, name string) {
 	t.Helper()
 
-	out, _ := runPulumiAllowFail(t, ctx, p.pulumiDir, fx.env,
-		"preview", "--diff", "--stack", p.stackName)
+	out, _ := runPulumiAllowFail(t, ctx, pulumiDir, env,
+		"preview", "--diff", "--stack", stackName)
 
 	lines := strings.Split(out, "\n")
 	start := -1
@@ -1695,70 +1691,6 @@ func logComposedImportDiff(t *testing.T, ctx context.Context, p *provisioned, fx
 		end++
 	}
 	t.Logf("diff for %s %s:\n%s", typ, name, strings.Join(lines[start:end], "\n"))
-}
-
-func testComposedImportIDsImport(t *testing.T, ctx context.Context, fx *fixture) {
-	p := provisionStack(t, ctx, fx)
-
-	ops := runPreviewJSON(t, ctx, p.pulumiDir, fx.env, p.stackName).OpsByURN()
-	for _, c := range composedImportIDCases {
-		urn := expectedURN(pulumiProject, p.stackName, c.typ, c.name)
-		op, ok := ops[urn]
-		if !ok || op == "create" {
-			t.Fatalf("%s has no step in the preview (ok=%v) or previews as %q — a composed import "+
-				"ID that failed to import, or was left unresolved, previews as \"create\"", urn, ok, op)
-		}
-		t.Logf("%s previews as %q after import", urn, op)
-		if op != "same" {
-			logComposedImportDiff(t, ctx, p, fx, c.typ, c.name)
-			t.Errorf("%s previews as %q, not \"same\" — a wrong-but-accepted composed import ID "+
-				"still imports (pulumi import does not validate the ID against reality), but the "+
-				"resource then disagrees with the account; run \"pulumi preview --diff\" to see "+
-				"which attribute differs", urn, op)
-		}
-	}
-
-	digest, err := pkg.LoadDigest(p.digestPath)
-	if err != nil {
-		t.Fatalf("loading digest %s: %v", p.digestPath, err)
-	}
-	var rtbID string
-	for _, r := range digest.RootResources {
-		if r.TerraformAddress == "aws_route_table.rt[0]" {
-			rtbID = r.ImportID
-		}
-	}
-	if rtbID == "" {
-		t.Fatalf("digest has no ImportID for aws_route_table.rt[0] — cannot pin the composed route ID")
-	}
-	wantRouteID := rtbID + "_0.0.0.0/0"
-
-	data, err := os.ReadFile(p.filledImportPath)
-	if err != nil {
-		t.Fatalf("reading filled import file %s: %v", p.filledImportPath, err)
-	}
-	var importFile pkg.ImportFile
-	if err := json.Unmarshal(data, &importFile); err != nil {
-		t.Fatalf("parsing filled import file %s: %v", p.filledImportPath, err)
-	}
-	var gotRouteID string
-	found := false
-	for _, r := range importFile.Resources {
-		if r.Name == "igw_route" && r.Type == "aws:ec2/route:Route" {
-			gotRouteID = r.ID
-			found = true
-		}
-	}
-	if !found {
-		t.Fatalf("filled import file has no entry named %q", "igw_route")
-	}
-	if gotRouteID != wantRouteID {
-		t.Errorf("the \"igw_route\" import entry has ID %q, want %q — this pins that composeTFRoute "+
-			"actually ran (joining the route table ID onto the destination CIDR), not merely that "+
-			"the subsequent import happened to succeed", gotRouteID, wantRouteID)
-	} else {
-		t.Logf("confirmed the composed route import ID is %q", gotRouteID)
-	}
 }
 
 var deltasAttachedRe = regexp.MustCompile(`Deltas attached \(injected\):\s+(\d+) of (\d+)`)
