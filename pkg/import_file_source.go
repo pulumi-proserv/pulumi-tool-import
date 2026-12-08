@@ -75,6 +75,8 @@ func ImportFileMatches(importFile *ImportFile, preview *PreviewDigest) ([]*provi
 	var notes []string
 	matches := make([]*providers.Match, len(importFile.Resources))
 	byName := map[string]*providers.Match{}
+	byURN := map[string]*providers.Match{}
+	deps := map[*providers.Match]map[string]interface{}{}
 	for i := range importFile.Resources {
 		e := &importFile.Resources[i]
 		m := &providers.Match{Type: e.Type, Name: e.Name}
@@ -84,6 +86,10 @@ func ImportFileMatches(importFile *ImportFile, preview *PreviewDigest) ([]*provi
 		case 1:
 			m.URN = found[0].URN
 			src.Inputs, _ = found[0].NewState["inputs"].(map[string]interface{})
+			byURN[m.URN] = m
+			if d, ok := found[0].NewState["propertyDependencies"].(map[string]interface{}); ok {
+				deps[m] = d
+			}
 		default:
 			notes = append(notes, fmt.Sprintf("%s %s: %d preview steps share this type and name; program inputs not used",
 				e.Type, e.Name, len(found)))
@@ -104,6 +110,21 @@ func ImportFileMatches(importFile *ImportFile, preview *PreviewDigest) ([]*provi
 			}
 		}
 		matches[i].Parent = parent
+	}
+	for m, d := range deps {
+		src := m.Source.(providers.ImportFileSource)
+		for input, urns := range d {
+			list, _ := urns.([]interface{})
+			for _, u := range list {
+				if dep := byURN[fmt.Sprint(u)]; dep != nil && dep != m {
+					if src.InputDeps == nil {
+						src.InputDeps = map[string][]*providers.Match{}
+					}
+					src.InputDeps[input] = append(src.InputDeps[input], dep)
+				}
+			}
+		}
+		m.Source = src
 	}
 	return matches, notes
 }
@@ -191,6 +212,15 @@ func ResolveImportFileIDs(importFile *ImportFile, preview *PreviewDigest, reg *p
 		m := matches[i]
 		if j, ok := index[m.Parent]; ok {
 			resolve(j)
+		}
+		if src, ok := m.Source.(providers.ImportFileSource); ok {
+			for _, ds := range src.InputDeps {
+				for _, d := range ds {
+					if j, ok := index[d]; ok {
+						resolve(j)
+					}
+				}
+			}
 		}
 		e := &importFile.Resources[i]
 		if e.Component {

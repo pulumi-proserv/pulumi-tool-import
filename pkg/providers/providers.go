@@ -27,6 +27,9 @@ type SourceRecord interface{ Kind() string }
 type ImportFileSource struct {
 	ID     string                 // the entry's import ID; "" when not yet known
 	Inputs map[string]interface{} // the program's inputs; nil without a preview
+	// InputDeps maps an input to the entries in the same import file that
+	// the preview says it depends on (propertyDependencies).
+	InputDeps map[string][]*Match
 }
 
 func (ImportFileSource) Kind() string { return SourceImportFile }

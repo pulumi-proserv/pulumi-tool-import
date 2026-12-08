@@ -95,6 +95,34 @@ func TestResolveImportFileIDs_AzureNative(t *testing.T) {
 	assert.Contains(t, res.Unsupported, "gcp:storage/bucket:Bucket b: gcp import IDs not supported; supply them in the import file")
 }
 
+func TestResolveImportFileIDs_SiblingThroughPropertyDependency(t *testing.T) {
+	t.Parallel()
+	// The subnet is listed before its VNet and is not its child: both sit
+	// under a component, and the VNet name is an unknown output of it.
+	importFile := &ImportFile{Resources: []ImportEntry{
+		{Type: "example:networking:Network", Name: "net", Component: true},
+		{Type: "azure-native:network:Subnet", Name: "net-app", Parent: "net"},
+		{Type: "azure-native:network:VirtualNetwork", Name: "net-vnet", Parent: "net"},
+	}}
+	vnetURN := anStack + "example:networking:Network$azure-native:network:VirtualNetwork::net-vnet"
+	subnet := step(anStack+"example:networking:Network$azure-native:network:Subnet::net-app",
+		map[string]interface{}{"resourceGroupName": "rg", "subnetName": "snet-app",
+			"virtualNetworkName": "04da6b54-80e4-46f7-96ec-b56ff0331ba9"})
+	subnet["newState"].(map[string]interface{})["propertyDependencies"] = map[string]interface{}{
+		"virtualNetworkName": []interface{}{vnetURN},
+	}
+	preview := anPreview(t,
+		step(vnetURN, map[string]interface{}{"resourceGroupName": "rg", "virtualNetworkName": "vnet-1"}),
+		subnet)
+
+	res := ResolveImportFileIDs(importFile, preview, NewImportFileRegistry(azureNativeTestStrategy(t)),
+		map[string]string{"azure-native": "3.27.0"})
+
+	assert.Equal(t, "/subscriptions/sub/resourceGroups/rg/providers/Microsoft.Network/virtualNetworks/vnet-1/subnets/snet-app",
+		importFile.Resources[1].ID)
+	assert.Equal(t, 2, res.Filled, res.Notes)
+}
+
 func TestPatchStateFromPreview_AzureNative(t *testing.T) {
 	t.Parallel()
 	peURN := anStack + "example:pe:PrivateEndpoint$azure-native:network:PrivateEndpoint::pe"

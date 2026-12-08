@@ -90,6 +90,46 @@ func TestImportID_FromARMAncestorID(t *testing.T) {
 	assert.Equal(t, siteID+"/slots/staging", id.ID)
 }
 
+func TestImportID_FromInputDependencyID(t *testing.T) {
+	t.Parallel()
+	p := openProvider(t, &Strategy{SubscriptionID: sub})
+	component := &providers.Match{Type: "example:networking:Networking", Name: "network"}
+	vnet := &providers.Match{Type: "azure-native:network:VirtualNetwork", Name: "network-vnet", Parent: component,
+		Source: providers.ImportFileSource{ID: vnetID}}
+	other := &providers.Match{Type: "azure-native:resources:ResourceGroup",
+		Source: providers.ImportFileSource{ID: "/subscriptions/" + sub + "/resourceGroups/other"}}
+	id, ok, err := importID(t, p, providers.Match{
+		Type: "azure-native:network:Subnet", Name: "network-app", Parent: component,
+		Source: providers.ImportFileSource{
+			Inputs: map[string]interface{}{
+				"resourceGroupName": "rg", "virtualNetworkName": unknownValue, "subnetName": "snet-app",
+			},
+			InputDeps: map[string][]*providers.Match{"virtualNetworkName": {vnet}, "subnetName": {other}},
+		},
+	})
+	require.NoError(t, err)
+	require.True(t, ok)
+	assert.Equal(t, vnetID+"/subnets/snet-app", id.ID)
+}
+
+func TestImportID_InputDependencyThatIsNotAnARMAncestorContributesNothing(t *testing.T) {
+	t.Parallel()
+	p := openProvider(t, &Strategy{SubscriptionID: sub})
+	plan := &providers.Match{Type: "azure-native:web:AppServicePlan",
+		Source: providers.ImportFileSource{ID: rgID + "/providers/Microsoft.Web/serverfarms/vnet"}}
+	_, ok, err := importID(t, p, providers.Match{
+		Type: "azure-native:network:Subnet",
+		Source: providers.ImportFileSource{
+			Inputs: map[string]interface{}{
+				"resourceGroupName": "rg", "virtualNetworkName": unknownValue, "subnetName": "snet-app",
+			},
+			InputDeps: map[string][]*providers.Match{"virtualNetworkName": {plan}},
+		},
+	})
+	assert.False(t, ok)
+	assert.ErrorContains(t, err, "no value for virtualNetworkName")
+}
+
 func TestImportID_UnrelatedParentContributesNothing(t *testing.T) {
 	t.Parallel()
 	p := openProvider(t, &Strategy{})

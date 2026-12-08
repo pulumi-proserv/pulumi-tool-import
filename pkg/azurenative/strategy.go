@@ -127,6 +127,8 @@ var pathParam = regexp.MustCompile(`\{([^}]+)\}`)
 // ImportID fills the type's ARM path template. Each {param} comes from, in
 // order: the program's input of that name, the ID of a Pulumi ancestor whose
 // own template is a prefix of this one (a subnet's VNet, a slot's site), the
+// ID of such a resource that the input depends on (a sibling VNet whose name
+// is still unknown in the preview), the
 // configured subscription, and for names the provider copies from the
 // resource name (autoname "copy"), the Pulumi resource name.
 func (p *Provider) ImportID(_ context.Context, m providers.Match) (providers.ImportID, bool, error) {
@@ -153,6 +155,9 @@ func (p *Provider) ImportID(_ context.Context, m providers.Match) (providers.Imp
 			return v
 		}
 		if v := fromAncestor[strings.ToLower(name)]; v != "" {
+			return v
+		}
+		if v := p.armValues(res.Path, src.InputDeps[sdk])[strings.ToLower(name)]; v != "" {
 			return v
 		}
 		if name == "subscriptionId" && p.subscriptionID != "" {
@@ -182,8 +187,19 @@ func (p *Provider) ImportID(_ context.Context, m providers.Match) (providers.Imp
 // that is not an ARM ancestor (a component, a plan for a site) contributes
 // nothing.
 func (p *Provider) ancestorValues(tmpl string, parent *providers.Match) map[string]string {
-	out := map[string]string{}
+	var chain []*providers.Match
 	for a := parent; a != nil; a = a.Parent {
+		chain = append(chain, a)
+	}
+	return p.armValues(tmpl, chain)
+}
+
+// armValues parses the IDs of the given resources whose ARM path template is
+// a prefix of tmpl, keyed by lower-cased parameter name. Earlier resources
+// win.
+func (p *Provider) armValues(tmpl string, ms []*providers.Match) map[string]string {
+	out := map[string]string{}
+	for _, a := range ms {
 		src, ok := a.Source.(providers.ImportFileSource)
 		if !ok || src.ID == "" {
 			continue
