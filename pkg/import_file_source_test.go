@@ -64,6 +64,7 @@ func step(urn string, inputs map[string]interface{}) map[string]interface{} {
 func TestResolveImportFileIDs_AzureNative(t *testing.T) {
 	t.Parallel()
 	importFile := &ImportFile{Resources: []ImportEntry{
+		{Type: "pulumi:providers:azure-native", Name: "workload"},
 		{Type: "example:networking:Network", Name: "net", Component: true},
 		{Type: "azure-native:network:Subnet", Name: "app", Parent: "vnet"},
 		{Type: "azure-native:network:VirtualNetwork", Name: "vnet", Parent: "net", ID: "<PLACEHOLDER>"},
@@ -83,16 +84,18 @@ func TestResolveImportFileIDs_AzureNative(t *testing.T) {
 		map[string]string{"azure-native": "3.27.0"})
 
 	assert.Equal(t, "/subscriptions/sub/resourceGroups/rg/providers/Microsoft.Network/virtualNetworks/vnet-1/subnets/snet-app",
-		importFile.Resources[1].ID, "subnet takes the VNet name and group from its resolved parent ID")
+		importFile.Resources[2].ID, "subnet takes the VNet name and group from its resolved parent ID")
 	assert.Equal(t, "/subscriptions/sub/resourceGroups/rg/providers/Microsoft.Network/virtualNetworks/vnet-1",
-		importFile.Resources[2].ID)
+		importFile.Resources[3].ID)
 	assert.Equal(t, "/subscriptions/sub/resourceGroups/rg/providers/Microsoft.Web/sites/api-1/slots/staging",
-		importFile.Resources[4].ID)
-	assert.Empty(t, importFile.Resources[5].ID)
+		importFile.Resources[5].ID)
+	assert.Empty(t, importFile.Resources[6].ID)
+	assert.Empty(t, importFile.Resources[0].ID, "a provider entry needs no import ID")
 	assert.Equal(t, 3, res.Filled)
 	assert.Equal(t, 1, res.AlreadySet)
 	assert.Equal(t, 1, res.Unresolved)
-	assert.Contains(t, res.Unsupported, "gcp:storage/bucket:Bucket b: gcp import IDs not supported; supply them in the import file")
+	assert.Equal(t, []string{"gcp:storage/bucket:Bucket b: gcp import IDs not supported; supply them in the import file"},
+		res.Unsupported)
 }
 
 func TestResolveImportFileIDs_SiblingThroughPropertyDependency(t *testing.T) {

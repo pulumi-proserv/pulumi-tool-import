@@ -223,7 +223,8 @@ func ResolveImportFileIDs(importFile *ImportFile, preview *PreviewDigest, reg *p
 			}
 		}
 		e := &importFile.Resources[i]
-		if e.Component {
+		if e.Component || strings.HasPrefix(e.Type, "pulumi:providers:") {
+			// Components and providers are created from the file, not read.
 			return
 		}
 		if placeholderFree(e.ID) != "" {
