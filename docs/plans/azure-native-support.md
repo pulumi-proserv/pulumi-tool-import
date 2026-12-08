@@ -538,7 +538,10 @@ already exists, before Azure Native adds a new kind of strategy.
         differs from it. A changed value is `omit_changes` even when it
         started at the default (it used to be called inconclusive).
         `OmissionResult.APIVersion` names the version to file it under;
-     3. the harness;
+     3. the harness. Built: `test/e2e/azure_native_write_test.go` with
+        `web` and `network` fixtures. Candidates are the differences
+        patch-state reports without a fix (`--report-json`). Both fixtures
+        preview cleanly in team-ce; not yet run;
      4. the team-ce runs;
      5. merging the entries.
    - **6e. Program changes.** Done. A `Difference` carries a `Fix` when one

@@ -1,0 +1,104 @@
+name: pti-azure-native-write-network
+runtime: yaml
+description: >
+  Network fixture for TestAzureNativeWrite: a VNet with a delegated subnet
+  and a private-endpoint subnet, and a private endpoint to a storage
+  account's blob service. Stack A creates it; stack B imports it with this
+  same program.
+config:
+  runId:
+    type: string
+  storageAccountName:
+    type: string
+  location:
+    type: string
+    default: eastus
+resources:
+  anp:
+    type: pulumi:providers:azure-native
+    options:
+      version: 3.27.0
+  rg:
+    type: azure-native:resources:ResourceGroup
+    properties:
+      resourceGroupName: pti-wt-net-${runId}
+      location: ${location}
+      tags:
+        run_id: ${runId}
+    options:
+      provider: ${anp}
+  vnet:
+    type: azure-native:network:VirtualNetwork
+    properties:
+      resourceGroupName: ${rg.name}
+      virtualNetworkName: pti-wt-vnet-${runId}
+      location: ${location}
+      addressSpace:
+        addressPrefixes:
+          - 10.20.0.0/16
+      tags:
+        run_id: ${runId}
+    options:
+      provider: ${anp}
+      parent: ${rg}
+  appSubnet:
+    type: azure-native:network:Subnet
+    properties:
+      resourceGroupName: ${rg.name}
+      virtualNetworkName: ${vnet.name}
+      subnetName: app
+      addressPrefix: 10.20.1.0/24
+      delegations:
+        - name: web
+          serviceName: Microsoft.Web/serverFarms
+      serviceEndpoints:
+        - service: Microsoft.Storage
+    options:
+      provider: ${anp}
+      parent: ${vnet}
+  peSubnet:
+    type: azure-native:network:Subnet
+    properties:
+      resourceGroupName: ${rg.name}
+      virtualNetworkName: ${vnet.name}
+      subnetName: pe
+      addressPrefix: 10.20.2.0/24
+    options:
+      provider: ${anp}
+      parent: ${vnet}
+      dependsOn:
+        - ${appSubnet}
+  storage:
+    type: azure-native:storage:StorageAccount
+    properties:
+      resourceGroupName: ${rg.name}
+      accountName: ${storageAccountName}
+      location: ${location}
+      kind: StorageV2
+      sku:
+        name: Standard_LRS
+      allowBlobPublicAccess: false
+      minimumTlsVersion: TLS1_2
+      tags:
+        run_id: ${runId}
+    options:
+      provider: ${anp}
+      parent: ${rg}
+  pe:
+    type: azure-native:network:PrivateEndpoint
+    properties:
+      resourceGroupName: ${rg.name}
+      privateEndpointName: pti-wt-pe-${runId}
+      location: ${location}
+      subnet:
+        id: ${peSubnet.id}
+      privateLinkServiceConnections:
+        - name: blob
+          privateLinkServiceId: ${storage.id}
+          groupIds:
+            - blob
+      tags:
+        run_id: ${runId}
+    options:
+      provider: ${anp}
+      parent: ${rg}
