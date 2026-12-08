@@ -322,8 +322,19 @@ already exists, before Azure Native adds a new kind of strategy.
    - Done: `data/azure-native-import-diff-fields.json`, with only the
      fields the #140 write test and #128 import test settled. A test checks
      each entry is an input in the 3.27.0 metadata.
-   - Not done: the spec classifier (`specwalk.py`) and the write-test
-     harness (`pti-omit`). Neither prototype is in the repo.
+   - Done: the spec classifier, built in Go because `specwalk.py` is not in
+     the repo. It is `internal/tools/azurenativespec`, run with
+     `make update-azure-native-spec-fields`, and writes
+     `data/azure-native-spec-fields.json`. For each type it finds the PUT
+     at the metadata's API version and path, then classifies `readOnly`
+     fields as `read_only` and `x-ms-mutability` without `update` as
+     `create_only`. Compare drops `read_only` fields with evidence `spec`
+     and notes `create_only` ones. Both apply only when the API version
+     matches, and write-test entries win. See `docs/azure-native-spec-fields.md`.
+   - Designed, not built: the write-test harness. `pti-omit` is not in the
+     repo. The design is `docs/azure-native-write-test.md`, its decision
+     step is `azurenative.ClassifyOmissions`, and a gated test skeleton is
+     in `test/e2e/azure_native_write_test.go`.
 3. **Build the Azure Native strategy.** Done.
    - `ImportIDs` fills the metadata path from the program's inputs, then an
      ARM ancestor's ID, then the subscription. Names with autoname `copy`
