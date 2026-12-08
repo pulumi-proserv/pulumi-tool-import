@@ -120,9 +120,11 @@ inputs from "pulumi preview --json" and correct its stored inputs:
           live output, or what field data says Azure's absence means
   drop    import-only fields the provider re-reads (maintainSubResourceIfUnset),
           field data marks omit_safe, or the REST API spec marks read-only
-  note    import-only fields the spec marks create-only; they stay in state
-  report  every other import-only field and every map (tags) the program
-          would replace; these stay in state for preview to show
+  report  every other import-only field, every map (tags) the program would
+          replace, and fields the spec marks create-only; these stay in
+          state for preview to show. Where one program change clears a
+          difference by matching Azure, it is printed as "fix:" and listed
+          again under "Program changes".
 
 Outputs are never changed. Component resources get the program inputs that
 import does not record.
@@ -196,9 +198,43 @@ func printCorrections(w io.Writer, r *pkg.PatchStateResult) {
 		}
 		for _, d := range rc.Differences {
 			fmt.Fprintf(w, "  report  %s: %s\n", d.Path, d.Why)
+			if d.Fix != "" {
+				fmt.Fprintf(w, "          fix: %s\n", d.Fix)
+			}
 		}
 		for _, n := range rc.Notes {
 			fmt.Fprintf(w, "  note    %s\n", n)
+		}
+	}
+	printProgramFixes(w, r)
+}
+
+// printProgramFixes gathers the program changes that would clear reported
+// differences, so they can be made in one pass.
+func printProgramFixes(w io.Writer, r *pkg.PatchStateResult) {
+	n := 0
+	for _, rc := range r.Resources {
+		for _, d := range rc.Differences {
+			if d.Fix != "" {
+				n++
+			}
+		}
+	}
+	if n == 0 {
+		return
+	}
+	fmt.Fprintf(w, "\nProgram changes (%d):\n", n)
+	for _, rc := range r.Resources {
+		header := false
+		for _, d := range rc.Differences {
+			if d.Fix == "" {
+				continue
+			}
+			if !header {
+				fmt.Fprintf(w, "  %s\n", rc.URN)
+				header = true
+			}
+			fmt.Fprintf(w, "    %s\n", d.Fix)
 		}
 	}
 }

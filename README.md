@@ -502,8 +502,14 @@ imported resource with the program's checked inputs from
   an array element's `id`, `name` and `type` when the element's ID is a
   child of the resource's. A `name` that is the resource's own path input is
   never dropped;
-- **report**: every other import-only field, and every map (`tags`) the
-  program would replace. These stay in state for preview to show.
+- **report**: every other import-only field, every map (`tags`) the
+  program would replace, and fields the spec marks create-only. These stay
+  in state for preview to show. When one program change would clear a
+  difference by matching Azure, the report prints it as `fix:` and lists
+  it again under "Program changes" at the end. That covers missing tag
+  keys, create-only values, and fields that field data says Azure changes
+  when omitted. Unverified fields and imported array elements get no fix,
+  because nothing shows they need one.
 
 Object arrays are compared element by element. Elements pair by `name`, else
 `id`, else position, and the report names them that way:

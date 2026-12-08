@@ -143,6 +143,9 @@ type Difference struct {
 	Path              string
 	Imported, Program interface{}
 	Why               string
+	// Fix is the program change that clears the difference by matching what
+	// Azure holds, when one is known; "" otherwise.
+	Fix string `json:",omitempty"`
 }
 
 // Tally carries the counters patch-state reports.

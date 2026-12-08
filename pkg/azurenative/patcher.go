@@ -134,7 +134,7 @@ func (w walker) object(prefix string, props map[string]*Property, in, prog, out 
 			if prop.IsMap() {
 				if !mapKeepsKeys(pv, iv) {
 					w.c.Differences = append(w.c.Differences, providers.Difference{Path: path, Imported: iv, Program: pv,
-						Why: "map replaced as whole"})
+						Why: "map replaced as whole", Fix: mapFix(path, pv, iv)})
 				}
 				continue
 			}
@@ -270,7 +270,8 @@ func (w walker) importOnly(path string, prop *Property, iv interface{}, maintain
 	entry, hasEntry := w.fields.Lookup(w.typ, w.api, path)
 	switch {
 	case prop.IsMap():
-		w.c.Differences = append(w.c.Differences, providers.Difference{Path: path, Imported: iv, Why: "map replaced as whole"})
+		w.c.Differences = append(w.c.Differences, providers.Difference{Path: path, Imported: iv, Why: "map replaced as whole",
+			Fix: setFix(path, iv)})
 	case maintained || (prop != nil && prop.MaintainSubResourceIfUnset):
 		w.c.Drops = append(w.c.Drops, providers.FieldChange{Path: path, Value: iv,
 			Reason: "maintain-sub-resource", Evidence: "metadata"})
@@ -287,7 +288,7 @@ func (w walker) importOnly(path string, prop *Property, iv interface{}, maintain
 		}
 	case hasEntry && entry.Category == CategoryOmitChanges:
 		w.c.Differences = append(w.c.Differences, providers.Difference{Path: path, Imported: iv,
-			Why: "omitting changes Azure (" + entry.Evidence + ")"})
+			Why: "omitting changes Azure (" + entry.Evidence + ")", Fix: setFix(path, iv)})
 	case w.derived(path, iv):
 		w.c.Drops = append(w.c.Drops, providers.FieldChange{Path: path, Value: iv,
 			Reason: "derived", Evidence: "arm-id"})
@@ -390,9 +391,9 @@ func (w walker) specOnly(path string, iv interface{}) {
 		w.c.Drops = append(w.c.Drops, providers.FieldChange{Path: path, Value: iv,
 			Reason: SpecReadOnly, Evidence: "spec"})
 	case ok && sf.Category == SpecCreateOnly:
-		w.c.Notes = append(w.c.Notes, fmt.Sprintf(
-			"%s: %s is create-only in the spec (%s); kept in state, and Azure cannot change it after creation",
-			w.urn, path, sf.Source))
+		w.c.Differences = append(w.c.Differences, providers.Difference{Path: path, Imported: iv,
+			Why: "create-only in the spec (" + sf.Source + "); kept in state, and a different program value " +
+				"would not change Azure", Fix: setFix(path, iv)})
 	default:
 		w.c.Differences = append(w.c.Differences, providers.Difference{Path: path, Imported: iv, Why: "unverified"})
 	}
@@ -632,4 +633,30 @@ func formatValues(values []interface{}) string {
 		parts[i] = string(b)
 	}
 	return strings.Join(parts, ", ")
+}
+
+// setFix asks the program to declare the value Azure holds.
+func setFix(path string, v interface{}) string {
+	return fmt.Sprintf("set %s = %s in the program to match Azure", path, compact(v))
+}
+
+// mapFix lists the keys a program-set map must add or change to keep what
+// Azure holds. Keys the program adds are its own change, and stay.
+func mapFix(path string, program, imported interface{}) string {
+	pm, _ := program.(map[string]interface{})
+	im, _ := imported.(map[string]interface{})
+	var parts []string
+	for _, k := range sortedKeys(im) {
+		pv, ok := pm[k]
+		switch {
+		case !ok:
+			parts = append(parts, fmt.Sprintf("add %s[%q] = %s", path, k, compact(im[k])))
+		case !equal(pv, im[k]):
+			parts = append(parts, fmt.Sprintf("set %s[%q] = %s", path, k, compact(im[k])))
+		}
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return strings.Join(parts, "; ") + " in the program to match Azure"
 }

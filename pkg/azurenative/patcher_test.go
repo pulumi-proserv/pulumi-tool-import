@@ -17,7 +17,6 @@ package azurenative
 import (
 	"context"
 	"encoding/json"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -301,7 +300,7 @@ func subnetSpec(apiVersion string) *SpecFields {
 	}}
 }
 
-func TestCompare_SpecReadOnlyIsDroppedAndCreateOnlyNoted(t *testing.T) {
+func TestCompare_SpecReadOnlyIsDroppedAndCreateOnlyReportedWithFix(t *testing.T) {
 	t.Parallel()
 	c := compareWithSpec(t, nil, subnetSpec("2024-05-01"), "azure-native:network:Subnet",
 		obj{"resourceGroupName": "rg", "etag": "W/1", "sharingScope": "Tenant", "addressPrefix": "10.0.0.0/24"},
@@ -310,18 +309,16 @@ func TestCompare_SpecReadOnlyIsDroppedAndCreateOnlyNoted(t *testing.T) {
 	drops := paths(c.Drops)
 	require.Contains(t, drops, "etag", "%+v", c)
 	assert.Equal(t, providers.FieldChange{Path: "etag", Value: "W/1", Reason: "read_only", Evidence: "spec"}, drops["etag"])
-
-	diffs := diffPaths(c.Differences)
-	assert.NotContains(t, diffs, "sharingScope", "create-only is a note, not an unverified difference")
 	assert.NotContains(t, drops, "sharingScope", "create-only stays in state")
+
+	// Phase 6c/6e: create-only fields stay in state and are reported with
+	// the program change that clears them without a replacement.
+	diffs := diffPaths(c.Differences)
+	require.Contains(t, diffs, "sharingScope")
+	assert.Contains(t, diffs["sharingScope"].Why, "create-only")
+	assert.Equal(t, `set sharingScope = "Tenant" in the program to match Azure`, diffs["sharingScope"].Fix)
 	assert.Equal(t, "unverified", diffs["addressPrefix"].Why)
-	found := false
-	for _, n := range c.Notes {
-		if strings.Contains(n, "sharingScope") && strings.Contains(n, "create-only") {
-			found = true
-		}
-	}
-	assert.True(t, found, "%v", c.Notes)
+	assert.Empty(t, diffs["addressPrefix"].Fix, "no fix for a field nobody knows matters")
 }
 
 func TestCompare_SpecAncestorCoversNestedField(t *testing.T) {
@@ -469,4 +466,33 @@ func TestCompare_FieldDataForAnotherAPIVersionIsNotApplied(t *testing.T) {
 	require.Len(t, c.Notes, 1)
 	assert.Contains(t, c.Notes[0], "field data is for API version 2023-12-01")
 	assert.Contains(t, c.Notes[0], "2025-05-01")
+}
+
+func TestCompare_FixForTagsTheProgramLacks(t *testing.T) {
+	t.Parallel()
+	c := compare(t, nil, "azure-native:web:WebApp",
+		obj{"tags": obj{"env": "test", "hidden-link: /x": "/subscriptions/s/c", "owner": "a"}}, obj{},
+		obj{"tags": obj{"env": "test", "owner": "b"}})
+	d := diffPaths(c.Differences)["tags"]
+	assert.Equal(t, "map replaced as whole", d.Why)
+	assert.Equal(t, `add tags["hidden-link: /x"] = "/subscriptions/s/c"; set tags["owner"] = "a" in the program to match Azure`, d.Fix)
+
+	c = compare(t, nil, "azure-native:web:WebApp", obj{"tags": obj{"env": "test"}}, obj{}, obj{})
+	assert.Equal(t, `set tags = {"env":"test"} in the program to match Azure`, diffPaths(c.Differences)["tags"].Fix)
+}
+
+func TestCompare_FixForOmitChangesAndUnmatchedElements(t *testing.T) {
+	t.Parallel()
+	fields := mustFields(t, `{"provider":"azure-native","apiVersions":{"azure-native:network:VirtualNetwork":"2024-05-01"},
+		"fields":{"azure-native:network:VirtualNetwork":{"enableDdosProtection":{"category":"omit_changes","evidence":"write-test"}}}}`)
+	c := compare(t, fields, "azure-native:network:VirtualNetwork",
+		obj{"enableDdosProtection": true, "subnets": arr{obj{"name": "a"}, obj{"name": "b", "addressPrefix": "10.0.1.0/24"}}},
+		obj{},
+		obj{"subnets": arr{obj{"name": "a"}}})
+	diffs := diffPaths(c.Differences)
+	assert.Equal(t, "set enableDdosProtection = true in the program to match Azure", diffs["enableDdosProtection"].Fix)
+	// An imported element the program lacks may be one Azure adds and keeps
+	// on its own (an implicit "Deny all" rule), so it gets no fix.
+	assert.Equal(t, "imported element the program lacks", diffs["subnets[name=b]"].Why)
+	assert.Empty(t, diffs["subnets[name=b]"].Fix)
 }

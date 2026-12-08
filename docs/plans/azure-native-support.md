@@ -541,11 +541,23 @@ already exists, before Azure Native adds a new kind of strategy.
      3. the harness;
      4. the team-ce runs;
      5. merging the entries.
-   - **6e. Program changes.** For each remaining difference (`omit_changes`
-     fields, whole-map fields such as `tags`, unmatched array elements), the
-     report names the program change that would clear it, for example "add
-     tag `hidden-link: /app-insights-resource-id` = …". The tool never edits
-     the program.
+   - **6e. Program changes.** Done. A `Difference` carries a `Fix` when one
+     program change clears it by matching what Azure holds:
+     - each tag key the program would drop or change (whole-map
+       replacement);
+     - create-only fields, which are now reported rather than noted;
+     - `omit_changes` fields.
+     
+     The report prints each fix under its `report` line and lists them
+     all at the end. Unverified fields and imported array elements get no
+     fix. An implicit "Deny all" rule is an example of an element Azure
+     keeps when the program leaves it out, so adding it would be wrong.
+     The tool never edits the program. On the validation fixture,
+     applying the tag, `hyperV` and `isXenon` fixes to a copy of the
+     program took the preview from 123 to 119 diffs, with 0 replacements.
+     `reserved` and `siteConfig.vnetName` could not be tested there,
+     because the components don't expose them. `vnetName` is a value Azure
+     generates, so declaring it is accurate but awkward.
    - **6f. Gate.** Rerun the Phase 5 flow on the validation fixture. Done means a
      clean preview after the program changes from 6e, with every add and
      drop carrying evidence. `--strict` could also fail when unverified
