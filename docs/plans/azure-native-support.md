@@ -568,13 +568,21 @@ already exists, before Azure Native adds a new kind of strategy.
      On the validation fixture's state, diffs are now 29, with 21 still
      without a fix.
 
+     Second web fixture, done (run `local-4c290b71`, `web-vnet`): 19
+     fields. Omitting VNet `encryption` removed it (`omit_changes`, so it
+     is now a program fix); the app's `managedServiceIdentityId` is
+     `omit_safe` (assigned with the identity); the rest are `omit_keeps`
+     at the validation app's values. On the validation fixture's state,
+     diffs are now 15: 9 with a program fix, 6 without.
+
      Still open in 6d:
-     - run the second web fixture (`web-vnet`, built: a seed program for
-       stack A sets the settings below, which the imported program leaves
-       out). It covers VNet integration (`outboundVnetRouting`, a
-       managed identity), a VNet with `encryption`, and the validation
-       app's `phpVersion`, `vnetRouteAllEnabled` and
-       `minimumElasticInstanceCount` values.
+     - `outboundVnetRouting` subfields on the app. The validation program
+       sets `applicationTraffic`, so the PUT carries the object with the
+       other subfields left out; the fixture left out the whole object,
+       which is a different request. The main program should set
+       `applicationTraffic` too;
+     - the slot's `siteConfig.publishingUsername`, which Azure generates
+       per site; it was not a candidate in either fixture.
    - **6e. Program changes.** Done. A `Difference` carries a `Fix` when one
      program change clears it by matching what Azure holds:
      - each tag key the program would drop or change (whole-map
