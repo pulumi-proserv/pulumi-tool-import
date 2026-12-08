@@ -47,6 +47,8 @@ func TestParseFieldData_Rejects(t *testing.T) {
 		"unknown category": `{"provider":"azure-native","fields":{"t":{"a":{"category":"x","evidence":"e"}}}}`,
 		"no evidence":      `{"provider":"azure-native","fields":{"t":{"a":{"category":"omit_safe"}}}}`,
 		"absent no value":  `{"provider":"azure-native","fields":{"t":{"a":{"category":"absent_means","evidence":"e"}}}}`,
+		"keeps no values":  `{"provider":"azure-native","fields":{"t":{"a":{"category":"omit_keeps","evidence":"e"}}}}`,
+		"keeps empty":      `{"provider":"azure-native","fields":{"t":{"a":{"category":"omit_keeps","evidence":"e","values":[]}}}}`,
 	} {
 		_, err := ParseFieldData([]byte(data))
 		assert.Error(t, err, name)
@@ -71,4 +73,15 @@ func propertyAt(m *Metadata, props map[string]*Property, path string) *Property 
 		}
 	}
 	return prop
+}
+
+func TestParseFieldData_OmitKeeps(t *testing.T) {
+	t.Parallel()
+	f, err := ParseFieldData([]byte(`{"provider":"azure-native","fields":{"t":{"a.b":
+		{"category":"omit_keeps","evidence":"write-test","values":["5.6",false,1]}}}}`))
+	require.NoError(t, err)
+	e, ok := f.Lookup("t", "a.b")
+	require.True(t, ok)
+	assert.Equal(t, CategoryOmitKeeps, e.Category)
+	assert.Len(t, e.Values, 3)
 }

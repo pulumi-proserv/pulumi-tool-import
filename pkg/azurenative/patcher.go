@@ -272,6 +272,14 @@ func (w walker) importOnly(path string, prop *Property, iv interface{}, maintain
 	case hasEntry && entry.Category == CategoryOmitSafe:
 		w.c.Drops = append(w.c.Drops, providers.FieldChange{Path: path, Value: iv,
 			Reason: CategoryOmitSafe, Evidence: entry.Evidence})
+	case hasEntry && entry.Category == CategoryOmitKeeps:
+		if containsValue(entry.Values, iv) {
+			w.c.Drops = append(w.c.Drops, providers.FieldChange{Path: path, Value: iv,
+				Reason: CategoryOmitKeeps, Evidence: entry.Evidence})
+		} else {
+			w.c.Differences = append(w.c.Differences, providers.Difference{Path: path, Imported: iv,
+				Why: fmt.Sprintf("untested value; omitting kept %s (%s)", formatValues(entry.Values), entry.Evidence)})
+		}
 	case hasEntry && entry.Category == CategoryOmitChanges:
 		w.c.Differences = append(w.c.Differences, providers.Difference{Path: path, Imported: iv,
 			Why: "omitting changes Azure (" + entry.Evidence + ")"})
@@ -597,4 +605,26 @@ func elementOf(v interface{}, sel string) map[string]interface{} {
 	}
 	m, _ := elems[i].(map[string]interface{})
 	return m
+}
+
+func containsValue(values []interface{}, v interface{}) bool {
+	for _, x := range values {
+		if equal(x, v) {
+			return true
+		}
+	}
+	return false
+}
+
+func formatValues(values []interface{}) string {
+	parts := make([]string, len(values))
+	for i, v := range values {
+		b, err := json.Marshal(v)
+		if err != nil {
+			parts[i] = fmt.Sprint(v)
+			continue
+		}
+		parts[i] = string(b)
+	}
+	return strings.Join(parts, ", ")
 }

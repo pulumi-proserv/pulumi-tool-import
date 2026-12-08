@@ -508,7 +508,9 @@ already exists, before Azure Native adds a new kind of strategy.
 
      Order inside 6d:
      1. `omit_keeps` in the field data format and Compare (unit tests,
-        no Azure);
+        no Azure). Done: `values` is required, a match drops the field
+        (reason `omit_keeps`), and any other value is reported as
+        "untested value; omitting kept …";
      2. the classifier change;
      3. the harness;
      4. the team-ce runs;

@@ -30,6 +30,10 @@ const (
 	CategoryOmitSafe = "omit_safe"
 	// CategoryOmitChanges: omitting the field changes Azure. Always reported.
 	CategoryOmitChanges = "omit_changes"
+	// CategoryOmitKeeps: a PUT without the field left each of Values
+	// unchanged. Dropped from state inputs only when the imported value is
+	// one of them; any other value is untested and reported.
+	CategoryOmitKeeps = "omit_keeps"
 	// CategoryAbsentMeans: Azure leaves the field out of GET responses when
 	// it holds Value, so a program setting Value is added to state.
 	CategoryAbsentMeans = "absent_means"
@@ -50,7 +54,9 @@ type FieldEntry struct {
 	Category string      `json:"category"`
 	Evidence string      `json:"evidence"`
 	Value    interface{} `json:"value,omitempty"`
-	Note     string      `json:"note,omitempty"`
+	// Values are the values an omit_keeps write test saw kept.
+	Values []interface{} `json:"values,omitempty"`
+	Note   string        `json:"note,omitempty"`
 }
 
 // LoadFieldData reads and validates a field data file.
@@ -82,6 +88,10 @@ func ParseFieldData(data []byte) (*FieldData, error) {
 		for path, e := range fields {
 			switch e.Category {
 			case CategoryOmitSafe, CategoryOmitChanges:
+			case CategoryOmitKeeps:
+				if len(e.Values) == 0 {
+					return nil, fmt.Errorf("%s %s: %s needs values", typ, path, e.Category)
+				}
 			case CategoryAbsentMeans:
 				if e.Value == nil {
 					return nil, fmt.Errorf("%s %s: %s needs a value", typ, path, e.Category)

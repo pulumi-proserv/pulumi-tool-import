@@ -28,7 +28,10 @@ For each resource type, there is a list of candidate fields to test.
    the candidates, so the provider sends a PUT without them.
 5. **After.** Run `pulumi refresh` on stack B, then read outputs again.
 6. **Classify.** `azurenative.ClassifyOmissions(meta, type, candidates,
-   before, after, run)` (unit tested) returns one of:
+   before, after, run)` (unit tested) returns one of the categories below.
+   Phase 6d step 2 will change the inconclusive case: a value that is
+   unchanged becomes `omit_keeps` with that value (see the field data
+   categories below).
    - unchanged → `omit_safe`;
    - changed or removed → `omit_changes`, with the values before and after
      in the note;
@@ -73,3 +76,17 @@ PTI_AZURE_WRITE_TEST=1 ARM_SUBSCRIPTION_ID=... \
 - A version check: the evidence is only valid for the azure-native version
   and API version used. Record both, and keep the field data file's
   `versions` range to what was tested.
+
+## Field data categories
+
+`data/azure-native-import-diff-fields.json` records the results:
+
+| Category | Means | Compare |
+|---|---|---|
+| `omit_safe` | Omitting the field leaves Azure unchanged, for any value | Drops the import-only field |
+| `omit_keeps` | Omitting the field left each value in `values` unchanged | Drops it only when the imported value is in `values`. Any other value is reported as untested |
+| `omit_changes` | Omitting the field changed Azure | Reports it |
+| `absent_means` | GET leaves the field out when it holds `value` | Adds a program value equal to `value` |
+
+`omit_keeps` is the usual result for portal-style fixtures, whose values are
+mostly defaults. One run is evidence for the value it saw, and for no other.

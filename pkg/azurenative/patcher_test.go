@@ -429,3 +429,31 @@ func TestCompare_NoIDNoDerivedDrops(t *testing.T) {
 		obj{"subnetName": "app", "name": "app"}, obj{"subnetName": "app"})
 	assert.Empty(t, c.Drops)
 }
+
+// omit_keeps is evidence for the values a write test saw kept, and for no
+// other value.
+func TestCompare_OmitKeepsDropsOnlyTestedValues(t *testing.T) {
+	t.Parallel()
+	fields := &FieldData{Fields: map[string]map[string]FieldEntry{
+		"azure-native:web:WebApp": {
+			"siteConfig.phpVersion":      {Category: CategoryOmitKeeps, Evidence: "write-test", Values: []interface{}{"5.6"}},
+			"siteConfig.numberOfWorkers": {Category: CategoryOmitKeeps, Evidence: "write-test", Values: []interface{}{float64(1)}},
+			"clientCertMode":             {Category: CategoryOmitKeeps, Evidence: "write-test", Values: []interface{}{"Required"}},
+		},
+	}}
+	c := compare(t, fields, "azure-native:web:WebApp",
+		obj{"resourceGroupName": "rg", "name": "api", "clientCertMode": "Optional",
+			"siteConfig": obj{"phpVersion": "5.6", "numberOfWorkers": json.Number("1"), "alwaysOn": true}},
+		obj{},
+		obj{"resourceGroupName": "rg", "name": "api", "siteConfig": obj{"alwaysOn": true}})
+	drops := paths(c.Drops)
+	for _, p := range []string{"siteConfig.phpVersion", "siteConfig.numberOfWorkers"} {
+		require.Contains(t, drops, p)
+		assert.Equal(t, CategoryOmitKeeps, drops[p].Reason)
+		assert.Equal(t, "write-test", drops[p].Evidence)
+	}
+	d, ok := diffPaths(c.Differences)["clientCertMode"]
+	require.True(t, ok, "an untested value stays reported")
+	assert.Contains(t, d.Why, "Required")
+	assert.NotContains(t, drops, "clientCertMode")
+}
