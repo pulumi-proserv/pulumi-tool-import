@@ -128,6 +128,9 @@ func placeholderFree(id string) string {
 type ImportFileResolveResult struct {
 	Filled, AlreadySet, Unresolved int
 	Notes                          []string
+	// Unsupported has one line per entry whose provider cannot compose its
+	// import ID from an import file.
+	Unsupported []string
 }
 
 // ResolveImportFileIDs fills missing import IDs through each entry's
@@ -197,6 +200,13 @@ func ResolveImportFileIDs(importFile *ImportFile, preview *PreviewDigest, reg *p
 			res.AlreadySet++
 			return
 		}
+		if s := reg.Lookup(e.Type); !providers.Accepts(s, providers.SourceImportFile) {
+			res.Unresolved++
+			res.Unsupported = append(res.Unsupported, fmt.Sprintf(
+				"%s %s: %s import IDs not supported %s; supply them in the import file",
+				e.Type, e.Name, providers.PackageOf(e.Type), providers.DescribeSource(providers.SourceImportFile)))
+			return
+		}
 		p, err := open(e)
 		if err != nil {
 			res.Unresolved++
@@ -206,7 +216,7 @@ func ResolveImportFileIDs(importFile *ImportFile, preview *PreviewDigest, reg *p
 		resolver := p.ImportIDs()
 		if resolver == nil {
 			res.Unresolved++
-			note(fmt.Sprintf("%s %s: %s import IDs not supported; supply them in the import file",
+			res.Unsupported = append(res.Unsupported, fmt.Sprintf("%s %s: %s import IDs not supported; supply them in the import file",
 				e.Type, e.Name, providers.PackageOf(e.Type)))
 			return
 		}
@@ -234,9 +244,10 @@ func ResolveImportFileIDs(importFile *ImportFile, preview *PreviewDigest, reg *p
 	return res
 }
 
-// newImportFileRegistry serves the import-file source.
-func newImportFileRegistry(an *azurenative.Strategy) *providers.Registry {
-	return providers.NewRegistry(an)
+// NewImportFileRegistry is the shared registry with the given azure-native
+// strategy, for the import-file source.
+func NewImportFileRegistry(an *azurenative.Strategy) *providers.Registry {
+	return newRegistry(bridgedOptions{azureNative: an})
 }
 
 // NewAzureNativeStrategy builds the azure-native strategy with the default
@@ -257,7 +268,7 @@ func NewAzureNativeStrategy(fieldsPath, subscriptionID string) (*azurenative.Str
 func ResolveImportFileIDsAzureNative(importFile *ImportFile, preview *PreviewDigest, s *azurenative.Strategy,
 	version string,
 ) ImportFileResolveResult {
-	return ResolveImportFileIDs(importFile, preview, newImportFileRegistry(s),
+	return ResolveImportFileIDs(importFile, preview, NewImportFileRegistry(s),
 		map[string]string{azurenative.Package: version})
 }
 
@@ -294,7 +305,7 @@ func PatchStateFromPreview(stateData []byte, preview *PreviewDigest, reg *provid
 		return providers.ImportFileSource{ID: ids[urn], Inputs: program[urn]}
 	}
 	result := &PatchStateResult{}
-	opts := patchEngineOptions{report: true, program: func(urn string) map[string]interface{} {
+	opts := patchEngineOptions{report: true, sourceKind: providers.SourceImportFile, program: func(urn string) map[string]interface{} {
 		if p, ok := program[urn]; ok {
 			return p
 		}

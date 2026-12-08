@@ -29,7 +29,42 @@ type ImportFileSource struct {
 	Inputs map[string]interface{} // the program's inputs; nil without a preview
 }
 
-func (ImportFileSource) Kind() string { return "import-file" }
+func (ImportFileSource) Kind() string { return SourceImportFile }
+
+// Source kinds, as SourceRecord.Kind returns them.
+const (
+	SourceTF         = "tf"
+	SourceCFN        = "cfn"
+	SourceCFNImport  = "cfn-import"
+	SourceImportFile = "import-file"
+)
+
+// SourceAware is implemented by strategies that understand only some
+// sources. A strategy without it accepts every source.
+type SourceAware interface {
+	Accepts(kind string) bool
+}
+
+// Accepts reports whether s works from the given source kind.
+func Accepts(s Strategy, kind string) bool {
+	if a, ok := s.(SourceAware); ok {
+		return a.Accepts(kind)
+	}
+	return true
+}
+
+// DescribeSource names a source kind for messages: "from Terraform state".
+func DescribeSource(kind string) string {
+	switch kind {
+	case SourceTF:
+		return "from Terraform state"
+	case SourceCFN, SourceCFNImport:
+		return "from CloudFormation"
+	case SourceImportFile:
+		return "from an import file"
+	}
+	return "from " + kind
+}
 
 // Match pairs a Pulumi resource with what the source knows about it.
 type Match struct {

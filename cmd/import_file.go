@@ -23,7 +23,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/pulumi-proserv/pulumi-tool-import/pkg"
-	"github.com/pulumi-proserv/pulumi-tool-import/pkg/providers"
 )
 
 func readPreview(path string) (*pkg.PreviewDigest, error) {
@@ -143,7 +142,7 @@ import does not record.
 			if err != nil {
 				return err
 			}
-			out, result, err := pkg.PatchStateFromPreview(stateData, preview, providers.NewRegistry(s))
+			out, result, err := pkg.PatchStateFromPreview(stateData, preview, pkg.NewImportFileRegistry(s))
 			if err != nil {
 				return err
 			}

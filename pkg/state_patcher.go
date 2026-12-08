@@ -111,6 +111,9 @@ type PatchStateResult struct {
 	// Resources is the per-resource report, recorded by strategies that
 	// compare against the program (azure-native).
 	Resources []ResourceCorrections `json:",omitempty"`
+	// Unsupported has one line per resource whose provider has no state
+	// patching for this source; those resources are left as imported.
+	Unsupported []string `json:",omitempty"`
 }
 
 // patchFieldDescriptor describes a single field to consider for patching.
@@ -916,7 +919,7 @@ func PatchStateWithArchiveOptions(
 		}
 		return nil
 	}
-	if err := patchResources(context.Background(), resourcesRaw, newPatchRegistry(patchOpts), matchSource, result); err != nil {
+	if err := patchResources(context.Background(), resourcesRaw, newPatchRegistry(patchOpts), providers.SourceTF, matchSource, result); err != nil {
 		return nil, nil, err
 	}
 

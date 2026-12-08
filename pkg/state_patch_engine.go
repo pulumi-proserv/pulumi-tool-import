@@ -24,14 +24,17 @@ import (
 // patchResources runs each custom resource's provider strategy and folds the
 // results into result. matchSource returns the source's record for a state
 // resource, or nil when the source has none.
-func patchResources(ctx context.Context, resourcesRaw []interface{}, reg *providers.Registry,
+func patchResources(ctx context.Context, resourcesRaw []interface{}, reg *providers.Registry, sourceKind string,
 	matchSource func(urn, name, resType string) providers.SourceRecord, result *PatchStateResult,
 ) error {
-	return patchResourcesWith(ctx, resourcesRaw, reg, matchSource, patchEngineOptions{}, result)
+	return patchResourcesWith(ctx, resourcesRaw, reg, matchSource, patchEngineOptions{sourceKind: sourceKind}, result)
 }
 
 // patchEngineOptions are the engine's optional inputs.
 type patchEngineOptions struct {
+	// sourceKind is the source's providers.Source* kind. A strategy that
+	// does not accept it is not opened, and the resource is reported.
+	sourceKind string
 	// program returns the program's checked inputs for a URN, or nil.
 	program func(urn string) map[string]interface{}
 	// report records each resource's corrections in result.Resources.
@@ -67,7 +70,13 @@ func patchResourcesWith(ctx context.Context, resourcesRaw []interface{}, reg *pr
 		providerRef, _ := rMap["provider"].(string)
 		name := urnName(urn)
 
-		provider, err := reg.Lookup(resType).Open(ctx, providers.OpenRequest{
+		strategy := reg.Lookup(resType)
+		if !providers.Accepts(strategy, opts.sourceKind) {
+			result.NoFields++
+			reportUnsupported(result, urn, resType, providers.DescribeSource(opts.sourceKind))
+			continue
+		}
+		provider, err := strategy.Open(ctx, providers.OpenRequest{
 			Version: providerVersions[providerURN(providerRef)],
 		})
 		if err != nil {
@@ -76,6 +85,7 @@ func patchResourcesWith(ctx context.Context, resourcesRaw []interface{}, reg *pr
 		patcher := provider.Patcher()
 		if patcher == nil {
 			result.NoFields++
+			reportUnsupported(result, urn, resType, "")
 			continue
 		}
 
@@ -128,6 +138,20 @@ func patchResourcesWith(ctx context.Context, resourcesRaw []interface{}, reg *pr
 		resourcesRaw[i] = rMap
 	}
 	return nil
+}
+
+// reportUnsupported records a resource left as imported because its
+// provider has no state patching (from this source, when from is set).
+// Provider resources are never patched, so they are not reported.
+func reportUnsupported(result *PatchStateResult, urn, resType, from string) {
+	if strings.HasPrefix(resType, "pulumi:providers:") {
+		return
+	}
+	line := urn + ": " + providers.PackageOf(resType) + " state patching not supported"
+	if from != "" {
+		line += " " + from
+	}
+	result.Unsupported = append(result.Unsupported, line+"; state left as imported")
 }
 
 // providerURN strips the "::<id>" suffix from a provider reference.

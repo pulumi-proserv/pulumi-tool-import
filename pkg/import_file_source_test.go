@@ -79,7 +79,7 @@ func TestResolveImportFileIDs_AzureNative(t *testing.T) {
 		step(anStack+"azure-native:web:WebAppSlot::staging", map[string]interface{}{"slot": "staging"}),
 	)
 
-	res := ResolveImportFileIDs(importFile, preview, newImportFileRegistry(azureNativeTestStrategy(t)),
+	res := ResolveImportFileIDs(importFile, preview, NewImportFileRegistry(azureNativeTestStrategy(t)),
 		map[string]string{"azure-native": "3.27.0"})
 
 	assert.Equal(t, "/subscriptions/sub/resourceGroups/rg/providers/Microsoft.Network/virtualNetworks/vnet-1/subnets/snet-app",
@@ -92,7 +92,7 @@ func TestResolveImportFileIDs_AzureNative(t *testing.T) {
 	assert.Equal(t, 3, res.Filled)
 	assert.Equal(t, 1, res.AlreadySet)
 	assert.Equal(t, 1, res.Unresolved)
-	assert.Contains(t, res.Notes, "gcp:storage/bucket:Bucket b: gcp import IDs not supported; supply them in the import file")
+	assert.Contains(t, res.Unsupported, "gcp:storage/bucket:Bucket b: gcp import IDs not supported; supply them in the import file")
 }
 
 func TestPatchStateFromPreview_AzureNative(t *testing.T) {
@@ -128,7 +128,7 @@ func TestPatchStateFromPreview_AzureNative(t *testing.T) {
 		}),
 	)
 
-	out, result, err := PatchStateFromPreview(stateData, preview, newImportFileRegistry(azureNativeTestStrategy(t)))
+	out, result, err := PatchStateFromPreview(stateData, preview, NewImportFileRegistry(azureNativeTestStrategy(t)))
 	require.NoError(t, err)
 
 	var patched map[string]interface{}

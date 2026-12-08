@@ -46,6 +46,10 @@ type Strategy struct {
 
 func (s *Strategy) Package() string { return Package }
 
+// Accepts: azure-native works from an import file and the program's preview.
+// Terraform azurerm state is follow-up work.
+func (s *Strategy) Accepts(kind string) bool { return kind == providers.SourceImportFile }
+
 // Open loads the metadata for the version the request names, or the
 // version pinned for azure-native in req.Providers.
 func (s *Strategy) Open(_ context.Context, req providers.OpenRequest) (providers.Provider, error) {
