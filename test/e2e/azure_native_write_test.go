@@ -30,8 +30,8 @@ import (
 )
 
 // writeCase is one resource type under test. The fixture program creates
-// the resource with a non-default value for every candidate, so a PUT that
-// reset a field is visible.
+// the resource the way the portal does; each unchanged candidate becomes
+// omit_keeps evidence for the value it held (see ClassifyOmissions).
 type writeCase struct {
 	Type       string
 	Fixture    string   // test/e2e/testdata/azure-native-write/<dir>

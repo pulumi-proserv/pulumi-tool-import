@@ -43,17 +43,33 @@ func TestClassifyOmissions(t *testing.T) {
 	assert.Equal(t, "2024-05-01", got.APIVersion, "entries go under apiVersions for this type")
 
 	assert.Equal(t, map[string]FieldEntry{
+		// a non-default value Azure kept: it is not resetting the field
 		"privateEndpointNetworkPolicies": {Category: CategoryOmitSafe, Evidence: "write-test",
-			Note: "run-1: unchanged after omission"},
-		"natGateway.id": {Category: CategoryOmitSafe, Evidence: "write-test",
-			Note: "run-1: unchanged after omission"},
+			Note: "run-1: unchanged after omission; Enabled is not the schema default"},
+		// equal to the default: a reset would look the same, so the
+		// evidence covers this value only
+		"privateLinkServiceNetworkPolicies": {Category: CategoryOmitKeeps, Evidence: "write-test",
+			Values: []interface{}{"Enabled"}, Note: "run-1: unchanged after omission; equals the schema default"},
+		// no known default: as above
+		"natGateway.id": {Category: CategoryOmitKeeps, Evidence: "write-test",
+			Values: []interface{}{"/ng"}, Note: "run-1: unchanged after omission; no schema default to compare"},
 		"defaultOutboundAccess": {Category: CategoryOmitChanges, Evidence: "write-test",
 			Note: "run-1: false before, true after omission"},
 		"delegations": {Category: CategoryOmitChanges, Evidence: "write-test",
 			Note: `run-1: [{"name":"d"}] before, absent after omission`},
 	}, got.Entries)
 	assert.Equal(t, map[string]string{
-		"privateLinkServiceNetworkPolicies": "value before equals the schema default; a reset would look unchanged",
-		"sharingScope":                      "absent before the run",
+		"sharingScope": "absent before the run",
 	}, got.Inconclusive)
+}
+
+// A default value that omission changed is still omit_changes.
+func TestClassifyOmissions_ChangedDefaultIsOmitChanges(t *testing.T) {
+	t.Parallel()
+	got := ClassifyOmissions(testMetadata(t), "azure-native:network:Subnet",
+		[]string{"privateLinkServiceNetworkPolicies"},
+		obj{"privateLinkServiceNetworkPolicies": "Enabled"},
+		obj{"privateLinkServiceNetworkPolicies": "Disabled"}, "run-2")
+	assert.Equal(t, CategoryOmitChanges, got.Entries["privateLinkServiceNetworkPolicies"].Category)
+	assert.Empty(t, got.Inconclusive)
 }

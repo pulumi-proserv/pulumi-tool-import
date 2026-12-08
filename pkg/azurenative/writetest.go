@@ -33,10 +33,16 @@ type OmissionResult struct {
 // ClassifyOmissions turns one write-test run into field data. before and
 // after are the resource's outputs (what Azure returned from GET) after
 // import and after "pulumi up" with the candidate fields omitted from state
-// inputs and the program. A field Azure kept is omit_safe; one it changed
-// or removed is omit_changes. A field whose value before equals the schema
-// default is inconclusive: a PUT that reset it would look the same, so the
-// fixture must set a non-default value. run names the run in each note.
+// inputs and the program. run names the run in each note.
+//
+//   - Changed or removed: omit_changes.
+//   - Unchanged, and the metadata has a default that differs from it:
+//     omit_safe. Azure kept a non-default value, so it is not resetting the
+//     field.
+//   - Unchanged otherwise (equal to the default, or no default known):
+//     omit_keeps with that value. A reset to an unknown default would look
+//     the same, so the run is evidence for this value only.
+//   - Absent before the run: inconclusive.
 func ClassifyOmissions(meta *Metadata, typ string, candidates []string, before, after map[string]interface{},
 	run string,
 ) OmissionResult {
@@ -51,24 +57,38 @@ func ClassifyOmissions(meta *Metadata, typ string, candidates []string, before, 
 			res.Inconclusive[path] = "absent before the run"
 			continue
 		}
-		if prop := meta.propertyAt(r, path); prop != nil && prop.Default != nil && equal(bv, prop.Default) {
-			res.Inconclusive[path] = "value before equals the schema default; a reset would look unchanged"
-			continue
-		}
 		av, aok := getPath(after, path)
 		switch {
-		case aok && equal(av, bv):
-			res.Entries[path] = FieldEntry{Category: CategoryOmitSafe, Evidence: "write-test",
-				Note: run + ": unchanged after omission"}
-		case aok:
+		case !aok:
+			res.Entries[path] = FieldEntry{Category: CategoryOmitChanges, Evidence: "write-test",
+				Note: fmt.Sprintf("%s: %s before, absent after omission", run, compact(bv))}
+		case !equal(av, bv):
 			res.Entries[path] = FieldEntry{Category: CategoryOmitChanges, Evidence: "write-test",
 				Note: fmt.Sprintf("%s: %s before, %s after omission", run, compact(bv), compact(av))}
 		default:
-			res.Entries[path] = FieldEntry{Category: CategoryOmitChanges, Evidence: "write-test",
-				Note: fmt.Sprintf("%s: %s before, absent after omission", run, compact(bv))}
+			prop := meta.propertyAt(r, path)
+			switch {
+			case prop != nil && prop.Default != nil && !equal(bv, prop.Default):
+				res.Entries[path] = FieldEntry{Category: CategoryOmitSafe, Evidence: "write-test",
+					Note: fmt.Sprintf("%s: unchanged after omission; %s is not the schema default", run, plain(bv))}
+			case prop != nil && prop.Default != nil:
+				res.Entries[path] = FieldEntry{Category: CategoryOmitKeeps, Evidence: "write-test",
+					Values: []interface{}{bv}, Note: run + ": unchanged after omission; equals the schema default"}
+			default:
+				res.Entries[path] = FieldEntry{Category: CategoryOmitKeeps, Evidence: "write-test",
+					Values: []interface{}{bv}, Note: run + ": unchanged after omission; no schema default to compare"}
+			}
 		}
 	}
 	return res
+}
+
+// plain formats a value for a note: strings bare, everything else as JSON.
+func plain(v interface{}) string {
+	if s, ok := v.(string); ok {
+		return s
+	}
+	return compact(v)
 }
 
 // propertyAt returns the input property at a dotted SDK path, or nil.

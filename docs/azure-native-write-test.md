@@ -15,9 +15,10 @@ may keep the value, reset it to a default, or clear it.
 For each resource type, there is a list of candidate fields to test.
 
 1. **Fixture (stack A).** `pulumi up` a small program that creates the
-   resource. It sets a **non-default** value for every candidate. If a value
-   equals the default, a PUT that resets the field looks unchanged, so the
-   run can't classify it.
+   resource the way the portal does, so its values are the ones real
+   imports hold, mostly defaults. A run is evidence for the values it saw
+   (`omit_keeps`). To show a field safe for any value (`omit_safe`), set a
+   non-default value. A reset to the default would then be visible.
 2. **Import (stack B).** Import the resource into a second stack. That
    program omits the candidates. Run `patch-state import-file`, then drop
    the candidates from state inputs.
@@ -28,18 +29,19 @@ For each resource type, there is a list of candidate fields to test.
    the candidates, so the provider sends a PUT without them.
 5. **After.** Run `pulumi refresh` on stack B, then read outputs again.
 6. **Classify.** `azurenative.ClassifyOmissions(meta, type, candidates,
-   before, after, run)` (unit tested) returns one of the categories below.
-   Phase 6d step 2 will change the inconclusive case: a value that is
-   unchanged becomes `omit_keeps` with that value (see the field data
-   categories below).
-   - unchanged → `omit_safe`;
+   before, after, run)` (unit tested) returns, per candidate:
    - changed or removed → `omit_changes`, with the values before and after
      in the note;
-   - inconclusive: the value before equals the schema default, or the
-     field was absent.
+   - unchanged, with a metadata default that differs from it → `omit_safe`.
+     Azure kept a non-default value, so it does not reset the field;
+   - unchanged otherwise (equal to the default, or no default known, which
+     is most fields) → `omit_keeps` with that value;
+   - inconclusive: the field was absent before the run.
+   
+   It also returns the type's API version, which goes under `apiVersions`.
 7. **Record.** Review the entries and merge them into the field data file
    by hand, with an `evidence` description naming the run and provider
-   version. Inconclusive fields need a fixture change, not an entry.
+   version. A field absent before the run needs a fixture that sets it.
 8. **Clean up.** `pulumi stack rm --force` on stack B, so nothing is
    deleted twice. Then `pulumi destroy` stack A and run the orphan check on
    the resource group.

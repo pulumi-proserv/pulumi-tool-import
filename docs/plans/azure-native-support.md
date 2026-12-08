@@ -533,7 +533,11 @@ already exists, before Azure Native adds a new kind of strategy.
         no Azure). Done: `values` is required, a match drops the field
         (reason `omit_keeps`), and any other value is reported as
         "untested value; omitting kept …";
-     2. the classifier change;
+     2. the classifier change. Done: unchanged becomes `omit_keeps` with the
+        value, or `omit_safe` only when the metadata has a default that
+        differs from it. A changed value is `omit_changes` even when it
+        started at the default (it used to be called inconclusive).
+        `OmissionResult.APIVersion` names the version to file it under;
      3. the harness;
      4. the team-ce runs;
      5. merging the entries.
