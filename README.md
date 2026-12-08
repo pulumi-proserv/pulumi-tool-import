@@ -496,7 +496,12 @@ imported resource with the program's checked inputs from
 - **add**: a program value the import lacks that equals the schema
   default, the live output, or what field data says Azure's absence means;
 - **drop**: an import-only field the provider re-reads
-  (`maintainSubResourceIfUnset`) or that field data marks `omit_safe`;
+  (`maintainSubResourceIfUnset`), that field data marks `omit_safe`, that
+  the REST API spec marks read-only (`--spec-fields`), or that holds exactly
+  what Azure derives from the resource's ARM ID: its `name`, its `type`, or
+  an array element's `id`, `name` and `type` when the element's ID is a
+  child of the resource's. A `name` that is the resource's own path input is
+  never dropped;
 - **report**: every other import-only field, and every map (`tags`) the
   program would replace. These stay in state for preview to show.
 

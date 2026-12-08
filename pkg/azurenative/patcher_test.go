@@ -350,3 +350,82 @@ func TestCompare_WriteTestEvidenceWinsOverSpec(t *testing.T) {
 	assert.Empty(t, c.Drops)
 	assert.Contains(t, diffPaths(c.Differences)["etag"].Why, "write-test")
 }
+
+func compareWithID(t *testing.T, typ, id string, inputs, program obj) providers.Corrections {
+	t.Helper()
+	p := &Patcher{Meta: testMetadata(t), Version: "3.27.0"}
+	c, err := p.Compare(context.Background(), providers.CompareRequest{
+		Match:   providers.Match{URN: "urn:pulumi:s::p::" + typ + "::r", Type: typ, Source: providers.ImportFileSource{ID: id}},
+		Inputs:  inputs,
+		Program: program,
+	})
+	require.NoError(t, err)
+	return c
+}
+
+const subnetARMID = "/subscriptions/s/resourceGroups/rg/providers/Microsoft.Network/virtualNetworks/v/subnets/app"
+
+// Phase 6b: import-only values Azure derives from the resource's own ID are
+// dropped, with evidence "arm-id".
+func TestCompare_DropsValuesDerivedFromTheARMID(t *testing.T) {
+	t.Parallel()
+	delegationID := subnetARMID + "/delegations/Microsoft.Web/serverFarms"
+	c := compareWithID(t, "azure-native:network:Subnet", subnetARMID,
+		obj{
+			"subnetName": "app", "name": "app", "type": "Microsoft.Network/virtualNetworks/subnets",
+			"delegations": []interface{}{obj{
+				"name": "Microsoft.Web/serverFarms", "serviceName": "Microsoft.Web/serverFarms",
+				"id": delegationID, "type": "Microsoft.Network/virtualNetworks/subnets/delegations",
+			}},
+		},
+		obj{
+			"subnetName":  "app",
+			"delegations": []interface{}{obj{"name": "Microsoft.Web/serverFarms", "serviceName": "Microsoft.Web/serverFarms"}},
+		})
+	drops := paths(c.Drops)
+	for _, p := range []string{"name", "type",
+		"delegations[name=Microsoft.Web/serverFarms].id", "delegations[name=Microsoft.Web/serverFarms].type"} {
+		require.Contains(t, drops, p, "%+v", c.Differences)
+		assert.Equal(t, "derived", drops[p].Reason, p)
+		assert.Equal(t, "arm-id", drops[p].Evidence, p)
+	}
+	assert.Empty(t, c.Differences)
+}
+
+func TestCompare_KeepsValuesThatDifferFromTheARMID(t *testing.T) {
+	t.Parallel()
+	c := compareWithID(t, "azure-native:network:Subnet", subnetARMID,
+		obj{
+			"subnetName": "app", "name": "other", "type": "Microsoft.Network/virtualNetworks",
+			"delegations": []interface{}{obj{
+				"name": "d", "id": "/subscriptions/s/resourceGroups/rg/providers/Microsoft.Network/elsewhere/d",
+				"type": "Microsoft.Network/virtualNetworks/subnets/delegations",
+			}},
+		},
+		obj{"subnetName": "app", "delegations": []interface{}{obj{"name": "d"}}})
+	assert.Empty(t, c.Drops)
+	diffs := map[string]bool{}
+	for _, d := range c.Differences {
+		diffs[d.Path] = true
+	}
+	for _, p := range []string{"name", "type", "delegations[name=d].id", "delegations[name=d].type"} {
+		assert.True(t, diffs[p], p)
+	}
+}
+
+// A "name" that is the resource's path parameter input is never dropped:
+// without it the provider would autoname the resource and replace it.
+func TestCompare_NeverDropsThePathParameterName(t *testing.T) {
+	t.Parallel()
+	siteID := "/subscriptions/s/resourceGroups/rg/providers/Microsoft.Web/sites/api"
+	c := compareWithID(t, "azure-native:web:WebApp", siteID,
+		obj{"resourceGroupName": "rg", "name": "api"}, obj{"resourceGroupName": "rg"})
+	assert.NotContains(t, paths(c.Drops), "name")
+}
+
+func TestCompare_NoIDNoDerivedDrops(t *testing.T) {
+	t.Parallel()
+	c := compareWithID(t, "azure-native:network:Subnet", "",
+		obj{"subnetName": "app", "name": "app"}, obj{"subnetName": "app"})
+	assert.Empty(t, c.Drops)
+}

@@ -64,7 +64,18 @@ type walker struct {
 	api    string
 	urn    string
 	c      *providers.Corrections
+	// self is the ARM resource at the current level: the resource itself at
+	// the top, an array element whose id is a child of its parent's, or
+	// nothing inside plain objects. Its values are what Azure derives from
+	// the ID, so an import-only copy of them can be dropped.
+	self armSelf
+	// pathName is the resource's path parameter input named "name", which
+	// is never dropped.
+	pathName bool
 }
+
+// armSelf is what Azure derives from one resource's ARM ID.
+type armSelf struct{ id, name, typ string }
 
 func (p *Patcher) Compare(_ context.Context, req providers.CompareRequest) (providers.Corrections, error) {
 	res := p.Meta.Resource(req.Match.Type)
@@ -79,7 +90,7 @@ func (p *Patcher) Compare(_ context.Context, req providers.CompareRequest) (prov
 	}
 	c := providers.Corrections{}
 	w := walker{meta: p.Meta, fields: p.Fields, spec: p.Spec, typ: req.Match.Type, api: res.APIVersion,
-		urn: req.Match.URN, c: &c}
+		urn: req.Match.URN, c: &c, self: resourceSelf(res, req.Match), pathName: hasPathName(res)}
 	w.object("", res.InputProperties(), req.Inputs, req.Program, req.Outputs, false, req.Match.URN)
 	c.Changed = len(c.Adds)+len(c.Drops) > 0
 	return c, nil
@@ -135,7 +146,9 @@ func (w walker) object(prefix string, props map[string]*Property, in, prog, out 
 				continue
 			}
 			om, _ := ov.(map[string]interface{})
-			w.object(path, w.meta.ResolveRef(prop.Ref).SDKProperties(), im, pm, om,
+			inner := w
+			inner.self = armSelf{}
+			inner.object(path, w.meta.ResolveRef(prop.Ref).SDKProperties(), im, pm, om,
 				maintained || prop.MaintainSubResourceIfUnset, urn)
 		}
 	}
@@ -178,7 +191,9 @@ func (w walker) array(path string, props map[string]*Property, iv, pv interface{
 		if k := findElement(out, key, ie, i); k >= 0 {
 			om, _ = out[k].(map[string]interface{})
 		}
-		w.object(path+sel, props, im, pm, om, maintained, urn)
+		elem := w
+		elem.self = childSelf(w.self, im)
+		elem.object(path+sel, props, im, pm, om, maintained, urn)
 	}
 	for j, pe := range prog {
 		if !progUsed[j] {
@@ -260,9 +275,97 @@ func (w walker) importOnly(path string, prop *Property, iv interface{}, maintain
 	case hasEntry && entry.Category == CategoryOmitChanges:
 		w.c.Differences = append(w.c.Differences, providers.Difference{Path: path, Imported: iv,
 			Why: "omitting changes Azure (" + entry.Evidence + ")"})
+	case w.derived(path, iv):
+		w.c.Drops = append(w.c.Drops, providers.FieldChange{Path: path, Value: iv,
+			Reason: "derived", Evidence: "arm-id"})
 	default:
 		w.specOnly(path, iv)
 	}
+}
+
+// derived reports whether an import-only field at the current level holds
+// exactly what Azure derives from the ID: its id, its name, or its type.
+func (w walker) derived(path string, iv interface{}) bool {
+	v, ok := iv.(string)
+	steps := parsePath(path)
+	if !ok || v == "" || w.self.id == "" || len(steps) == 0 {
+		return false
+	}
+	switch steps[len(steps)-1].key {
+	case "id":
+		return strings.EqualFold(v, w.self.id)
+	case "name":
+		if len(steps) == 1 && w.pathName {
+			return false
+		}
+		return v == w.self.name
+	case "type":
+		return w.self.typ != "" && strings.EqualFold(v, w.self.typ)
+	}
+	return false
+}
+
+// resourceSelf reads the resource's name from its ID, through the metadata
+// path, and its ARM type from the path's literal segments after the last
+// "providers".
+func resourceSelf(res *Resource, m providers.Match) armSelf {
+	src, _ := m.Source.(providers.ImportFileSource)
+	if src.ID == "" {
+		return armSelf{}
+	}
+	values := ParseID(res.Path, src.ID)
+	ts := strings.Split(strings.Trim(res.Path, "/"), "/")
+	if values == nil || len(ts) == 0 || !isParam(ts[len(ts)-1]) {
+		return armSelf{}
+	}
+	self := armSelf{id: src.ID, name: values[strings.ToLower(strings.Trim(ts[len(ts)-1], "{}"))]}
+	for i := len(ts) - 2; i >= 0; i-- {
+		if strings.EqualFold(ts[i], "providers") {
+			var parts []string
+			for _, t := range ts[i+1:] {
+				if !isParam(t) {
+					parts = append(parts, t)
+				}
+			}
+			self.typ = strings.Join(parts, "/")
+			break
+		}
+	}
+	return self
+}
+
+// childSelf is an array element's own ARM identity, when its imported id is
+// "<parent id>/<collection>/<name>"; otherwise the element is a reference to
+// something else and nothing is derived.
+func childSelf(parent armSelf, elem map[string]interface{}) armSelf {
+	id, _ := elem["id"].(string)
+	if parent.id == "" || len(id) <= len(parent.id)+1 ||
+		!strings.EqualFold(id[:len(parent.id)+1], parent.id+"/") {
+		return armSelf{}
+	}
+	collection, name, ok := strings.Cut(id[len(parent.id)+1:], "/")
+	if !ok || collection == "" || name == "" {
+		return armSelf{}
+	}
+	if n, has := elem["name"].(string); has && n != name {
+		return armSelf{}
+	}
+	self := armSelf{id: id, name: name}
+	if parent.typ != "" {
+		self.typ = parent.typ + "/" + collection
+	}
+	return self
+}
+
+func isParam(seg string) bool { return strings.HasPrefix(seg, "{") && strings.HasSuffix(seg, "}") }
+
+func hasPathName(res *Resource) bool {
+	for name, p := range res.PathParams() {
+		if name == "name" || (p.Value != nil && p.Value.SdkName == "name") {
+			return true
+		}
+	}
+	return false
 }
 
 // specOnly classifies an import-only field the metadata and field data say

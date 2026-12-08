@@ -416,7 +416,7 @@ already exists, before Azure Native adds a new kind of strategy.
    | Group | Count | Examples | How it clears |
    |---|---|---|---|
    | A. Read-only inside arrays | 2 | `delegations[].actions/type`, `serviceEndpoints[].provisioningState`, `privateLinkServiceConnections[].privateLinkServiceConnectionState` | Spec classifier (6a) |
-   | B. Values Azure derives | ~5 | subnet and zone group `name`, `type`, element `id` | Derived-value rule (6b) |
+   | B. Values Azure derives | 8 | subnet and zone group `name`, `type`, element `id` | Derived-value rule (6b) |
    | C. Create-only | 6 | `hyperV`, `isXenon`, `reserved`, `siteConfig.vnetName` | Kept in state, cleared by a program change (6c, 6e) |
    | D. Writable, import-only | ~114 | web and plan defaults, VNet `encryption`, `privateEndpointVNetPolicies` | Write-test evidence (6d) |
    | E. Really different | 2 | `tags["hidden-link: …"]` | Program change, reported as one (6e) |
@@ -431,15 +431,26 @@ already exists, before Azure Native adds a new kind of strategy.
      there (`delegations[].id/type`, `privateLinkServiceConnections[].id`,
      `...privateLinkServiceConnectionState`) are writable in the spec, so
      they fall to 6b or 6d.
-   - **6b. Values Azure derives.** Drop an import-only field when its value
-     is fully determined by the resource's own identity:
-     - a body `name` equal to the last name in the ARM ID;
-     - `type` equal to the ARM type from the metadata path;
-     - an element `id` equal to the element's own ARM path, which is the
-       parent ID plus the collection and the element name.
+   - **6b. Values Azure derives.** Done. An import-only field is dropped
+     (reason `derived`, evidence `arm-id`) when it holds exactly what Azure
+     derives from the ARM ID at its level:
+     - at the top, the resource's `name` (the ID's last name, read through
+       the metadata path) and `type` (the path's literal segments after the
+       last `providers`);
+     - in an array element whose imported `id` is
+       `<parent id>/<collection>/<name>`, that `id`, its `name` and
+       `<parent type>/<collection>`.
      
-     Evidence `derived`. A value that differs from what Azure would derive
-     is reported, never dropped.
+     Inside plain objects nothing is derived, because they reference
+     other resources. A `name` that is the resource's path parameter
+     input, such as a web app's, is never dropped, because dropping it
+     would autoname the resource. Field data still wins over this rule. A
+     value that differs from the derived one is reported. On the validation fixture
+     both subnets and the DNS zone group come out clean, taking the preview
+     from 8 updates and 131 diffs to **5 updates and 123 diffs**, with 0
+     replacements. The private endpoint keeps one:
+     `privateLinkServiceConnections[].privateLinkServiceConnectionState`,
+     which is writable in the spec and goes to 6d.
    - **6c. Create-only fields stay in state (decided 2026-12-08).** Azure
      ignores them after creation, but azure-native marks most of them
      `forceNew` (`hyperV`, `isXenon` and `reserved` on AppServicePlan and
