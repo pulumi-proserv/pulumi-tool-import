@@ -1,0 +1,58 @@
+// Copyright 2016-2026, Pulumi Corporation.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package azurenative
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+)
+
+func TestClassifyOmissions(t *testing.T) {
+	t.Parallel()
+	meta := testMetadata(t)
+	before := obj{
+		"privateEndpointNetworkPolicies":    "Enabled", // default is Disabled
+		"privateLinkServiceNetworkPolicies": "Enabled", // equals the default
+		"defaultOutboundAccess":             false,
+		"delegations":                       []interface{}{obj{"name": "d"}},
+		"natGateway":                        obj{"id": "/ng"},
+	}
+	after := obj{
+		"privateEndpointNetworkPolicies":    "Enabled",
+		"privateLinkServiceNetworkPolicies": "Enabled",
+		"defaultOutboundAccess":             true,
+		"natGateway":                        obj{"id": "/ng"},
+	}
+	got := ClassifyOmissions(meta, "azure-native:network:Subnet", []string{
+		"privateEndpointNetworkPolicies", "privateLinkServiceNetworkPolicies",
+		"defaultOutboundAccess", "delegations", "natGateway.id", "sharingScope",
+	}, before, after, "run-1")
+
+	assert.Equal(t, map[string]FieldEntry{
+		"privateEndpointNetworkPolicies": {Category: CategoryOmitSafe, Evidence: "write-test",
+			Note: "run-1: unchanged after omission"},
+		"natGateway.id": {Category: CategoryOmitSafe, Evidence: "write-test",
+			Note: "run-1: unchanged after omission"},
+		"defaultOutboundAccess": {Category: CategoryOmitChanges, Evidence: "write-test",
+			Note: "run-1: false before, true after omission"},
+		"delegations": {Category: CategoryOmitChanges, Evidence: "write-test",
+			Note: `run-1: [{"name":"d"}] before, absent after omission`},
+	}, got.Entries)
+	assert.Equal(t, map[string]string{
+		"privateLinkServiceNetworkPolicies": "value before equals the schema default; a reset would look unchanged",
+		"sharingScope":                      "absent before the run",
+	}, got.Inconclusive)
+}
