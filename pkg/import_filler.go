@@ -410,6 +410,26 @@ func matchChildren(tfResources []ModuleResource, importEntries []*ImportEntry, s
 	return warnings
 }
 
+// sharedStateIDOfType returns the one resource among those sharing a state ID
+// whose translated Pulumi type is pulumiType, or nil if none or several are.
+func sharedStateIDOfType(shared []*ModuleResource, pulumiType string) *ModuleResource {
+	var match *ModuleResource
+	for _, r := range shared {
+		typ := extractTypeFromURN(r.TranslatedURN)
+		if i := strings.LastIndex(typ, "$"); i >= 0 {
+			typ = typ[i+1:]
+		}
+		if typ != pulumiType {
+			continue
+		}
+		if match != nil {
+			return nil
+		}
+		match = r
+	}
+	return match
+}
+
 // extractTypeFromURN extracts the Pulumi type token from a URN string.
 // URN format: urn:pulumi:stack::project::type::name
 // If the string is not a valid URN (e.g., a raw TF address fallback), it returns "".
@@ -517,17 +537,19 @@ func translateImportIDsWithRegistry(importFile *ImportFile, digest *ModuleMap, r
 	// nothing else. Whichever resource happened to be indexed last would
 	// otherwise compose a confident, unverifiable import ID, so record the
 	// collisions and leave those entries alone.
+	// The entry's Pulumi type still separates resources of different types
+	// (an azurerm subnet and its NSG association share the subnet's ID).
 	tfByID := map[string]*ModuleResource{}
-	ambiguous := map[string][]string{}
+	ambiguous := map[string][]*ModuleResource{}
 	index := func(r *ModuleResource) {
 		if r.Mode != "managed" || r.ImportID == "" {
 			return
 		}
 		if prev, seen := tfByID[r.ImportID]; seen {
 			if len(ambiguous[r.ImportID]) == 0 {
-				ambiguous[r.ImportID] = []string{prev.TerraformAddress}
+				ambiguous[r.ImportID] = []*ModuleResource{prev}
 			}
-			ambiguous[r.ImportID] = append(ambiguous[r.ImportID], r.TerraformAddress)
+			ambiguous[r.ImportID] = append(ambiguous[r.ImportID], r)
 			return
 		}
 		tfByID[r.ImportID] = r
@@ -601,17 +623,23 @@ func translateImportIDsWithRegistry(importFile *ImportFile, digest *ModuleMap, r
 		if resolver == nil {
 			continue
 		}
-		if addrs := ambiguous[entry.ID]; len(addrs) > 0 {
-			if !noted[entry.ID] {
-				noted[entry.ID] = true
-				sorted := append([]string(nil), addrs...)
-				sort.Strings(sorted)
-				res.Notes = append(res.Notes, fmt.Sprintf("%s: share state ID %q; import ID left unresolved — set it by hand",
-					strings.Join(sorted, ", "), entry.ID))
-			}
-			continue
-		}
 		tf := tfByID[entry.ID]
+		if shared := ambiguous[entry.ID]; len(shared) > 0 {
+			tf = sharedStateIDOfType(shared, entry.Type)
+			if tf == nil {
+				if !noted[entry.ID] {
+					noted[entry.ID] = true
+					addrs := make([]string, 0, len(shared))
+					for _, r := range shared {
+						addrs = append(addrs, r.TerraformAddress)
+					}
+					sort.Strings(addrs)
+					res.Notes = append(res.Notes, fmt.Sprintf("%s: share state ID %q; import ID left unresolved — set it by hand",
+						strings.Join(addrs, ", "), entry.ID))
+				}
+				continue
+			}
+		}
 		if tf == nil {
 			continue
 		}

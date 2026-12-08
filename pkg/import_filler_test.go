@@ -673,6 +673,36 @@ func TestTranslateImportIDsAmbiguousStateID(t *testing.T) {
 	assert.Equal(t, `aws_other.b, aws_thing.a: share state ID "shared"; import ID left unresolved — set it by hand`, res.Notes[0])
 }
 
+// An azurerm subnet and its NSG association share the subnet's state ID, but
+// their Pulumi types differ, so the import entry's type picks out the one to
+// compose from.
+func TestTranslateImportIDsSharedStateIDDisambiguatedByType(t *testing.T) {
+	t.Parallel()
+	formats := &importid.Formats{Provider: "hashicorp/aws", Version: "v0", Types: map[string]importid.FormatEntry{
+		"aws_thing": {Template: "{group}:{name}", Evidence: "t"},
+		"aws_other": {Template: "{kind}/{name}", Evidence: "t"},
+	}}
+	digest := &ModuleMap{RootResources: []ModuleResource{
+		{Mode: "managed", ImportID: "shared", TerraformAddress: "aws_thing.a",
+			TranslatedURN: "urn:pulumi:s::p::aws:x/thing:Thing::a",
+			Attributes:    map[string]interface{}{"group": "g1", "name": "n1"}},
+		{Mode: "managed", ImportID: "shared", TerraformAddress: "aws_other.b",
+			TranslatedURN: "urn:pulumi:s::p::aws:x/other:Other::b",
+			Attributes:    map[string]interface{}{"kind": "k", "name": "n2"}},
+	}}
+	importFile := &ImportFile{Resources: []ImportEntry{
+		{Type: "aws:x/thing:Thing", Name: "a", ID: "shared"},
+		{Type: "aws:x/other:Other", Name: "b", ID: "shared"},
+	}}
+
+	res := TranslateImportIDsWith(importFile, digest, &catalog.Catalog{Formats: formats})
+
+	assert.Empty(t, res.Notes)
+	assert.Equal(t, "g1:n1", importFile.Resources[0].ID)
+	assert.Equal(t, "k/n2", importFile.Resources[1].ID)
+	assert.Equal(t, 0, res.Unverified)
+}
+
 // TestTranslateImportIDsOldSwitchParity pins the outcome for every Pulumi
 // type the hand-written switch in TranslateImportIDs used to handle (deleted
 // in 1d9f27a), against the EMBEDDED table. It is what makes the next provider
