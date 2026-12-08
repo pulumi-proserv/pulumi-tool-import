@@ -73,3 +73,23 @@ func TestClassifyOmissions_ChangedDefaultIsOmitChanges(t *testing.T) {
 	assert.Equal(t, CategoryOmitChanges, got.Entries["privateLinkServiceNetworkPolicies"].Category)
 	assert.Empty(t, got.Inconclusive)
 }
+
+// Candidates from the compare can name array elements by key or position.
+func TestClassifyOmissions_ElementPaths(t *testing.T) {
+	t.Parallel()
+	deny := obj{"name": "Deny all", "action": "Deny", "priority": 2147483647}
+	before := obj{"siteConfig": obj{"ipSecurityRestrictions": []interface{}{
+		obj{"name": "Allow_APIM", "action": "Allow"}, deny}}}
+	after := obj{"siteConfig": obj{"ipSecurityRestrictions": []interface{}{
+		obj{"name": "Allow_APIM", "action": "Allow"}}}}
+	got := ClassifyOmissions(testMetadata(t), "azure-native:web:WebApp", []string{
+		"siteConfig.ipSecurityRestrictions[name=Deny all]",
+		"siteConfig.ipSecurityRestrictions[0].action",
+		"siteConfig.ipSecurityRestrictions[name=Nope]",
+	}, before, after, "run-3")
+	assert.Equal(t, CategoryOmitChanges, got.Entries["siteConfig.ipSecurityRestrictions[name=Deny all]"].Category,
+		"the element is gone after omission")
+	assert.Equal(t, CategoryOmitKeeps, got.Entries["siteConfig.ipSecurityRestrictions[0].action"].Category)
+	assert.Equal(t, []interface{}{"Allow"}, got.Entries["siteConfig.ipSecurityRestrictions[0].action"].Values)
+	assert.Equal(t, "absent before the run", got.Inconclusive["siteConfig.ipSecurityRestrictions[name=Nope]"])
+}

@@ -17,6 +17,8 @@ package azurenative
 import (
 	"encoding/json"
 	"fmt"
+	"strconv"
+	"strings"
 )
 
 // OmissionResult is a write test's verdict per candidate field.
@@ -112,16 +114,44 @@ func (m *Metadata) propertyAt(r *Resource, path string) *Property {
 
 func getPath(m map[string]interface{}, path string) (interface{}, bool) {
 	var cur interface{} = m
-	for _, k := range splitPath(path) {
+	for _, st := range parsePath(path) {
 		mm, ok := cur.(map[string]interface{})
 		if !ok {
 			return nil, false
 		}
-		if cur, ok = mm[k]; !ok {
+		if cur, ok = mm[st.key]; !ok {
+			return nil, false
+		}
+		if st.sel == "" {
+			continue
+		}
+		if cur, ok = element(cur, st.sel); !ok {
 			return nil, false
 		}
 	}
 	return cur, true
+}
+
+// element picks an array element by a compare selector: "name=a", "id=…"
+// or a position.
+func element(v interface{}, sel string) (interface{}, bool) {
+	arr, ok := v.([]interface{})
+	if !ok {
+		return nil, false
+	}
+	if key, want, isKey := strings.Cut(sel, "="); isKey {
+		for _, e := range arr {
+			if elementValue(e, key) == want {
+				return e, true
+			}
+		}
+		return nil, false
+	}
+	i, err := strconv.Atoi(sel)
+	if err != nil || i < 0 || i >= len(arr) {
+		return nil, false
+	}
+	return arr[i], true
 }
 
 func compact(v interface{}) string {
