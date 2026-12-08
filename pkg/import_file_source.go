@@ -312,8 +312,9 @@ func ResolveImportFileIDsAzureNative(importFile *ImportFile, preview *PreviewDig
 
 // PatchStateFromPreview runs patch-state for resources imported from an
 // import file: each custom resource is compared with the program's checked
-// inputs from preview through its provider strategy. Component resources,
-// which import records without inputs, get the program's inputs they lack.
+// inputs from preview through its provider strategy. Component and provider
+// resources, which import records without inputs, get the program's inputs
+// they lack.
 func PatchStateFromPreview(stateData []byte, preview *PreviewDigest, reg *providers.Registry,
 ) ([]byte, *PatchStateResult, error) {
 	var state map[string]interface{}
@@ -343,6 +344,9 @@ func PatchStateFromPreview(stateData []byte, preview *PreviewDigest, reg *provid
 		return providers.ImportFileSource{ID: ids[urn], Inputs: program[urn]}
 	}
 	result := &PatchStateResult{}
+	// Providers first: the patch engine reads each resource's provider
+	// version from its provider's inputs.
+	fillUnrecordedInputs(resourcesRaw, program, result, true)
 	opts := patchEngineOptions{report: true, sourceKind: providers.SourceImportFile, program: func(urn string) map[string]interface{} {
 		if p, ok := program[urn]; ok {
 			return p
@@ -352,7 +356,7 @@ func PatchStateFromPreview(stateData []byte, preview *PreviewDigest, reg *provid
 	if err := patchResourcesWith(context.Background(), resourcesRaw, reg, matchSource, opts, result); err != nil {
 		return nil, nil, err
 	}
-	fillComponentInputs(resourcesRaw, program, result)
+	fillUnrecordedInputs(resourcesRaw, program, result, false)
 
 	out, err := json.MarshalIndent(state, "", "  ")
 	if err != nil {
@@ -361,11 +365,14 @@ func PatchStateFromPreview(stateData []byte, preview *PreviewDigest, reg *provid
 	return out, result, nil
 }
 
-// fillComponentInputs adds the program's inputs that a component resource's
-// state lacks. Import records components without inputs, so preview shows
-// every argument as an addition; there is no cloud value to compare.
-// Existing state inputs are never overwritten.
-func fillComponentInputs(resourcesRaw []interface{}, program map[string]map[string]interface{}, result *PatchStateResult) {
+// fillUnrecordedInputs adds the program's inputs that a component or
+// provider resource's state lacks. Import records both without inputs, so
+// preview shows every argument as an addition; there is no cloud value to
+// compare. Existing state inputs are never overwritten. wantProviders selects
+// provider resources rather than components.
+func fillUnrecordedInputs(resourcesRaw []interface{}, program map[string]map[string]interface{},
+	result *PatchStateResult, wantProviders bool,
+) {
 	for _, raw := range resourcesRaw {
 		r, ok := raw.(map[string]interface{})
 		if !ok {
@@ -374,7 +381,8 @@ func fillComponentInputs(resourcesRaw []interface{}, program map[string]map[stri
 		custom, _ := r["custom"].(bool)
 		typ, _ := r["type"].(string)
 		urn, _ := r["urn"].(string)
-		if custom || typ == "pulumi:pulumi:Stack" || program[urn] == nil {
+		provider := strings.HasPrefix(typ, "pulumi:providers:")
+		if provider != wantProviders || (custom && !provider) || typ == "pulumi:pulumi:Stack" || program[urn] == nil {
 			continue
 		}
 		inputs, _ := r["inputs"].(map[string]interface{})
@@ -387,8 +395,12 @@ func fillComponentInputs(resourcesRaw []interface{}, program map[string]map[stri
 				continue
 			}
 			inputs[k] = program[urn][k]
+			reason := "component-input"
+			if provider {
+				reason = "provider-input"
+			}
 			added = append(added, providers.FieldChange{Path: k, Value: program[urn][k],
-				Reason: "component-input", Evidence: "program"})
+				Reason: reason, Evidence: "program"})
 		}
 		if len(added) == 0 {
 			continue

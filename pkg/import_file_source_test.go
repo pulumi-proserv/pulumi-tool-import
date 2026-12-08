@@ -126,6 +126,38 @@ func TestResolveImportFileIDs_SiblingThroughPropertyDependency(t *testing.T) {
 	assert.Equal(t, 2, res.Filled, res.Notes)
 }
 
+func TestPatchStateFromPreview_ExplicitProviderImportedWithoutInputs(t *testing.T) {
+	t.Parallel()
+	// pulumi import records an explicit provider with no inputs; its
+	// version and config come only from the program.
+	provURN := anStack + "pulumi:providers:azure-native::workload"
+	peURN := anStack + "azure-native:network:PrivateEndpoint::pe"
+	state := map[string]interface{}{"version": 3, "deployment": map[string]interface{}{"resources": []interface{}{
+		map[string]interface{}{"urn": provURN, "type": "pulumi:providers:azure-native", "custom": true, "id": "p1"},
+		map[string]interface{}{"urn": peURN, "type": "azure-native:network:PrivateEndpoint", "custom": true,
+			"id": "/x", "provider": provURN + "::p1",
+			"inputs":  map[string]interface{}{"resourceGroupName": "rg"},
+			"outputs": map[string]interface{}{"customDnsConfigs": []interface{}{}}},
+	}}}
+	stateData, err := json.Marshal(state)
+	require.NoError(t, err)
+	preview := anPreview(t,
+		step(provURN, map[string]interface{}{"version": "3.27.0", "location": "eastus2", "subscriptionId": "sub"}),
+		step(peURN, map[string]interface{}{"resourceGroupName": "rg", "customDnsConfigs": []interface{}{}}),
+	)
+
+	out, result, err := PatchStateFromPreview(stateData, preview, NewImportFileRegistry(azureNativeTestStrategy(t)))
+	require.NoError(t, err)
+
+	var patched map[string]interface{}
+	require.NoError(t, json.Unmarshal(out, &patched))
+	res := patched["deployment"].(map[string]interface{})["resources"].([]interface{})
+	assert.Equal(t, map[string]interface{}{"version": "3.27.0", "location": "eastus2", "subscriptionId": "sub"},
+		res[0].(map[string]interface{})["inputs"])
+	assert.Equal(t, []interface{}{}, res[1].(map[string]interface{})["inputs"].(map[string]interface{})["customDnsConfigs"])
+	assert.Equal(t, 2, result.Patched)
+}
+
 func TestPatchStateFromPreview_AzureNative(t *testing.T) {
 	t.Parallel()
 	peURN := anStack + "example:pe:PrivateEndpoint$azure-native:network:PrivateEndpoint::pe"
