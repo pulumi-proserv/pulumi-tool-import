@@ -16,9 +16,13 @@ package cmd
 
 import (
 	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/pulumi-proserv/pulumi-tool-import/pkg"
 	"github.com/pulumi-proserv/pulumi-tool-import/pkg/providers"
@@ -52,4 +56,24 @@ Program changes (2):
   urn:b
     set reserved = false in the program to match Azure
 `, buf.String())
+}
+
+func TestWriteCorrectionsJSON(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "report.json")
+	in := &pkg.PatchStateResult{Patched: 1, Resources: []pkg.ResourceCorrections{
+		{URN: "urn:a", Type: "azure-native:web:WebApp",
+			Drops:       []providers.FieldChange{{Path: "name", Value: "api", Reason: "derived", Evidence: "arm-id"}},
+			Differences: []providers.Difference{{Path: "siteConfig.phpVersion", Imported: "5.6", Why: "unverified"}}},
+	}}
+	require.NoError(t, writeCorrectionsJSON(path, in))
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	var got pkg.PatchStateResult
+	require.NoError(t, json.Unmarshal(data, &got))
+	assert.Equal(t, 1, got.Patched)
+	require.Len(t, got.Resources, 1)
+	assert.Equal(t, "azure-native:web:WebApp", got.Resources[0].Type)
+	assert.Equal(t, "siteConfig.phpVersion", got.Resources[0].Differences[0].Path)
+	assert.Equal(t, "5.6", got.Resources[0].Differences[0].Imported)
 }

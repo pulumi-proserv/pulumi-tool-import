@@ -108,7 +108,7 @@ azure-native plugin for --azure-native-version and cached.
 }
 
 func newPatchStateImportFileCmd() *cobra.Command {
-	var statePath, previewPath, fieldsPath, specFieldsPath, outPath string
+	var statePath, previewPath, fieldsPath, specFieldsPath, outPath, reportPath string
 	var dryRun bool
 	cmd := &cobra.Command{
 		Use:   "import-file",
@@ -153,6 +153,11 @@ import does not record.
 				return err
 			}
 			printCorrections(cmd.ErrOrStderr(), result)
+			if reportPath != "" {
+				if err := writeCorrectionsJSON(reportPath, result); err != nil {
+					return err
+				}
+			}
 			if err := checkUnsupported(cmd, cmd.ErrOrStderr(), result.Unsupported); err != nil {
 				return err
 			}
@@ -173,6 +178,8 @@ import does not record.
 		"Optional azure-native-spec-fields.json (REST API spec classes, used where the API version matches)")
 	cmd.Flags().StringVarP(&outPath, "out", "o", "", "Output path for the patched state")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "Print the report without writing state")
+	cmd.Flags().StringVar(&reportPath, "report-json", "",
+		"Also write the corrections as JSON (adds, drops, differences with fixes, notes), for tools")
 	for _, f := range []string{"state", "preview-json"} {
 		_ = cmd.MarkFlagRequired(f)
 	}
@@ -237,6 +244,19 @@ func printProgramFixes(w io.Writer, r *pkg.PatchStateResult) {
 			fmt.Fprintf(w, "    %s\n", d.Fix)
 		}
 	}
+}
+
+// writeCorrectionsJSON writes the patch-state result for tools such as the
+// azure-native write test, which reads the reported differences.
+func writeCorrectionsJSON(path string, r *pkg.PatchStateResult) error {
+	data, err := json.MarshalIndent(r, "", "  ")
+	if err != nil {
+		return fmt.Errorf("marshaling report: %w", err)
+	}
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		return fmt.Errorf("writing report: %w", err)
+	}
+	return nil
 }
 
 func brief(v interface{}) string {
