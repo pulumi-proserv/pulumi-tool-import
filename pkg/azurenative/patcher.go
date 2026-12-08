@@ -74,7 +74,7 @@ func (p *Patcher) Compare(_ context.Context, req providers.CompareRequest) (prov
 	}
 	if req.Program == nil {
 		return providers.Corrections{Notes: []string{fmt.Sprintf(
-			"%s: no program inputs; run \"pulumi preview --json\" and pass it so the import can be compared",
+			"%s: not in the preview, so not compared; \"pulumi preview --json\" leaves out unchanged resources unless run with --show-sames",
 			req.Match.URN)}}, nil
 	}
 	c := providers.Corrections{}

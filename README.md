@@ -511,7 +511,7 @@ provider version comes from the state's provider resource, from
 
 ```bash
 pulumi stack export > state.json
-pulumi preview --json > preview.json
+pulumi preview --json --show-sames > preview.json
 pulumi plugin run import -- patch-state import-file \
   --state state.json --preview-json preview.json \
   --fields /path/to/pulumi-tool-import/data/azure-native-import-diff-fields.json \
@@ -519,6 +519,9 @@ pulumi plugin run import -- patch-state import-file \
 pulumi stack import --file patched-state.json
 pulumi preview --diff
 ```
+
+Pass `--show-sames` to the preview: without it, `pulumi preview --json` leaves
+out unchanged resources, and they are not compared.
 
 `--dry-run` prints the report without writing state.
 

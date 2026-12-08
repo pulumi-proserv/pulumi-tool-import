@@ -211,7 +211,9 @@ func TestCompare_NoProgramIsNotesOnly(t *testing.T) {
 	assert.Empty(t, c.Differences)
 	assert.False(t, c.Changed)
 	require.Len(t, c.Notes, 1)
-	assert.Contains(t, c.Notes[0], "no program inputs")
+	assert.Contains(t, c.Notes[0], "not in the preview")
+	assert.Contains(t, c.Notes[0], "--show-sames", "preview --json leaves out unchanged resources")
+	assert.NotContains(t, c.Notes[0], "run \"pulumi preview --json\" and pass it")
 }
 
 func TestCompare_UnknownTypeHasNoFieldData(t *testing.T) {
