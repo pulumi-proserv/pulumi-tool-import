@@ -194,7 +194,7 @@ The AWS file keeps its format. Its loader converts the existing
 ```json
 {
   "provider": "azure-native",
-  "versions": ">=3.0.0 <4.0.0",
+  "apiVersions": { "azure-native:web:WebApp": "2025-05-01" },
   "fields": {
     "azure-native:web:WebApp": {
       "siteConfig.http20Enabled": { "category": "omit_safe", "evidence": "write-test" },
@@ -382,7 +382,8 @@ already exists, before Azure Native adds a new kind of strategy.
      from its `default_3_27_0`-style name.
 5. **Validate and update the docs.**
    - Validation: done on 2026-12-08, against the read-only validation
-     fixture (fixture 1 in the #128 report), with a new stack on a local file
+     fixture (fixture 1 in the #128 report: a portal-built App Service
+     and network slice), with a new stack on a local file
      backend.
      - `resolve import-file` filled all 9 IDs. They match the hand-filled
        ones, except that the resource group's ID has lowercase
@@ -488,7 +489,8 @@ already exists, before Azure Native adds a new kind of strategy.
        value. `omit_changes` records a value that omission changed, with
        the values before and after.
      - **One fixture per type**, created the way the portal creates it
-       (defaults, as on the validation fixture), in team-ce and never against the read-only fixture. The types
+       (defaults, as on the validation fixture), in team-ce and never
+       against the read-only fixture. The types
        are WebApp, WebAppSlot, AppServicePlan, VirtualNetwork and
        PrivateEndpoint. The harness flow in
        `docs/azure-native-write-test.md` stays the same: import, snapshot
@@ -499,7 +501,11 @@ already exists, before Azure Native adds a new kind of strategy.
      - **Bisection** happens only when something changes, as before. One
        run per type covers every field that stays unchanged.
      - **Scope and versions: scope evidence by type and API version, not
-       provider version.** What omission does is the Azure service's
+       provider version.** Done: the file has `apiVersions` (type → API
+       version) instead of `versions`, which is now rejected. Lookup
+       matches only at the type's API version in the provider's metadata.
+       A mismatch adds a note and leaves the field reported.
+       `ClassifyOmissions` returns the API version for the merge. What omission does is the Azure service's
        behaviour at an API version. It is not azure-native's. Measured
        between azure-native 3.27.0 and 3.32.0: 22,964 of the 22,969 types
        in both kept their API version, and so did all 9 #128 types. (Most

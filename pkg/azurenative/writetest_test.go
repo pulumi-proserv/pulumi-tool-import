@@ -40,6 +40,7 @@ func TestClassifyOmissions(t *testing.T) {
 		"privateEndpointNetworkPolicies", "privateLinkServiceNetworkPolicies",
 		"defaultOutboundAccess", "delegations", "natGateway.id", "sharingScope",
 	}, before, after, "run-1")
+	assert.Equal(t, "2024-05-01", got.APIVersion, "entries go under apiVersions for this type")
 
 	assert.Equal(t, map[string]FieldEntry{
 		"privateEndpointNetworkPolicies": {Category: CategoryOmitSafe, Evidence: "write-test",

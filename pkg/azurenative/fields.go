@@ -19,8 +19,6 @@ import (
 	"fmt"
 	"os"
 	"strings"
-
-	"github.com/blang/semver/v4"
 )
 
 // Field categories in data/azure-native-import-diff-fields.json.
@@ -39,13 +37,16 @@ const (
 	CategoryAbsentMeans = "absent_means"
 )
 
-// FieldData is the azure-native field data file.
+// FieldData is the azure-native field data file. Evidence is about the
+// Azure service at one API version, not about an azure-native release, so
+// each type's entries apply only where the provider uses that type's
+// APIVersions entry.
 type FieldData struct {
-	Provider string                           `json:"provider"`
-	Versions string                           `json:"versions"`
-	Fields   map[string]map[string]FieldEntry `json:"fields"`
-
-	versionRange semver.Range
+	Provider    string                           `json:"provider"`
+	APIVersions map[string]string                `json:"apiVersions"`
+	Fields      map[string]map[string]FieldEntry `json:"fields"`
+	// Versions is the retired provider-version range; it is rejected.
+	Versions string `json:"versions,omitempty"`
 }
 
 // FieldEntry classifies one field of one resource type. Path is dotted,
@@ -78,13 +79,12 @@ func ParseFieldData(data []byte) (*FieldData, error) {
 		return nil, fmt.Errorf("field data is for provider %q, not azure-native", f.Provider)
 	}
 	if f.Versions != "" {
-		r, err := semver.ParseRange(f.Versions)
-		if err != nil {
-			return nil, fmt.Errorf("field data versions %q: %w", f.Versions, err)
-		}
-		f.versionRange = r
+		return nil, fmt.Errorf("field data \"versions\" is retired; scope each type with \"apiVersions\" instead")
 	}
 	for typ, fields := range f.Fields {
+		if f.APIVersions[typ] == "" {
+			return nil, fmt.Errorf("%s: no apiVersions entry; evidence must name the API version it was gathered at", typ)
+		}
 		for path, e := range fields {
 			switch e.Category {
 			case CategoryOmitSafe, CategoryOmitChanges:
@@ -107,28 +107,20 @@ func ParseFieldData(data []byte) (*FieldData, error) {
 	return &f, nil
 }
 
-// AppliesTo reports whether the data covers provider version v. Data with
-// no range applies to every version.
-func (f *FieldData) AppliesTo(v string) bool {
+// APIVersion returns the API version a type's entries were gathered at.
+func (f *FieldData) APIVersion(typ string) string {
 	if f == nil {
-		return false
+		return ""
 	}
-	if f.versionRange == nil {
-		return true
-	}
-	sv, err := semver.ParseTolerant(v)
-	if err != nil {
-		return false
-	}
-	return f.versionRange(sv)
+	return f.APIVersions[typ]
 }
 
-// Lookup returns the entry for a type and dotted path.
-// Lookup finds the entry for a dotted path. A path through array elements
-// ("subnets[name=a].x") also matches the entry for every element
+// Lookup finds the entry for a type at an API version and a dotted path.
+// Entries for another API version never match. A path through array
+// elements ("subnets[name=a].x") also matches the entry for every element
 // ("subnets[].x").
-func (f *FieldData) Lookup(typ, path string) (FieldEntry, bool) {
-	if f == nil {
+func (f *FieldData) Lookup(typ, apiVersion, path string) (FieldEntry, bool) {
+	if f == nil || f.APIVersions[typ] != apiVersion {
 		return FieldEntry{}, false
 	}
 	if e, ok := f.Fields[typ][path]; ok {

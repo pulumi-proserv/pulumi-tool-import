@@ -230,12 +230,13 @@ func TestOpen_VersionFromProviderPins(t *testing.T) {
 	assert.ErrorContains(t, err, "version unknown")
 }
 
-func TestOpen_FieldDataOutsideItsRangeIsNotUsed(t *testing.T) {
+// Field data is scoped by API version, not provider version: it reaches the
+// patcher for any provider version, and Compare applies it per type.
+func TestOpen_FieldDataReachesThePatcherForAnyProviderVersion(t *testing.T) {
 	t.Parallel()
-	fields := mustFields(t, `{"provider":"azure-native","versions":">=3.30.0","fields":{}}`)
+	fields := mustFields(t, `{"provider":"azure-native","apiVersions":{},"fields":{}}`)
 	p := openProvider(t, &Strategy{Fields: fields})
-	assert.Nil(t, p.fields)
-	assert.Contains(t, p.OpenWarning(), "covers >=3.30.0, not 3.27.0")
+	assert.Same(t, fields, p.fields)
 }
 
 func TestParseID(t *testing.T) {

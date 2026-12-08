@@ -91,6 +91,11 @@ func (p *Patcher) Compare(_ context.Context, req providers.CompareRequest) (prov
 	c := providers.Corrections{}
 	w := walker{meta: p.Meta, fields: p.Fields, spec: p.Spec, typ: req.Match.Type, api: res.APIVersion,
 		urn: req.Match.URN, c: &c, self: resourceSelf(res, req.Match), pathName: hasPathName(res)}
+	if v := p.Fields.APIVersion(req.Match.Type); v != "" && v != res.APIVersion {
+		c.Notes = append(c.Notes, fmt.Sprintf(
+			"%s: field data is for API version %s, but azure-native %s uses %s; its entries are not applied",
+			req.Match.URN, v, p.Version, res.APIVersion))
+	}
 	w.object("", res.InputProperties(), req.Inputs, req.Program, req.Outputs, false, req.Match.URN)
 	c.Changed = len(c.Adds)+len(c.Drops) > 0
 	return c, nil
@@ -262,7 +267,7 @@ func findElement(elems []interface{}, key string, e interface{}, i int) int {
 }
 
 func (w walker) importOnly(path string, prop *Property, iv interface{}, maintained bool) {
-	entry, hasEntry := w.fields.Lookup(w.typ, path)
+	entry, hasEntry := w.fields.Lookup(w.typ, w.api, path)
 	switch {
 	case prop.IsMap():
 		w.c.Differences = append(w.c.Differences, providers.Difference{Path: path, Imported: iv, Why: "map replaced as whole"})
@@ -400,7 +405,7 @@ func (w walker) explained(path string, pv interface{}, prop *Property, ov interf
 	if outOK && equal(pv, ov) {
 		return "matches-output", "outputs", true
 	}
-	if e, has := w.fields.Lookup(w.typ, path); has && e.Category == CategoryAbsentMeans && equal(pv, e.Value) {
+	if e, has := w.fields.Lookup(w.typ, w.api, path); has && e.Category == CategoryAbsentMeans && equal(pv, e.Value) {
 		return CategoryAbsentMeans, e.Evidence, true
 	}
 	if prop != nil && prop.Default != nil && equal(pv, prop.Default) {

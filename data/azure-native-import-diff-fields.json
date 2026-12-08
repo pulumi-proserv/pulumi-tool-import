@@ -1,6 +1,10 @@
 {
   "provider": "azure-native",
-  "versions": ">=3.27.0 <4.0.0",
+  "apiVersions": {
+    "azure-native:network:PrivateEndpoint": "2024-05-01",
+    "azure-native:web:WebApp": "2025-05-01",
+    "azure-native:web:WebAppSlot": "2025-05-01"
+  },
   "evidence": {
     "write-test": "pulumi-proserv/pulumi-tool-import#140: pti-omit-rg (azure-native 3.27.0). Imported, then up with the field omitted; GET responses before and after compared.",
     "import-test": "pulumi-proserv/pulumi-tool-import#128: import of a portal-built App Service and network slice (azure-native 3.27.0). Adding the field to imported state cleared the preview diff."

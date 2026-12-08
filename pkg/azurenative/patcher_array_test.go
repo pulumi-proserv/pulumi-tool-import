@@ -88,7 +88,7 @@ func TestCompare_ArrayElementAddsMatchOutputsElement(t *testing.T) {
 
 func TestCompare_ArrayFieldDataUsesElementWildcard(t *testing.T) {
 	t.Parallel()
-	f := mustFields(t, `{"provider":"azure-native","versions":">=3.0.0","fields":{
+	f := mustFields(t, `{"provider":"azure-native","apiVersions":{"azure-native:network:VirtualNetwork":"2024-05-01"},"fields":{
 		"azure-native:network:VirtualNetwork":{"subnets[].provisioningState":{"category":"omit_safe","evidence":"test"}}}}`)
 	c := compare(t, f, "azure-native:network:VirtualNetwork",
 		obj{"subnets": arr{obj{"name": "a", "provisioningState": "Succeeded"}}},

@@ -119,7 +119,7 @@ func TestCompare_VirtualNetwork(t *testing.T) {
 
 func TestCompare_TagsAlwaysReportedEvenWhenFieldDataSaysOmitSafe(t *testing.T) {
 	t.Parallel()
-	fields := mustFields(t, `{"provider":"azure-native","fields":{"azure-native:web:WebApp":{
+	fields := mustFields(t, `{"provider":"azure-native","apiVersions":{"azure-native:web:WebApp":"2025-05-01"},"fields":{"azure-native:web:WebApp":{
 		"tags":{"category":"omit_safe","evidence":"test"}}}}`)
 	c := compare(t, fields, "azure-native:web:WebApp",
 		obj{"tags": obj{"a": "b"}}, obj{}, obj{})
@@ -138,7 +138,7 @@ func TestCompare_NestedOmitSafeFromFieldData(t *testing.T) {
 	assert.ElementsMatch(t, []string{"siteConfig.http20Enabled", "siteConfig.netFrameworkVersion"},
 		keys(diffPaths(without.Differences)))
 
-	fields := mustFields(t, `{"provider":"azure-native","fields":{"azure-native:web:WebApp":{
+	fields := mustFields(t, `{"provider":"azure-native","apiVersions":{"azure-native:web:WebApp":"2025-05-01"},"fields":{"azure-native:web:WebApp":{
 		"siteConfig.http20Enabled":{"category":"omit_safe","evidence":"write-test"}}}}`)
 	with := compare(t, fields, "azure-native:web:WebApp", inputs, obj{}, program)
 	drops := paths(with.Drops)
@@ -150,7 +150,7 @@ func TestCompare_NestedOmitSafeFromFieldData(t *testing.T) {
 
 func TestCompare_OmitChangesIsReported(t *testing.T) {
 	t.Parallel()
-	fields := mustFields(t, `{"provider":"azure-native","fields":{"azure-native:web:WebApp":{
+	fields := mustFields(t, `{"provider":"azure-native","apiVersions":{"azure-native:web:WebApp":"2025-05-01"},"fields":{"azure-native:web:WebApp":{
 		"siteConfig.alwaysOn":{"category":"omit_changes","evidence":"write-test"}}}}`)
 	c := compare(t, fields, "azure-native:web:WebApp",
 		obj{"siteConfig": obj{"alwaysOn": true}}, obj{}, obj{"siteConfig": obj{}})
@@ -160,7 +160,7 @@ func TestCompare_OmitChangesIsReported(t *testing.T) {
 
 func TestCompare_AbsentMeansFromFieldData(t *testing.T) {
 	t.Parallel()
-	fields := mustFields(t, `{"provider":"azure-native","fields":{"azure-native:web:WebAppSlot":{
+	fields := mustFields(t, `{"provider":"azure-native","apiVersions":{"azure-native:web:WebAppSlot":"2025-05-01"},"fields":{"azure-native:web:WebAppSlot":{
 		"identity.type":{"category":"absent_means","value":"None","evidence":"import-test"}}}}`)
 	program := obj{"identity": obj{"type": "None"}}
 
@@ -342,7 +342,7 @@ func TestCompare_SpecForOtherAPIVersionIsIgnored(t *testing.T) {
 
 func TestCompare_WriteTestEvidenceWinsOverSpec(t *testing.T) {
 	t.Parallel()
-	fields := &FieldData{Fields: map[string]map[string]FieldEntry{
+	fields := &FieldData{APIVersions: map[string]string{"azure-native:network:Subnet": "2024-05-01"}, Fields: map[string]map[string]FieldEntry{
 		"azure-native:network:Subnet": {"etag": {Category: CategoryOmitChanges, Evidence: "write-test"}},
 	}}
 	c := compareWithSpec(t, fields, subnetSpec("2024-05-01"), "azure-native:network:Subnet",
@@ -434,7 +434,7 @@ func TestCompare_NoIDNoDerivedDrops(t *testing.T) {
 // other value.
 func TestCompare_OmitKeepsDropsOnlyTestedValues(t *testing.T) {
 	t.Parallel()
-	fields := &FieldData{Fields: map[string]map[string]FieldEntry{
+	fields := &FieldData{APIVersions: map[string]string{"azure-native:web:WebApp": "2025-05-01"}, Fields: map[string]map[string]FieldEntry{
 		"azure-native:web:WebApp": {
 			"siteConfig.phpVersion":      {Category: CategoryOmitKeeps, Evidence: "write-test", Values: []interface{}{"5.6"}},
 			"siteConfig.numberOfWorkers": {Category: CategoryOmitKeeps, Evidence: "write-test", Values: []interface{}{float64(1)}},
@@ -456,4 +456,17 @@ func TestCompare_OmitKeepsDropsOnlyTestedValues(t *testing.T) {
 	require.True(t, ok, "an untested value stays reported")
 	assert.Contains(t, d.Why, "Required")
 	assert.NotContains(t, drops, "clientCertMode")
+}
+
+func TestCompare_FieldDataForAnotherAPIVersionIsNotApplied(t *testing.T) {
+	t.Parallel()
+	fields := mustFields(t, `{"provider":"azure-native","apiVersions":{"azure-native:web:WebApp":"2023-12-01"},
+		"fields":{"azure-native:web:WebApp":{"siteConfig.http20Enabled":{"category":"omit_safe","evidence":"write-test"}}}}`)
+	c := compare(t, fields, "azure-native:web:WebApp",
+		obj{"siteConfig": obj{"http20Enabled": false}}, obj{}, obj{"siteConfig": obj{}})
+	assert.Empty(t, c.Drops)
+	assert.Equal(t, "unverified", diffPaths(c.Differences)["siteConfig.http20Enabled"].Why)
+	require.Len(t, c.Notes, 1)
+	assert.Contains(t, c.Notes[0], "field data is for API version 2023-12-01")
+	assert.Contains(t, c.Notes[0], "2025-05-01")
 }

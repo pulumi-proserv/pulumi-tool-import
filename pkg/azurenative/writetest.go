@@ -21,6 +21,9 @@ import (
 
 // OmissionResult is a write test's verdict per candidate field.
 type OmissionResult struct {
+	// APIVersion is the type's API version in the metadata the run used;
+	// the entries belong under it in the field data's apiVersions.
+	APIVersion string
 	// Entries are field data entries with evidence "write-test".
 	Entries map[string]FieldEntry
 	// Inconclusive names candidates the run cannot classify, and why.
@@ -39,6 +42,9 @@ func ClassifyOmissions(meta *Metadata, typ string, candidates []string, before, 
 ) OmissionResult {
 	res := OmissionResult{Entries: map[string]FieldEntry{}, Inconclusive: map[string]string{}}
 	r := meta.Resource(typ)
+	if r != nil {
+		res.APIVersion = r.APIVersion
+	}
 	for _, path := range candidates {
 		bv, ok := getPath(before, path)
 		if !ok {

@@ -25,14 +25,12 @@ func TestRepoFieldData(t *testing.T) {
 	t.Parallel()
 	f, err := LoadFieldData("../../data/azure-native-import-diff-fields.json")
 	require.NoError(t, err)
-	assert.True(t, f.AppliesTo("3.27.0"))
-	assert.False(t, f.AppliesTo("2.90.0"))
-	assert.False(t, f.AppliesTo("4.0.0"))
 
 	m := testMetadata(t)
 	for typ, fields := range f.Fields {
 		res := m.Resource(typ)
 		require.NotNil(t, res, typ)
+		assert.Equal(t, res.APIVersion, f.APIVersions[typ], "%s: evidence is for the 3.27.0 API version", typ)
 		for path := range fields {
 			assert.NotNil(t, propertyAt(m, res.InputProperties(), path), "%s %s is not an input", typ, path)
 		}
@@ -43,12 +41,13 @@ func TestParseFieldData_Rejects(t *testing.T) {
 	t.Parallel()
 	for name, data := range map[string]string{
 		"wrong provider":   `{"provider":"aws"}`,
-		"bad range":        `{"provider":"azure-native","versions":"nope"}`,
-		"unknown category": `{"provider":"azure-native","fields":{"t":{"a":{"category":"x","evidence":"e"}}}}`,
-		"no evidence":      `{"provider":"azure-native","fields":{"t":{"a":{"category":"omit_safe"}}}}`,
-		"absent no value":  `{"provider":"azure-native","fields":{"t":{"a":{"category":"absent_means","evidence":"e"}}}}`,
-		"keeps no values":  `{"provider":"azure-native","fields":{"t":{"a":{"category":"omit_keeps","evidence":"e"}}}}`,
-		"keeps empty":      `{"provider":"azure-native","fields":{"t":{"a":{"category":"omit_keeps","evidence":"e","values":[]}}}}`,
+		"versions range":   `{"provider":"azure-native","versions":">=3.27.0 <4.0.0"}`,
+		"no apiVersion":    `{"provider":"azure-native","fields":{"t":{"a":{"category":"omit_safe","evidence":"e"}}}}`,
+		"unknown category": `{"provider":"azure-native","apiVersions":{"t":"1"},"fields":{"t":{"a":{"category":"x","evidence":"e"}}}}`,
+		"no evidence":      `{"provider":"azure-native","apiVersions":{"t":"1"},"fields":{"t":{"a":{"category":"omit_safe"}}}}`,
+		"absent no value":  `{"provider":"azure-native","apiVersions":{"t":"1"},"fields":{"t":{"a":{"category":"absent_means","evidence":"e"}}}}`,
+		"keeps no values":  `{"provider":"azure-native","apiVersions":{"t":"1"},"fields":{"t":{"a":{"category":"omit_keeps","evidence":"e"}}}}`,
+		"keeps empty":      `{"provider":"azure-native","apiVersions":{"t":"1"},"fields":{"t":{"a":{"category":"omit_keeps","evidence":"e","values":[]}}}}`,
 	} {
 		_, err := ParseFieldData([]byte(data))
 		assert.Error(t, err, name)
@@ -77,11 +76,25 @@ func propertyAt(m *Metadata, props map[string]*Property, path string) *Property 
 
 func TestParseFieldData_OmitKeeps(t *testing.T) {
 	t.Parallel()
-	f, err := ParseFieldData([]byte(`{"provider":"azure-native","fields":{"t":{"a.b":
+	f, err := ParseFieldData([]byte(`{"provider":"azure-native","apiVersions":{"t":"1"},"fields":{"t":{"a.b":
 		{"category":"omit_keeps","evidence":"write-test","values":["5.6",false,1]}}}}`))
 	require.NoError(t, err)
-	e, ok := f.Lookup("t", "a.b")
+	e, ok := f.Lookup("t", "1", "a.b")
 	require.True(t, ok)
 	assert.Equal(t, CategoryOmitKeeps, e.Category)
 	assert.Len(t, e.Values, 3)
+}
+
+func TestFieldData_LookupMatchesTheAPIVersion(t *testing.T) {
+	t.Parallel()
+	f, err := ParseFieldData([]byte(`{"provider":"azure-native","apiVersions":{"t":"2025-05-01"},
+		"fields":{"t":{"a":{"category":"omit_safe","evidence":"e"}}}}`))
+	require.NoError(t, err)
+	_, ok := f.Lookup("t", "2025-05-01", "a")
+	assert.True(t, ok)
+	_, ok = f.Lookup("t", "2023-12-01", "a")
+	assert.False(t, ok, "evidence for one API version says nothing about another")
+	var none *FieldData
+	_, ok = none.Lookup("t", "2025-05-01", "a")
+	assert.False(t, ok)
 }

@@ -68,16 +68,7 @@ func (s *Strategy) Open(_ context.Context, req providers.OpenRequest) (providers
 	if err != nil {
 		return nil, err
 	}
-	p := &Provider{meta: meta, spec: s.Spec, version: version, subscriptionID: s.SubscriptionID}
-	if s.Fields != nil {
-		if s.Fields.AppliesTo(version) {
-			p.fields = s.Fields
-		} else {
-			p.warning = fmt.Sprintf("azure-native field data covers %s, not %s; import-only fields are reported, not dropped",
-				s.Fields.Versions, version)
-		}
-	}
-	return p, nil
+	return &Provider{meta: meta, fields: s.Fields, spec: s.Spec, version: version, subscriptionID: s.SubscriptionID}, nil
 }
 
 // Provider is the strategy opened for one version.
@@ -87,7 +78,6 @@ type Provider struct {
 	spec           *SpecFields
 	version        string
 	subscriptionID string
-	warning        string
 }
 
 func (p *Provider) ImportIDs() providers.ImportIDResolver         { return p }
@@ -95,9 +85,6 @@ func (p *Provider) Importability() providers.ImportabilityChecker { return p }
 func (p *Provider) Patcher() providers.StatePatcher {
 	return &Patcher{Meta: p.meta, Fields: p.fields, Spec: p.spec, Version: p.version}
 }
-
-// OpenWarning is reported once per opened provider.
-func (p *Provider) OpenWarning() string { return p.warning }
 
 // Importable reads import support from the metadata: azure-native imports
 // by reading the resource with GET.
