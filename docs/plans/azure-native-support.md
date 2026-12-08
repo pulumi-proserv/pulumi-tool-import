@@ -554,8 +554,9 @@ already exists, before Azure Native adds a new kind of strategy.
         Record the mapping as data: azure-native path → azurerm resource,
         attribute path, and the OS or variant condition.
      2. **Markings.** For each mapped field, record what azurerm says:
-        - `Optional + Computed` (Azure fills it, and leaving it unset keeps
-          it);
+        - `Optional + Computed` (Azure fills it in; azurerm keeps it
+          because it read-modify-writes, so this says nothing about leaving
+          the field out);
         - `Default` (azurerm sends this value when it is unset);
         - `ForceNew`;
         - `DiffSuppressFunc`;
@@ -576,6 +577,39 @@ already exists, before Azure Native adds a new kind of strategy.
         value"? How often does an azurerm `Default` equal what Azure falls
         back to?
      
+     **Finding (2026-12-08), before the investigation proper:** azurerm
+     mostly avoids the question 6d asks. In v4.81.0:
+     - `WindowsWebAppResource.Update` GETs the site (`client.Get`) and its
+       config (`client.GetConfiguration`), overlays only the attributes
+       that changed, and PUTs the merged model;
+     - `resourceSubnetUpdate` does the same (`existing.Model.Properties`,
+       then `d.HasChange` per attribute).
+     
+     So azurerm never sends an update without a field Azure holds, and its
+     code cannot tell us what Azure does when one is left out. azure-native
+     sends only the program's inputs, so for it the question is real.
+
+     Other differences:
+     - **API versions:** azurerm uses web `2023-12-01` and network
+       `2025-01-01`. azure-native 3.27.0 uses web `2025-05-01` and network
+       `2024-05-01`.
+     - **Calls:** for web apps, azurerm splits app settings, connection
+       strings, auth, storage mounts, backup, logs, and FTP/SCM publishing
+       into separate calls (`UpdateApplicationSettings`, `UpdateAuthSettings`,
+       ...). azure-native's WebApp sends one PUT.
+     
+     What azurerm can still give us:
+     - the **boundary mapping**;
+     - **`Optional + Computed`**, as a sign that Azure fills a field in;
+     - **create-path `Default`s**, as a sign of what Azure would get on
+       creation;
+     - **code comments about API quirks**, for example the
+       `publicNetworkAccess` note citing azure-rest-api-specs#24681.
+     
+     None of these is evidence about leaving a field out. Expect outcome
+     (a), test ordering only, unless 7a finds resources that don't
+     read-modify-write.
+
      **Outcome:** a short report on the coverage of the 123 validation-fixture leftovers,
      the agreement rate, and the failure modes. Then a decision: whether
      azurerm hints become (a) only test-ordering input for 6d, (b) evidence
