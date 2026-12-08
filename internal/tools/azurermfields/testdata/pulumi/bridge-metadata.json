@@ -1,0 +1,2 @@
+{"renames": {"resources": {"azure:demo/thing:Thing": "azurerm_demo_thing", "azure:demo/app:App": "azurerm_demo_app"},
+ "renamedProperties": {"azure:demo/thing:Thing": {"passwordValue": "password"}}}}
