@@ -29,7 +29,7 @@ CATALOG_MODULES := importids/catalog importids/aws/v6 importids/aws/v7 importids
 AWS_CATALOG_MAJORS ?= 6 7
 
 .PHONY: all build test test-e2e test-e2e-remote lint lint-e2e fmt fmt-check vet vet-e2e tidy check clean \
-	update-import-id-formats import-id-formats-check update-azure-import-id-formats update-azure-import-diff-fields test-catalogs vet-catalogs lint-catalogs lint-module \
+	update-import-id-formats import-id-formats-check update-azure-import-id-formats update-azure-import-diff-fields update-azure-native-spec-fields test-catalogs vet-catalogs lint-catalogs lint-module \
 	verify-archive-policy verify-archive-policy-mutations
 
 all: build
@@ -171,6 +171,21 @@ update-azure-import-diff-fields:
 	$(GO) run ./internal/tools/azurermfields --source importids/azure/v6/source.json \
 	    --checkout $(AZURERM_CHECKOUT) --pulumi-azure $(PULUMI_AZURE_CHECKOUT) \
 	    --out data/azure-import-diff-fields.json --excluded docs/azure-import-diff-fields-excluded.json
+
+# azure-native spec classes are generated from the Azure REST API specs at the
+# azure-rest-api-specs submodule pin of the azure-native release, using the
+# metadata of the installed plugin (pulumi plugin install resource azure-native <v>).
+# Either a local checkout at that pin:
+#   make update-azure-native-spec-fields AZURE_SPECS=<dir>
+# or a sparse clone of the pin into AZURE_SPECS_WORK:
+#   make update-azure-native-spec-fields AZURE_SPECS_WORK=<dir>
+AZURE_NATIVE_VERSION ?= 3.27.0
+AZURE_SPECS_REF ?= 32dc345ab71d7f32bdb937cdf0031043e74b44c8
+update-azure-native-spec-fields:
+	@test -n "$(AZURE_SPECS)$(AZURE_SPECS_WORK)" || { echo "set AZURE_SPECS or AZURE_SPECS_WORK"; exit 1; }
+	$(GO) run ./internal/tools/azurenativespec --version $(AZURE_NATIVE_VERSION) \
+	    --out data/azure-native-spec-fields.json \
+	    $(if $(AZURE_SPECS),--specs $(AZURE_SPECS) --revision $(AZURE_SPECS_REF),--specs-ref $(AZURE_SPECS_REF) --work $(AZURE_SPECS_WORK))
 
 check: fmt-check vet lint import-id-formats-check
 
