@@ -374,6 +374,33 @@ func TestFillImportFile_ResourceMappings(t *testing.T) {
 	assert.Equal(t, "other-bucket-id", importFile.Resources[1].ID)
 }
 
+// Pulumi renames colliding skeleton entries in registration order, so a
+// mapping can name an entry of another type ("sql" became the private DNS
+// zone, not the SQL server). The fill still follows the mapping, since a
+// provider major can rename a type, but the mismatch must be reported.
+func TestFillImportFile_ResourceMappingTypeMismatchWarns(t *testing.T) {
+	t.Parallel()
+
+	digest := &ModuleMap{
+		Modules: map[string]*ModuleMapEntry{},
+		RootResources: []ModuleResource{{
+			Mode:             "managed",
+			TranslatedURN:    "urn:pulumi:dev::proj::azure:mssql/server:Server::sql",
+			TerraformAddress: "azurerm_mssql_server.sql",
+			ImportID:         "/servers/s",
+		}},
+	}
+	importFile := &ImportFile{Resources: []ImportEntry{
+		{Type: "azure:privatedns/zone:Zone", Name: "sql", ID: "<PLACEHOLDER>"},
+	}}
+
+	result := FillImportFile(digest, importFile, nil, map[string]string{"azurerm_mssql_server.sql": "sql"})
+
+	require.Len(t, result.Warnings, 1)
+	assert.Equal(t, `resource mapping pairs "azurerm_mssql_server.sql" (azure:mssql/server:Server) `+
+		`with "sql" of type azure:privatedns/zone:Zone`, result.Warnings[0])
+}
+
 func TestFillImportFile_ResourceMappingsFromModule(t *testing.T) {
 	t.Parallel()
 

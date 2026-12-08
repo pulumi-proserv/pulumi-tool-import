@@ -178,6 +178,10 @@ func FillImportFile(digest *ModuleMap, importFile *ImportFile, moduleMappings, r
 		if entry.ID != "<PLACEHOLDER>" {
 			continue // already filled
 		}
+		if tfType := leafType(extractTypeFromURN(tfRes.TranslatedURN)); tfType != "" && tfType != entry.Type {
+			result.Warnings = append(result.Warnings,
+				fmt.Sprintf("resource mapping pairs %q (%s) with %q of type %s", tfAddr, tfType, pulumiName, entry.Type))
+		}
 		state.assign(entry, tfRes)
 	}
 
@@ -415,11 +419,7 @@ func matchChildren(tfResources []ModuleResource, importEntries []*ImportEntry, s
 func sharedStateIDOfType(shared []*ModuleResource, pulumiType string) *ModuleResource {
 	var match *ModuleResource
 	for _, r := range shared {
-		typ := extractTypeFromURN(r.TranslatedURN)
-		if i := strings.LastIndex(typ, "$"); i >= 0 {
-			typ = typ[i+1:]
-		}
-		if typ != pulumiType {
+		if leafType(extractTypeFromURN(r.TranslatedURN)) != pulumiType {
 			continue
 		}
 		if match != nil {
@@ -428,6 +428,14 @@ func sharedStateIDOfType(shared []*ModuleResource, pulumiType string) *ModuleRes
 		match = r
 	}
 	return match
+}
+
+// leafType drops a URN type's parent qualification ("Comp$aws:x:Y" -> "aws:x:Y").
+func leafType(urnType string) string {
+	if i := strings.LastIndex(urnType, "$"); i >= 0 {
+		return urnType[i+1:]
+	}
+	return urnType
 }
 
 // extractTypeFromURN extracts the Pulumi type token from a URN string.
