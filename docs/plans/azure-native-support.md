@@ -357,8 +357,15 @@ already exists, before Azure Native adds a new kind of strategy.
    `patch-state import-file`.
    - Entries are matched to preview steps by type and name. Parents are
      resolved first, so children can use their IDs.
-   - Component resources get the program inputs their state lacks. Provider
-     resources are not filled yet.
+   - Component and explicit provider resources get the program inputs their
+     state lacks. `pulumi import` records both with no inputs. The provider
+     is filled first, because the patch engine reads the azure-native
+     version from it.
+   - An input that is unknown in the preview, such as a component subnet's
+     `virtualNetworkName`, takes its value from the ID of the entry it
+     depends on (`propertyDependencies`), when that entry's ARM template is
+     a prefix of this one. Provider entries carry inputs, not IDs, and are
+     skipped.
    - One registry serves every command: `aws`, `azure`, `aws-native`,
      `azure-native`, and `Unsupported` for other packages. Each strategy
      declares the sources it accepts (`providers.SourceAware`). A pairing
@@ -374,12 +381,89 @@ already exists, before Azure Native adds a new kind of strategy.
    - When the provider resource has no `inputs.version`, the version is read
      from its `default_3_27_0`-style name.
 5. **Validate and update the docs.**
-   - Validation: not done. Run end to end on the read-only Azure test stack.
-     Success is 0 replacements, with only reported differences left in
-     preview.
+   - Validation: done on 2026-12-08, against the read-only validation
+     fixture (fixture 1 in the #128 report), with a new stack on a local file
+     backend.
+     - `resolve import-file` filled all 9 IDs. They match the hand-filled
+       ones, except that the resource group's ID has lowercase
+       `resourcegroups`, which import accepts.
+     - 10 of 10 resources imported.
+     - Preview went from 11 updates and 2 replacements to **8 updates and
+       0 replacements**. All 133 remaining diffs delete import-only fields,
+       and each is reported. The only real one is the portal `hidden-link`
+       tag on the app and slot.
+     - The run found 4 bugs, all fixed:
+       - unknown sibling inputs;
+       - provider entries flagged UNSUPPORTED;
+       - explicit providers with no version in state;
+       - a misleading note for resources that `preview --json` leaves out
+         without `--show-sames`.
    - Docs: done. `docs/support-matrix.md` lists each package and step, and
      the README, `importids/README` and the skills cover `azure` and
      `azure-native`.
+
+6. **Clean preview.** The success bar moves from "0 replacements, the rest
+   reported" to a clean preview: no updates, no replacements, no deletes.
+   Patching must stay accurate. State gets only values Azure has or would
+   have, and loses only fields whose absence would not change Azure.
+   Nothing is added or dropped just to match the program. Whatever can't
+   be cleared that way is a change the user makes to the program, and the
+   tool says so.
+
+   The Phase 5 leftovers fall into these groups (counts are for the
+   validation fixture):
+
+   | Group | Count | Examples | How it clears |
+   |---|---|---|---|
+   | A. Read-only inside arrays | ~6 | `delegations[].actions/type`, `serviceEndpoints[].provisioningState`, `privateLinkServiceConnections[].privateLinkServiceConnectionState` | Spec classifier (6a) |
+   | B. Values Azure derives | ~5 | subnet and zone group `name`, `type`, element `id` | Derived-value rule (6b) |
+   | C. Create-only | 6 | `hyperV`, `isXenon`, `reserved`, `siteConfig.vnetName` | Create-only drop (6c), pending a decision |
+   | D. Writable, import-only | ~114 | web and plan defaults, VNet `encryption`, `privateEndpointVNetPolicies` | Write-test evidence (6d) |
+   | E. Really different | 2 | `tags["hidden-link: …"]` | Program change, reported as one (6e) |
+
+   - **6a. Classifier enters arrays.** The generator walks `items` of object
+     arrays and writes paths as `delegations[].actions`. Compare's lookup
+     already maps `x[name=a].y` to `x[].y` (since `5825e06`). Maps stay
+     whole. Update the stale comment in `walk` and
+     `docs/azure-native-spec-fields.md`. No Azure writes.
+   - **6b. Values Azure derives.** Drop an import-only field when its value
+     is fully determined by the resource's own identity:
+     - a body `name` equal to the last name in the ARM ID;
+     - `type` equal to the ARM type from the metadata path;
+     - an element `id` equal to the element's own ARM path, which is the
+       parent ID plus the collection and the element name.
+     
+     Evidence `derived`. A value that differs from what Azure would derive
+     is reported, never dropped.
+   - **6c. Create-only drop (decision needed).** Azure cannot change these
+     after creation, so leaving them out of an update cannot change it.
+     Dropping them gives a clean preview, but state then lacks the
+     creation value. The program's value still takes part in diffs and
+     replacements. The other choice is to keep noting them, which leaves
+     them in preview as deletes.
+   - **6d. Write-test evidence.** Build the harness in
+     `docs/azure-native-write-test.md`. Run it in team-ce, never against the read-only fixture,
+     for WebApp, WebAppSlot, AppServicePlan, VirtualNetwork, Subnet and
+     PrivateEndpoint. Record each field as `omit_safe` or `omit_changes`,
+     with the versions it covers. Add one rule beyond the harness: an
+     import-only value that equals what Azure falls back to when the field
+     is left out may be dropped from this resource's state even without
+     `omit_safe` evidence. Only the write test can show what that fallback
+     value is, so it must record it. Fixture 2's "61 deletions, 0 changes"
+     on the slot is a hint, not evidence: it used default values, which the
+     harness calls inconclusive.
+   - **6e. Program changes.** For each remaining difference (`omit_changes`
+     fields, whole-map fields such as `tags`, unmatched array elements), the
+     report names the program change that would clear it, for example "add
+     tag `hidden-link: /app-insights-resource-id` = …". The tool never edits
+     the program.
+   - **6f. Gate.** Rerun the Phase 5 flow on the validation fixture. Done means a
+     clean preview after the program changes from 6e, with every add and
+     drop carrying evidence. `--strict` could also fail when unverified
+     differences remain.
+
+   Order: 6a and 6b (no Azure writes), the 6c decision, then 6d (the
+   bulk, and the only step that writes to Azure), then 6e and 6f.
 
 ## Open questions
 
@@ -394,3 +478,4 @@ already exists, before Azure Native adds a new kind of strategy.
   exactly.
 - How should a resource be matched when the program changes its name
   between runs? This matters for the rerun criterion in #140.
+- Phase 6c: drop create-only fields from state, or keep reporting them?
