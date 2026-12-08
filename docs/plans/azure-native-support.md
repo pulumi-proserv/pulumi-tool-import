@@ -498,8 +498,24 @@ already exists, before Azure Native adds a new kind of strategy.
        it now returns "inconclusive: equals default".
      - **Bisection** happens only when something changes, as before. One
        run per type covers every field that stays unchanged.
-     - **Scope and versions:** entries record the azure-native version and
-       API version, as before. A value-scoped entry generalises across
+     - **Scope and versions: scope evidence by type and API version, not
+       provider version.** What omission does is the Azure service's
+       behaviour at an API version. It is not azure-native's. Measured
+       between azure-native 3.27.0 and 3.32.0: 22,964 of the 22,969 types
+       in both kept their API version, and so did all 9 #128 types. (Most
+       of those tokens name an explicit API version, so they never change.
+       The 9 default tokens are the ones that matter here.) Today the field
+       data file is scoped by `versions: ">=3.27.0 <4.0.0"`. Move entries
+       to `apiVersion`, as the spec fields file already is, so that a
+       provider upgrade invalidates only the types whose API version
+       changed. A retest is then needed when a type's API version changes,
+       not on every upgrade.
+     - **Coverage on demand, not for every type.** A field without
+       evidence is reported, never dropped, so missing evidence costs a
+       diff, not accuracy. Runs are triggered by the leftovers in real
+       migrations: the types, fields and values that appear in reports.
+       The catalogue grows from use, and nobody deploys every azure-native
+       type. A value-scoped entry generalises across
        resources only for the same value. Resources whose values differ
        get more runs, driven by what stays reported.
      - **Fixture 2:** its results would qualify, since it used defaults,
