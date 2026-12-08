@@ -60,9 +60,21 @@ changed fields before recording `omit_changes`.
 ## Running it
 
 The test is `test/e2e/azure_native_write_test.go`, with fixtures under
-`test/e2e/testdata/azure-native-write/` (`web`: App Service plan, app and
-slot; `network`: VNet, two subnets, storage account and private endpoint),
-pinned to azure-native 3.27.0. It is gated by:
+`test/e2e/testdata/azure-native-write/`, pinned to azure-native 3.27.0:
+
+- `web`: a Standard plan, an app and a slot, as the portal creates them;
+- `web-vnet`: a Premium v3 plan, an API app with a managed identity joined
+  to a delegated subnet, and a slot;
+- `network`: a VNet, two subnets, a storage account and a private endpoint.
+
+A fixture with a `seed/` program creates stack A from it. The seed is the
+same project plus settings the main program leaves out (`web-vnet`: VNet
+routing, `vnetRouteAllEnabled`, VNet `encryption`, and others), so those
+settings are import-only in stack B and get tested at non-default values.
+`PTI_WRITE_TEST_FIXTURES=web-vnet` runs only the named fixtures
+(comma-separated).
+
+It is gated by:
 
 - the `e2e` and `azurewritetest` build tags;
 - `PTI_AZURE_WRITE_TEST=1`;

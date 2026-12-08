@@ -569,8 +569,10 @@ already exists, before Azure Native adds a new kind of strategy.
      without a fix.
 
      Still open in 6d:
-     - a second web fixture with VNet integration (`outboundVnetRouting`,
-       a managed identity), a VNet with `encryption`, and the validation
+     - run the second web fixture (`web-vnet`, built: a seed program for
+       stack A sets the settings below, which the imported program leaves
+       out). It covers VNet integration (`outboundVnetRouting`, a
+       managed identity), a VNet with `encryption`, and the validation
        app's `phpVersion`, `vnetRouteAllEnabled` and
        `minimumElasticInstanceCount` values.
    - **6e. Program changes.** Done. A `Difference` carries a `Fix` when one

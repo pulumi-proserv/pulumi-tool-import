@@ -34,6 +34,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/pulumi-proserv/pulumi-tool-import/pkg/azurenative"
@@ -42,15 +43,23 @@ import (
 const writeProviderVersion = "3.27.0"
 
 // writeFixture is one program under test/e2e/testdata/azure-native-write.
+//
+// A fixture with a seed/ directory creates stack A from seed/Pulumi.yaml (the
+// same project, plus settings the main program leaves out), so those
+// settings are import-only in stack B and become candidates.
 type writeFixture struct {
 	Dir   string
+	Short string   // resource group infix: pti-wt-<Short>-<run ID>
 	Types []string // resource types whose omissions are recorded
 }
 
 var writeFixtures = []writeFixture{
-	{Dir: "web", Types: []string{
+	{Dir: "web", Short: "web", Types: []string{
 		"azure-native:web:AppServicePlan", "azure-native:web:WebApp", "azure-native:web:WebAppSlot"}},
-	{Dir: "network", Types: []string{
+	{Dir: "web-vnet", Short: "wv", Types: []string{
+		"azure-native:web:AppServicePlan", "azure-native:web:WebApp", "azure-native:web:WebAppSlot",
+		"azure-native:network:VirtualNetwork", "azure-native:network:Subnet"}},
+	{Dir: "network", Short: "net", Types: []string{
 		"azure-native:network:VirtualNetwork", "azure-native:network:Subnet",
 		"azure-native:network:PrivateEndpoint", "azure-native:storage:StorageAccount"}},
 }
@@ -96,7 +105,16 @@ func TestAzureNativeWrite(t *testing.T) {
 	// Fixtures run one after another: each subtest's cleanup checks that no
 	// group tagged with the run ID is left, which a parallel fixture's
 	// group would fail.
+	only := map[string]bool{}
+	for _, d := range strings.Split(os.Getenv("PTI_WRITE_TEST_FIXTURES"), ",") {
+		if d != "" {
+			only[d] = true
+		}
+	}
 	for _, fx := range writeFixtures {
+		if len(only) > 0 && !only[fx.Dir] {
+			continue
+		}
 		t.Run(fx.Dir, func(t *testing.T) {
 			r := newWriteRun(t, ctx, creds, root, bin, fx, runID)
 			r.createStackA()
@@ -144,18 +162,25 @@ func newWriteRun(t *testing.T, ctx context.Context, creds azureCredentials, root
 		"PULUMI_CONFIG_PASSPHRASE=",
 		"PULUMI_HOME="+r.home,
 	)
-	short := map[string]string{"web": "web", "network": "net"}[fx.Dir]
-	r.rgName = "pti-wt-" + short + "-" + runID
+	r.rgName = "pti-wt-" + fx.Short + "-" + runID
 	return r
 }
 
 func (r *writeRun) path(name string) string { return filepath.Join(r.work, name) }
 
-func (r *writeRun) initStack(stack string) {
-	runPulumi(r.t, r.ctx, r.dir, r.env, "stack", "init", stack)
-	runPulumi(r.t, r.ctx, r.dir, r.env, "config", "set", "--stack", stack, "runId", r.runID)
+// seedDir is where stack A runs: seed/ when the fixture has one.
+func (r *writeRun) seedDir() string {
+	if _, err := os.Stat(filepath.Join(r.dir, "seed", "Pulumi.yaml")); err == nil {
+		return filepath.Join(r.dir, "seed")
+	}
+	return r.dir
+}
+
+func (r *writeRun) initStack(dir, stack string) {
+	runPulumi(r.t, r.ctx, dir, r.env, "stack", "init", stack)
+	runPulumi(r.t, r.ctx, dir, r.env, "config", "set", "--stack", stack, "runId", r.runID)
 	if r.fx.Dir == "network" {
-		runPulumi(r.t, r.ctx, r.dir, r.env, "config", "set", "--stack", stack,
+		runPulumi(r.t, r.ctx, dir, r.env, "config", "set", "--stack", stack,
 			"storageAccountName", writeStorageAccountName(r.runID))
 	}
 }
@@ -164,24 +189,25 @@ func (r *writeRun) initStack(stack string) {
 // that the resource group is gone.
 func (r *writeRun) createStackA() {
 	r.t.Helper()
-	r.initStack("a")
+	a := r.seedDir()
+	r.initStack(a, "a")
 	r.t.Cleanup(func() {
-		out, err := runPulumiAllowFail(r.t, r.ctx, r.dir, r.env, "destroy", "--stack", "a", "--yes", "--skip-preview")
+		out, err := runPulumiAllowFail(r.t, r.ctx, a, r.env, "destroy", "--stack", "a", "--yes", "--skip-preview")
 		if err != nil {
 			r.t.Errorf("RECOVERY: stack a destroy failed; delete resource group %s by hand (run_id=%s):\n%v\n%s",
 				r.rgName, r.runID, err, out)
 		}
 		verifyAzureResourcesGone(r.t, r.ctx, r.creds, r.rgName, r.runID)
 	})
-	runPulumi(r.t, r.ctx, r.dir, r.env, "up", "--stack", "a", "--yes", "--skip-preview")
-	runPulumiToFile(r.t, r.ctx, r.dir, r.env, r.path("a.json"), "stack", "export", "--stack", "a")
+	runPulumi(r.t, r.ctx, a, r.env, "up", "--stack", "a", "--yes", "--skip-preview")
+	runPulumiToFile(r.t, r.ctx, a, r.env, r.path("a.json"), "stack", "export", "--stack", "a")
 }
 
 // importIntoStackB imports stack A's resources into stack B unprotected. Its
 // cleanup removes stack B's state only.
 func (r *writeRun) importIntoStackB() {
 	r.t.Helper()
-	r.initStack("b")
+	r.initStack(r.dir, "b")
 	r.t.Cleanup(func() {
 		if out, err := runPulumiAllowFail(r.t, r.ctx, r.dir, r.env, "stack", "rm", "--stack", "b", "--force", "--yes"); err != nil {
 			r.t.Logf("removing stack b: %v\n%s", err, out)
