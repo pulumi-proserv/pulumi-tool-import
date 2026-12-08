@@ -69,7 +69,7 @@ azure-native plugin for --azure-native-version and cached.
 			if err != nil {
 				return err
 			}
-			s, err := pkg.NewAzureNativeStrategy(fieldsPath, subscriptionDefault(subscription))
+			s, err := pkg.NewAzureNativeStrategy(fieldsPath, "", subscriptionDefault(subscription))
 			if err != nil {
 				return err
 			}
@@ -108,7 +108,7 @@ azure-native plugin for --azure-native-version and cached.
 }
 
 func newPatchStateImportFileCmd() *cobra.Command {
-	var statePath, previewPath, fieldsPath, outPath string
+	var statePath, previewPath, fieldsPath, specFieldsPath, outPath string
 	var dryRun bool
 	cmd := &cobra.Command{
 		Use:   "import-file",
@@ -118,8 +118,9 @@ inputs from "pulumi preview --json" and correct its stored inputs:
 
   add     program values the import lacks that equal the schema default, the
           live output, or what field data says Azure's absence means
-  drop    import-only fields the provider re-reads (maintainSubResourceIfUnset)
-          or field data marks omit_safe
+  drop    import-only fields the provider re-reads (maintainSubResourceIfUnset),
+          field data marks omit_safe, or the REST API spec marks read-only
+  note    import-only fields the spec marks create-only; they stay in state
   report  every other import-only field and every map (tags) the program
           would replace; these stay in state for preview to show
 
@@ -130,7 +131,7 @@ import does not record.
   pulumi preview --json > preview.json
   pulumi-tool-import patch-state import-file --state state.json \
     --preview-json preview.json --fields data/azure-native-import-diff-fields.json \
-    -o patched.json
+    --spec-fields data/azure-native-spec-fields.json -o patched.json
   pulumi stack import --file patched.json && pulumi preview`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			stateData, err := os.ReadFile(statePath)
@@ -141,7 +142,7 @@ import does not record.
 			if err != nil {
 				return err
 			}
-			s, err := pkg.NewAzureNativeStrategy(fieldsPath, "")
+			s, err := pkg.NewAzureNativeStrategy(fieldsPath, specFieldsPath, "")
 			if err != nil {
 				return err
 			}
@@ -166,6 +167,8 @@ import does not record.
 	cmd.Flags().StringVar(&statePath, "state", "", "\"pulumi stack export\" output after import")
 	cmd.Flags().StringVar(&previewPath, "preview-json", "", "\"pulumi preview --json\" output against that state")
 	cmd.Flags().StringVar(&fieldsPath, "fields", "", "Optional azure-native-import-diff-fields.json")
+	cmd.Flags().StringVar(&specFieldsPath, "spec-fields", "",
+		"Optional azure-native-spec-fields.json (REST API spec classes, used where the API version matches)")
 	cmd.Flags().StringVarP(&outPath, "out", "o", "", "Output path for the patched state")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "Print the report without writing state")
 	for _, f := range []string{"state", "preview-json"} {

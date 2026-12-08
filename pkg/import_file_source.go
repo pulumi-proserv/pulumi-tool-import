@@ -251,8 +251,8 @@ func NewImportFileRegistry(an *azurenative.Strategy) *providers.Registry {
 }
 
 // NewAzureNativeStrategy builds the azure-native strategy with the default
-// metadata loader.
-func NewAzureNativeStrategy(fieldsPath, subscriptionID string) (*azurenative.Strategy, error) {
+// metadata loader. fieldsPath and specFieldsPath are optional.
+func NewAzureNativeStrategy(fieldsPath, specFieldsPath, subscriptionID string) (*azurenative.Strategy, error) {
 	s := &azurenative.Strategy{Loader: azurenative.NewLoader(), SubscriptionID: subscriptionID}
 	if fieldsPath != "" {
 		f, err := azurenative.LoadFieldData(fieldsPath)
@@ -260,6 +260,13 @@ func NewAzureNativeStrategy(fieldsPath, subscriptionID string) (*azurenative.Str
 			return nil, err
 		}
 		s.Fields = f
+	}
+	if specFieldsPath != "" {
+		f, err := azurenative.LoadSpecFields(specFieldsPath)
+		if err != nil {
+			return nil, err
+		}
+		s.Spec = f
 	}
 	return s, nil
 }

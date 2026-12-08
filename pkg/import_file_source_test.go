@@ -157,3 +157,16 @@ func TestPatchStateFromPreview_AzureNative(t *testing.T) {
 	require.Len(t, report.Differences, 1)
 	assert.Equal(t, "tags", report.Differences[0].Path)
 }
+
+func TestNewAzureNativeStrategy_LoadsSpecFields(t *testing.T) {
+	t.Parallel()
+	s, err := NewAzureNativeStrategy("../data/azure-native-import-diff-fields.json",
+		"../data/azure-native-spec-fields.json", "")
+	require.NoError(t, err)
+	require.NotNil(t, s.Fields)
+	require.NotNil(t, s.Spec)
+	assert.Contains(t, s.Spec.Resources, "azure-native:web:WebApp")
+
+	_, err = NewAzureNativeStrategy("", "testdata/does-not-exist.json", "")
+	assert.Error(t, err)
+}
