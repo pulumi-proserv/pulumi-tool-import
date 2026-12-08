@@ -53,6 +53,13 @@ func ClassifyOmissions(meta *Metadata, typ string, candidates []string, before, 
 	if r != nil {
 		res.APIVersion = r.APIVersion
 	}
+	add := func(path string, e FieldEntry) {
+		key := wildcardPath(path)
+		if cur, ok := res.Entries[key]; ok {
+			e = combineEntries(cur, e)
+		}
+		res.Entries[key] = e
+	}
 	for _, path := range candidates {
 		bv, ok := getPath(before, path)
 		if !ok {
@@ -62,27 +69,53 @@ func ClassifyOmissions(meta *Metadata, typ string, candidates []string, before, 
 		av, aok := getPath(after, path)
 		switch {
 		case !aok:
-			res.Entries[path] = FieldEntry{Category: CategoryOmitChanges, Evidence: "write-test",
-				Note: fmt.Sprintf("%s: %s before, absent after omission", run, compact(bv))}
+			add(path, FieldEntry{Category: CategoryOmitChanges, Evidence: "write-test",
+				Note: fmt.Sprintf("%s: %s before, absent after omission", run, compact(bv))})
 		case !equal(av, bv):
-			res.Entries[path] = FieldEntry{Category: CategoryOmitChanges, Evidence: "write-test",
-				Note: fmt.Sprintf("%s: %s before, %s after omission", run, compact(bv), compact(av))}
+			add(path, FieldEntry{Category: CategoryOmitChanges, Evidence: "write-test",
+				Note: fmt.Sprintf("%s: %s before, %s after omission", run, compact(bv), compact(av))})
 		default:
 			prop := meta.propertyAt(r, path)
 			switch {
 			case prop != nil && prop.Default != nil && !equal(bv, prop.Default):
-				res.Entries[path] = FieldEntry{Category: CategoryOmitSafe, Evidence: "write-test",
-					Note: fmt.Sprintf("%s: unchanged after omission; %s is not the schema default", run, plain(bv))}
+				add(path, FieldEntry{Category: CategoryOmitSafe, Evidence: "write-test",
+					Note: fmt.Sprintf("%s: unchanged after omission; %s is not the schema default", run, plain(bv))})
 			case prop != nil && prop.Default != nil:
-				res.Entries[path] = FieldEntry{Category: CategoryOmitKeeps, Evidence: "write-test",
-					Values: []interface{}{bv}, Note: run + ": unchanged after omission; equals the schema default"}
+				add(path, FieldEntry{Category: CategoryOmitKeeps, Evidence: "write-test",
+					Values: []interface{}{bv}, Note: run + ": unchanged after omission; equals the schema default"})
 			default:
-				res.Entries[path] = FieldEntry{Category: CategoryOmitKeeps, Evidence: "write-test",
-					Values: []interface{}{bv}, Note: run + ": unchanged after omission; no schema default to compare"}
+				add(path, FieldEntry{Category: CategoryOmitKeeps, Evidence: "write-test",
+					Values: []interface{}{bv}, Note: run + ": unchanged after omission; no schema default to compare"})
 			}
 		}
 	}
 	return res
+}
+
+// combineEntries merges two results for one [] path, from different
+// elements. Any change wins; kept values add up; omit_safe holds only if
+// both elements were omit_safe.
+func combineEntries(a, b FieldEntry) FieldEntry {
+	rank := map[string]int{CategoryOmitSafe: 0, CategoryOmitKeeps: 1, CategoryOmitChanges: 2}
+	if rank[b.Category] > rank[a.Category] {
+		a, b = b, a
+	}
+	out := a
+	if a.Note != b.Note {
+		out.Note = a.Note + "; " + b.Note
+	}
+	switch out.Category {
+	case CategoryOmitChanges:
+		out.Values = nil
+	case CategoryOmitKeeps:
+		out.Values = append([]interface{}{}, a.Values...)
+		for _, v := range b.Values {
+			if !containsValue(out.Values, v, nil) {
+				out.Values = append(out.Values, v)
+			}
+		}
+	}
+	return out
 }
 
 // plain formats a value for a note: strings bare, everything else as JSON.

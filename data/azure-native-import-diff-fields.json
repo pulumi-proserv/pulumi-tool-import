@@ -24,7 +24,7 @@
         "category": "omit_safe",
         "evidence": "write-test"
       },
-      "privateLinkServiceConnections[name=blob].privateLinkServiceConnectionState": {
+      "privateLinkServiceConnections[].privateLinkServiceConnectionState": {
         "category": "omit_keeps",
         "evidence": "write-test-harness",
         "values": [
@@ -34,7 +34,10 @@
             "status": "Approved"
           }
         ],
-        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare; compared on status, since Azure writes free text into description",
+        "match": [
+          "status"
+        ]
       }
     },
     "azure-native:network:Subnet": {
@@ -54,7 +57,7 @@
         ],
         "note": "local-46de8fdd: unchanged after omission; equals the schema default"
       },
-      "serviceEndpoints[0].locations": {
+      "serviceEndpoints[].locations": {
         "category": "omit_keeps",
         "evidence": "write-test-harness",
         "values": [
@@ -266,6 +269,11 @@
         ],
         "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
       },
+      "customDomainVerificationId": {
+        "category": "omit_safe",
+        "evidence": "write-test-harness",
+        "note": "local-46de8fdd: unchanged after omission. Azure generates the value, so it has no default to reset to; a kept value shows it is not reset."
+      },
       "dailyMemoryTimeQuota": {
         "category": "omit_keeps",
         "evidence": "write-test-harness",
@@ -289,6 +297,11 @@
           false
         ],
         "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "hostNameSslStates": {
+        "category": "omit_safe",
+        "evidence": "write-test-harness",
+        "note": "local-46de8fdd: unchanged after omission. Azure derives the host names from the site name, so there is no default to reset to; a kept value shows it is not reset."
       },
       "hostNamesDisabled": {
         "category": "omit_keeps",
@@ -718,6 +731,11 @@
         ],
         "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
       },
+      "customDomainVerificationId": {
+        "category": "omit_safe",
+        "evidence": "write-test-harness",
+        "note": "local-46de8fdd: unchanged after omission. Azure generates the value, so it has no default to reset to; a kept value shows it is not reset."
+      },
       "dailyMemoryTimeQuota": {
         "category": "omit_keeps",
         "evidence": "write-test-harness",
@@ -741,6 +759,11 @@
           false
         ],
         "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "hostNameSslStates": {
+        "category": "omit_safe",
+        "evidence": "write-test-harness",
+        "note": "local-46de8fdd: unchanged after omission. Azure derives the host names from the site name, so there is no default to reset to; a kept value shows it is not reset."
       },
       "hostNamesDisabled": {
         "category": "omit_keeps",

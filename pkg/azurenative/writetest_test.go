@@ -87,9 +87,33 @@ func TestClassifyOmissions_ElementPaths(t *testing.T) {
 		"siteConfig.ipSecurityRestrictions[0].action",
 		"siteConfig.ipSecurityRestrictions[name=Nope]",
 	}, before, after, "run-3")
-	assert.Equal(t, CategoryOmitChanges, got.Entries["siteConfig.ipSecurityRestrictions[name=Deny all]"].Category,
-		"the element is gone after omission")
-	assert.Equal(t, CategoryOmitKeeps, got.Entries["siteConfig.ipSecurityRestrictions[0].action"].Category)
-	assert.Equal(t, []interface{}{"Allow"}, got.Entries["siteConfig.ipSecurityRestrictions[0].action"].Values)
+	assert.Equal(t, CategoryOmitChanges, got.Entries["siteConfig.ipSecurityRestrictions[]"].Category,
+		"the element is gone after omission; entries use the [] form field data is looked up by")
+	assert.Equal(t, CategoryOmitKeeps, got.Entries["siteConfig.ipSecurityRestrictions[].action"].Category)
+	assert.Equal(t, []interface{}{"Allow"}, got.Entries["siteConfig.ipSecurityRestrictions[].action"].Values)
+	assert.NotContains(t, got.Entries, "siteConfig.ipSecurityRestrictions[0].action")
 	assert.Equal(t, "absent before the run", got.Inconclusive["siteConfig.ipSecurityRestrictions[name=Nope]"])
+}
+
+// Elements that share a [] path combine: kept values add up, and any change
+// makes the field omit_changes.
+func TestClassifyOmissions_ElementsCombine(t *testing.T) {
+	t.Parallel()
+	before := obj{"subnets": []interface{}{
+		obj{"name": "a", "privateEndpointNetworkPolicies": "Disabled", "defaultOutboundAccess": true},
+		obj{"name": "b", "privateEndpointNetworkPolicies": "Enabled", "defaultOutboundAccess": true}}}
+	after := obj{"subnets": []interface{}{
+		obj{"name": "a", "privateEndpointNetworkPolicies": "Disabled", "defaultOutboundAccess": false},
+		obj{"name": "b", "privateEndpointNetworkPolicies": "Enabled", "defaultOutboundAccess": true}}}
+	got := ClassifyOmissions(testMetadata(t), "azure-native:network:VirtualNetwork", []string{
+		"subnets[name=a].privateEndpointNetworkPolicies", "subnets[name=b].privateEndpointNetworkPolicies",
+		"subnets[name=b].defaultOutboundAccess", "subnets[name=a].defaultOutboundAccess",
+	}, before, after, "run-4")
+	pol := got.Entries["subnets[].privateEndpointNetworkPolicies"]
+	assert.Equal(t, CategoryOmitKeeps, pol.Category)
+	assert.ElementsMatch(t, []interface{}{"Disabled", "Enabled"}, pol.Values)
+	out := got.Entries["subnets[].defaultOutboundAccess"]
+	assert.Equal(t, CategoryOmitChanges, out.Category, "one element changed")
+	assert.Empty(t, out.Values)
+	assert.Contains(t, out.Note, "true before, false after")
 }

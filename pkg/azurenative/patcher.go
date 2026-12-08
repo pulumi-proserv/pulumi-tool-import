@@ -279,7 +279,7 @@ func (w walker) importOnly(path string, prop *Property, iv interface{}, maintain
 		w.c.Drops = append(w.c.Drops, providers.FieldChange{Path: path, Value: iv,
 			Reason: CategoryOmitSafe, Evidence: entry.Evidence})
 	case hasEntry && entry.Category == CategoryOmitKeeps:
-		if containsValue(entry.Values, iv) {
+		if containsValue(entry.Values, iv, entry.Match) {
 			w.c.Drops = append(w.c.Drops, providers.FieldChange{Path: path, Value: iv,
 				Reason: CategoryOmitKeeps, Evidence: entry.Evidence})
 		} else {
@@ -613,9 +613,29 @@ func elementOf(v interface{}, sel string) map[string]interface{} {
 	return m
 }
 
-func containsValue(values []interface{}, v interface{}) bool {
+// containsValue reports whether v is one of values. With match, object
+// values are compared on those subfields only.
+func containsValue(values []interface{}, v interface{}, match []string) bool {
 	for _, x := range values {
-		if equal(x, v) {
+		if len(match) == 0 {
+			if equal(x, v) {
+				return true
+			}
+			continue
+		}
+		xo, ok1 := x.(map[string]interface{})
+		vo, ok2 := v.(map[string]interface{})
+		if !ok1 || !ok2 {
+			continue
+		}
+		same := true
+		for _, k := range match {
+			if !equal(xo[k], vo[k]) {
+				same = false
+				break
+			}
+		}
+		if same {
 			return true
 		}
 	}

@@ -496,3 +496,29 @@ func TestCompare_FixForOmitChangesAndUnmatchedElements(t *testing.T) {
 	assert.Equal(t, "imported element the program lacks", diffs["subnets[name=b]"].Why)
 	assert.Empty(t, diffs["subnets[name=b]"].Fix)
 }
+
+// match narrows an omit_keeps comparison to the named subfields, for an
+// object whose other subfields are free text Azure sets.
+func TestCompare_OmitKeepsMatchesNamedSubfields(t *testing.T) {
+	t.Parallel()
+	const typ = "azure-native:network:PrivateEndpoint"
+	fields := &FieldData{APIVersions: map[string]string{typ: "2024-05-01"}, Fields: map[string]map[string]FieldEntry{
+		typ: {"privateLinkServiceConnections[].privateLinkServiceConnectionState": {
+			Category: CategoryOmitKeeps, Evidence: "write-test", Match: []string{"status"},
+			Values: []interface{}{map[string]interface{}{"actionsRequired": "None", "description": "Auto-Approved", "status": "Approved"}}}},
+	}}
+	conn := func(status, desc string) obj {
+		return obj{"name": "c", "privateLinkServiceId": "/x",
+			"privateLinkServiceConnectionState": obj{"actionsRequired": "None", "description": desc, "status": status}}
+	}
+	program := obj{"privateLinkServiceConnections": []interface{}{obj{"name": "c", "privateLinkServiceId": "/x"}}}
+
+	c := compare(t, fields, typ, obj{"privateLinkServiceConnections": []interface{}{conn("Approved", "")}}, obj{}, program)
+	assert.Contains(t, paths(c.Drops), "privateLinkServiceConnections[name=c].privateLinkServiceConnectionState",
+		"status matches; description is not compared")
+
+	c = compare(t, fields, typ, obj{"privateLinkServiceConnections": []interface{}{conn("Pending", "")}}, obj{}, program)
+	d, ok := diffPaths(c.Differences)["privateLinkServiceConnections[name=c].privateLinkServiceConnectionState"]
+	require.True(t, ok, "another status stays reported")
+	assert.Contains(t, d.Why, "untested value")
+}

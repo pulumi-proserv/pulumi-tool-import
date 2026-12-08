@@ -554,10 +554,21 @@ already exists, before Azure Native adds a new kind of strategy.
         matches another resource. On the validation fixture's state,
         diffs drop from 123 to 34, with 26 still without a fix.
 
+     Follow-ups, done:
+     - per-site generated values (`customDomainVerificationId`,
+       `hostNameSslStates`) are `omit_safe`: Azure generates them, so
+       there is no default for omission to reset to;
+     - `privateLinkServiceConnectionState` is compared on `status`
+       (`match`), since Azure writes free text into its description;
+     - the classifier writes `[]` keys and combines elements. Its first
+       output used the tested element's selector (`[name=blob]`, `[0]`),
+       which no other resource could match; the loader now rejects such
+       keys.
+     
+     On the validation fixture's state, diffs are now 29, with 21 still
+     without a fix.
+
      Still open in 6d:
-     - treat the per-site generated values as derived, like 6b;
-     - compare `privateLinkServiceConnectionState` on `status`, not the
-       whole object (its description text varies);
      - a second web fixture with VNet integration (`outboundVnetRouting`,
        a managed identity), a VNet with `encryption`, and the validation
        app's `phpVersion`, `vnetRouteAllEnabled` and

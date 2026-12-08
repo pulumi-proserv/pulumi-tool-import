@@ -40,14 +40,18 @@ func TestRepoFieldData(t *testing.T) {
 func TestParseFieldData_Rejects(t *testing.T) {
 	t.Parallel()
 	for name, data := range map[string]string{
-		"wrong provider":   `{"provider":"aws"}`,
-		"versions range":   `{"provider":"azure-native","versions":">=3.27.0 <4.0.0"}`,
-		"no apiVersion":    `{"provider":"azure-native","fields":{"t":{"a":{"category":"omit_safe","evidence":"e"}}}}`,
-		"unknown category": `{"provider":"azure-native","apiVersions":{"t":"1"},"fields":{"t":{"a":{"category":"x","evidence":"e"}}}}`,
-		"no evidence":      `{"provider":"azure-native","apiVersions":{"t":"1"},"fields":{"t":{"a":{"category":"omit_safe"}}}}`,
-		"absent no value":  `{"provider":"azure-native","apiVersions":{"t":"1"},"fields":{"t":{"a":{"category":"absent_means","evidence":"e"}}}}`,
-		"keeps no values":  `{"provider":"azure-native","apiVersions":{"t":"1"},"fields":{"t":{"a":{"category":"omit_keeps","evidence":"e"}}}}`,
-		"keeps empty":      `{"provider":"azure-native","apiVersions":{"t":"1"},"fields":{"t":{"a":{"category":"omit_keeps","evidence":"e","values":[]}}}}`,
+		"wrong provider":     `{"provider":"aws"}`,
+		"versions range":     `{"provider":"azure-native","versions":">=3.27.0 <4.0.0"}`,
+		"no apiVersion":      `{"provider":"azure-native","fields":{"t":{"a":{"category":"omit_safe","evidence":"e"}}}}`,
+		"unknown category":   `{"provider":"azure-native","apiVersions":{"t":"1"},"fields":{"t":{"a":{"category":"x","evidence":"e"}}}}`,
+		"no evidence":        `{"provider":"azure-native","apiVersions":{"t":"1"},"fields":{"t":{"a":{"category":"omit_safe"}}}}`,
+		"absent no value":    `{"provider":"azure-native","apiVersions":{"t":"1"},"fields":{"t":{"a":{"category":"absent_means","evidence":"e"}}}}`,
+		"keeps no values":    `{"provider":"azure-native","apiVersions":{"t":"1"},"fields":{"t":{"a":{"category":"omit_keeps","evidence":"e"}}}}`,
+		"keeps empty":        `{"provider":"azure-native","apiVersions":{"t":"1"},"fields":{"t":{"a":{"category":"omit_keeps","evidence":"e","values":[]}}}}`,
+		"element selector":   `{"provider":"azure-native","apiVersions":{"t":"1"},"fields":{"t":{"s[name=a].x":{"category":"omit_safe","evidence":"e"}}}}`,
+		"element position":   `{"provider":"azure-native","apiVersions":{"t":"1"},"fields":{"t":{"s[0].x":{"category":"omit_safe","evidence":"e"}}}}`,
+		"match not keeps":    `{"provider":"azure-native","apiVersions":{"t":"1"},"fields":{"t":{"a":{"category":"omit_safe","evidence":"e","match":["status"]}}}}`,
+		"match not in value": `{"provider":"azure-native","apiVersions":{"t":"1"},"fields":{"t":{"a":{"category":"omit_keeps","evidence":"e","values":[{"x":1}],"match":["status"]}}}}`,
 	} {
 		_, err := ParseFieldData([]byte(data))
 		assert.Error(t, err, name)

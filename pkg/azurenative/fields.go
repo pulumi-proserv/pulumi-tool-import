@@ -57,7 +57,10 @@ type FieldEntry struct {
 	Value    interface{} `json:"value,omitempty"`
 	// Values are the values an omit_keeps write test saw kept.
 	Values []interface{} `json:"values,omitempty"`
-	Note   string        `json:"note,omitempty"`
+	// Match, for omit_keeps object values, names the subfields compared
+	// with Values; the others are free text Azure sets (a description).
+	Match []string `json:"match,omitempty"`
+	Note  string   `json:"note,omitempty"`
 }
 
 // LoadFieldData reads and validates a field data file.
@@ -86,6 +89,22 @@ func ParseFieldData(data []byte) (*FieldData, error) {
 			return nil, fmt.Errorf("%s: no apiVersions entry; evidence must name the API version it was gathered at", typ)
 		}
 		for path, e := range fields {
+			if path != wildcardPath(path) {
+				return nil, fmt.Errorf("%s %s: name array elements with [], as in %s", typ, path, wildcardPath(path))
+			}
+			if len(e.Match) > 0 {
+				if e.Category != CategoryOmitKeeps {
+					return nil, fmt.Errorf("%s %s: match applies only to %s", typ, path, CategoryOmitKeeps)
+				}
+				for _, v := range e.Values {
+					obj, ok := v.(map[string]interface{})
+					for _, k := range e.Match {
+						if _, has := obj[k]; !ok || !has {
+							return nil, fmt.Errorf("%s %s: match key %q is not in every value", typ, path, k)
+						}
+					}
+				}
+			}
 			switch e.Category {
 			case CategoryOmitSafe, CategoryOmitChanges:
 			case CategoryOmitKeeps:

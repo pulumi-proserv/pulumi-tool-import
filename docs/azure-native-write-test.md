@@ -91,3 +91,14 @@ esc run team-ce/azure/team-ce -- env PTI_AZURE_WRITE_TEST=1 PTI_WRITE_TEST_OUT=/
 
 `omit_keeps` is the usual result for portal-style fixtures, whose values are
 mostly defaults. One run is evidence for the value it saw, and for no other.
+
+Keys name array elements with `[]` (`subnets[].delegations[].actions`),
+which matches every element; the classifier combines elements that share a
+key, and a change in any of them makes the field `omit_changes`. An
+`omit_keeps` entry for an object can list `match` keys: only those
+subfields are compared with `values`, for objects where Azure writes free
+text into the rest (`privateLinkServiceConnectionState` on `status`).
+
+A value Azure generates per resource (`customDomainVerificationId`, the
+site's `hostNameSslStates`) has no default to reset to, so one run that
+keeps it is recorded as `omit_safe`, as for a kept non-default value.
