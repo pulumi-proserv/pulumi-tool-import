@@ -361,8 +361,10 @@ guaranteed-to-fail entries.
 Fills missing `azure-native` IDs in a Pulumi import file. Each ID is the
 type's ARM path template from the provider metadata, filled from the
 program's inputs (taken from a preview of the same program), the ID of an
-ARM ancestor in the file (a subnet's VNet, a slot's web app) and the
-subscription. The metadata is extracted from the installed azure-native
+ARM ancestor in the file (a subnet's VNet, a slot's web app), the ID of an
+entry the input depends on in the preview (a component's subnet and its
+sibling VNet, whose name is still unknown) and the subscription. Provider
+entries carry inputs, not IDs, and are left alone. The metadata is extracted from the installed azure-native
 plugin for the exact version and cached; nothing is downloaded.
 
 ```bash
@@ -502,7 +504,8 @@ Object arrays are compared element by element. Elements pair by `name`, else
 `id`, else position, and the report names them that way:
 `subnets[name=app].privateEndpointNetworkPolicies`,
 `serviceEndpoints[0].provisioningState`. Outputs are never changed.
-Component resources get the program inputs that import doesn't record. The
+Component and explicit provider resources get the program inputs that import
+doesn't record. The
 provider version comes from the state's provider resource, from
 `inputs.version` or a `default_3_27_0`-style name.
 
