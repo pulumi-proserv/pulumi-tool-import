@@ -148,3 +148,28 @@ func writeStorageAccountName(runID string) string {
 	}
 	return s
 }
+
+// providerCreateURNs lists the explicit providers a `pulumi preview --json`
+// would create. The harness ups them before importing, as the migration
+// workflow does, so the import refers to them instead of creating them.
+func providerCreateURNs(previewJSON []byte) ([]string, error) {
+	var p struct {
+		Steps []struct {
+			Op       string `json:"op"`
+			URN      string `json:"urn"`
+			NewState struct {
+				Type string `json:"type"`
+			} `json:"newState"`
+		} `json:"steps"`
+	}
+	if err := json.Unmarshal(previewJSON, &p); err != nil {
+		return nil, fmt.Errorf("parsing preview: %w", err)
+	}
+	var urns []string
+	for _, s := range p.Steps {
+		if s.Op == "create" && strings.HasPrefix(s.NewState.Type, "pulumi:providers:") {
+			urns = append(urns, s.URN)
+		}
+	}
+	return urns, nil
+}

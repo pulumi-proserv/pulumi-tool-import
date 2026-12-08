@@ -21,7 +21,8 @@ For each resource type, there is a list of candidate fields to test.
    non-default value. A reset to the default would then be visible.
 2. **Import (stack B).** Import the same resources into a second stack of
    the same program, unprotected, with IDs taken from stack A's state.
-   Run `patch-state import-file --report-json`, and import its state.
+   The explicit provider is upped first (`up --target`), as in a real
+   migration, so the import refers to it rather than creating it. Run `patch-state import-file --report-json`, and import its state.
 3. **Guard.** Preview stack B. Anything but `same` or `update` stops the
    run before it writes.
 4. **Candidates.** Every difference patch-state reported without a fix.

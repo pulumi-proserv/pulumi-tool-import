@@ -81,3 +81,15 @@ func TestWriteStorageAccountName(t *testing.T) {
 	assert.Equal(t, "ptiwtlocal0a1b2c3d", writeStorageAccountName("local-0a1b2c3d"))
 	assert.Equal(t, "ptiwtgh1234567890123451", writeStorageAccountName("gh123456789012345-1"))
 }
+
+func TestProviderCreateURNs(t *testing.T) {
+	t.Parallel()
+	preview := []byte(`{"steps":[
+	  {"op":"create","urn":"urn:pulumi:b::p::pulumi:pulumi:Stack::p-b","newState":{"type":"pulumi:pulumi:Stack"}},
+	  {"op":"create","urn":"urn:pulumi:b::p::pulumi:providers:azure-native::anp","newState":{"type":"pulumi:providers:azure-native"}},
+	  {"op":"same","urn":"urn:pulumi:b::p::pulumi:providers:azure-native::old","newState":{"type":"pulumi:providers:azure-native"}},
+	  {"op":"create","urn":"urn:pulumi:b::p::azure-native:resources:ResourceGroup::rg","newState":{"type":"azure-native:resources:ResourceGroup"}}]}`)
+	got, err := providerCreateURNs(preview)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"urn:pulumi:b::p::pulumi:providers:azure-native::anp"}, got)
+}

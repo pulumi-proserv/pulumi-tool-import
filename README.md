@@ -367,9 +367,14 @@ sibling VNet, whose name is still unknown) and the subscription. Provider
 entries carry inputs, not IDs, and are left alone. The metadata is extracted from the installed azure-native
 plugin for the exact version and cached; nothing is downloaded.
 
+Create the program's explicit providers before generating the import file,
+as with any migration. The import then refers to them through `nameTable`
+instead of creating them without their inputs:
+
 ```bash
-pulumi preview --import-file import.json
 pulumi preview --json > preview.json
+pulumi up --target "<provider URN>" --yes   # one --target per explicit provider
+pulumi preview --import-file import.json
 pulumi plugin run import -- resolve import-file \
   --import-file import.json --preview-json preview.json \
   --azure-native-version 3.27.0 --subscription "$ARM_SUBSCRIPTION_ID" \
@@ -515,8 +520,9 @@ Object arrays are compared element by element. Elements pair by `name`, else
 `id`, else position, and the report names them that way:
 `subnets[name=app].privateEndpointNetworkPolicies`,
 `serviceEndpoints[0].provisioningState`. Outputs are never changed.
-Component and explicit provider resources get the program inputs that import
-doesn't record. The
+Components get the program inputs that import doesn't record. So does an
+explicit provider that `pulumi import` created rather than one upped
+beforehand (see `resolve import-file`). The
 provider version comes from the state's provider resource, from
 `inputs.version` or a `default_3_27_0`-style name.
 

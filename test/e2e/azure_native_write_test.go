@@ -187,6 +187,25 @@ func (r *writeRun) importIntoStackB() {
 			r.t.Logf("removing stack b: %v\n%s", err, out)
 		}
 	})
+	// Create the explicit provider first, as the migration workflow does, so
+	// the import refers to it through nameTable instead of creating it.
+	runPulumiToFile(r.t, r.ctx, r.dir, r.env, r.path("b-provider-preview.json"), "preview", "--json", "--stack", "b")
+	providerPreview, err := os.ReadFile(r.path("b-provider-preview.json"))
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	provs, err := providerCreateURNs(providerPreview)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	if len(provs) == 0 {
+		r.t.Fatal("fixture declares no explicit provider")
+	}
+	up := []string{"up", "--stack", "b", "--yes", "--skip-preview"}
+	for _, u := range provs {
+		up = append(up, "--target", u)
+	}
+	runPulumi(r.t, r.ctx, r.dir, r.env, up...)
 	runPulumi(r.t, r.ctx, r.dir, r.env, "preview", "--stack", "b", "--import-file", r.path("skeleton.json"))
 	skeleton, err := os.ReadFile(r.path("skeleton.json"))
 	if err != nil {
@@ -200,10 +219,8 @@ func (r *writeRun) importIntoStackB() {
 	if err != nil {
 		r.t.Fatal(err)
 	}
-	for _, m := range missing {
-		if m != "pulumi:providers:azure-native::anp" {
-			r.t.Fatalf("no stack a resource for import entry %s", m)
-		}
+	if len(missing) > 0 {
+		r.t.Fatalf("no stack a resource for import entries %v", missing)
 	}
 	if err := os.WriteFile(r.path("import.json"), filled, 0o644); err != nil {
 		r.t.Fatal(err)
