@@ -575,12 +575,13 @@ already exists, before Azure Native adds a new kind of strategy.
      at the validation app's values. On the validation fixture's state,
      diffs are now 15: 9 with a program fix, 6 without.
 
+     Rerun (`local-61d3471a`), with the main program setting
+     `applicationTraffic` as the validation program does: the other 4
+     `outboundVnetRouting` subfields kept their values when left out of
+     the object. Every other field was already covered, so none was a
+     candidate. Validation fixture: 11 diffs, 9 with a program fix.
+
      Still open in 6d:
-     - `outboundVnetRouting` subfields on the app. The validation program
-       sets `applicationTraffic`, so the PUT carries the object with the
-       other subfields left out; the fixture left out the whole object,
-       which is a different request. The main program should set
-       `applicationTraffic` too;
      - the slot's `siteConfig.publishingUsername`, which Azure generates
        per site; it was not a candidate in either fixture.
    - **6e. Program changes.** Done. A `Difference` carries a `Fix` when one

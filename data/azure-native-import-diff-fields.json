@@ -12,7 +12,7 @@
   "evidence": {
     "write-test": "pulumi-proserv/pulumi-tool-import#140: pti-omit-rg (azure-native 3.27.0). Imported, then up with the field omitted; GET responses before and after compared.",
     "import-test": "pulumi-proserv/pulumi-tool-import#128: import of a portal-built App Service and network slice (azure-native 3.27.0). Adding the field to imported state cleared the preview diff.",
-    "write-test-harness": "test/e2e/azure_native_write_test.go in a test subscription (azure-native 3.27.0): runs local-46de8fdd (web, network) and local-4c290b71 (web-vnet). Fixtures created, imported into a second stack, updated with the field omitted; refreshed state before and after compared."
+    "write-test-harness": "test/e2e/azure_native_write_test.go in a test subscription (azure-native 3.27.0): runs local-46de8fdd (web, network), local-4c290b71 and local-61d3471a (web-vnet). Fixtures created, imported into a second stack, updated with the field omitted; refreshed state before and after compared."
   },
   "fields": {
     "azure-native:network:PrivateEndpoint": {
@@ -362,6 +362,38 @@
           }
         ],
         "note": "local-46de8fdd: unchanged after omission; no schema default to compare; local-4c290b71: unchanged after omission; no schema default to compare"
+      },
+      "outboundVnetRouting.allTraffic": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-61d3471a: unchanged after omission; no schema default to compare"
+      },
+      "outboundVnetRouting.backupRestoreTraffic": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-61d3471a: unchanged after omission; no schema default to compare"
+      },
+      "outboundVnetRouting.contentShareTraffic": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-61d3471a: unchanged after omission; no schema default to compare"
+      },
+      "outboundVnetRouting.imagePullTraffic": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-61d3471a: unchanged after omission; no schema default to compare"
       },
       "publicNetworkAccess": {
         "category": "omit_keeps",
