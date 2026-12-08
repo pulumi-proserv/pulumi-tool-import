@@ -39,6 +39,9 @@ type Strategy struct {
 	// Fields is the field data file; it is used only for versions its
 	// range covers.
 	Fields *FieldData
+	// Spec is the spec classifier's data; each entry is used only for the
+	// API version it was generated for.
+	Spec *SpecFields
 	// SubscriptionID fills {subscriptionId} when neither the program nor an
 	// ancestor's ID gives it (provider config or ARM_SUBSCRIPTION_ID).
 	SubscriptionID string
@@ -65,7 +68,7 @@ func (s *Strategy) Open(_ context.Context, req providers.OpenRequest) (providers
 	if err != nil {
 		return nil, err
 	}
-	p := &Provider{meta: meta, version: version, subscriptionID: s.SubscriptionID}
+	p := &Provider{meta: meta, spec: s.Spec, version: version, subscriptionID: s.SubscriptionID}
 	if s.Fields != nil {
 		if s.Fields.AppliesTo(version) {
 			p.fields = s.Fields
@@ -81,6 +84,7 @@ func (s *Strategy) Open(_ context.Context, req providers.OpenRequest) (providers
 type Provider struct {
 	meta           *Metadata
 	fields         *FieldData
+	spec           *SpecFields
 	version        string
 	subscriptionID string
 	warning        string
@@ -89,7 +93,7 @@ type Provider struct {
 func (p *Provider) ImportIDs() providers.ImportIDResolver         { return p }
 func (p *Provider) Importability() providers.ImportabilityChecker { return p }
 func (p *Provider) Patcher() providers.StatePatcher {
-	return &Patcher{Meta: p.meta, Fields: p.fields, Version: p.version}
+	return &Patcher{Meta: p.meta, Fields: p.fields, Spec: p.spec, Version: p.version}
 }
 
 // OpenWarning is reported once per opened provider.

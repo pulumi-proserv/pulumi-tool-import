@@ -41,20 +41,28 @@ const (
 //   - Drop: the import has a field the program does not set, and omitting it
 //     leaves Azure unchanged: the provider re-reads it
 //     (maintainSubResourceIfUnset on it or an ancestor) or field data marks
-//     it omit_safe.
+//     it omit_safe, or the REST API spec marks it read-only.
+//   - Note: an import-only field the spec marks create-only. It stays in
+//     state; Azure cannot change it after creation.
 //   - Difference: every other import-only field, and every map-valued field
 //     (tags) whose imported keys the program does not keep, since a PUT
 //     replaces the whole map. Left in state for preview to show.
 type Patcher struct {
-	Meta    *Metadata
-	Fields  *FieldData // nil, or data that applies to Version
+	Meta   *Metadata
+	Fields *FieldData // nil, or data that applies to Version
+	// Spec classifies fields from the REST API spec. Entries apply only when
+	// they were generated for the API version Meta gives the type.
+	Spec    *SpecFields
 	Version string
 }
 
 type walker struct {
 	meta   *Metadata
 	fields *FieldData
+	spec   *SpecFields
 	typ    string
+	api    string
+	urn    string
 	c      *providers.Corrections
 }
 
@@ -70,7 +78,8 @@ func (p *Patcher) Compare(_ context.Context, req providers.CompareRequest) (prov
 			req.Match.URN)}}, nil
 	}
 	c := providers.Corrections{}
-	w := walker{meta: p.Meta, fields: p.Fields, typ: req.Match.Type, c: &c}
+	w := walker{meta: p.Meta, fields: p.Fields, spec: p.Spec, typ: req.Match.Type, api: res.APIVersion,
+		urn: req.Match.URN, c: &c}
 	w.object("", res.InputProperties(), req.Inputs, req.Program, req.Outputs, false, req.Match.URN)
 	c.Changed = len(c.Adds)+len(c.Drops) > 0
 	return c, nil
@@ -251,6 +260,23 @@ func (w walker) importOnly(path string, prop *Property, iv interface{}, maintain
 	case hasEntry && entry.Category == CategoryOmitChanges:
 		w.c.Differences = append(w.c.Differences, providers.Difference{Path: path, Imported: iv,
 			Why: "omitting changes Azure (" + entry.Evidence + ")"})
+	default:
+		w.specOnly(path, iv)
+	}
+}
+
+// specOnly classifies an import-only field the metadata and field data say
+// nothing about, from the REST API spec.
+func (w walker) specOnly(path string, iv interface{}) {
+	sf, ok := w.spec.Lookup(w.typ, w.api, path)
+	switch {
+	case ok && sf.Category == SpecReadOnly:
+		w.c.Drops = append(w.c.Drops, providers.FieldChange{Path: path, Value: iv,
+			Reason: SpecReadOnly, Evidence: "spec"})
+	case ok && sf.Category == SpecCreateOnly:
+		w.c.Notes = append(w.c.Notes, fmt.Sprintf(
+			"%s: %s is create-only in the spec (%s); kept in state, and Azure cannot change it after creation",
+			w.urn, path, sf.Source))
 	default:
 		w.c.Differences = append(w.c.Differences, providers.Difference{Path: path, Imported: iv, Why: "unverified"})
 	}

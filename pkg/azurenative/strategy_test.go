@@ -206,3 +206,10 @@ func TestParseID(t *testing.T) {
 	assert.Nil(t, ParseID(tmpl, vnetID))
 	assert.Nil(t, ParseID(tmpl, rgID))
 }
+
+func TestOpen_SpecFieldsReachThePatcher(t *testing.T) {
+	t.Parallel()
+	spec := subnetSpec("2024-05-01")
+	p := openProvider(t, &Strategy{Loader: staticLoader{testMetadata(t), "3.27.0"}, Spec: spec})
+	assert.Same(t, spec, p.Patcher().(*Patcher).Spec)
+}

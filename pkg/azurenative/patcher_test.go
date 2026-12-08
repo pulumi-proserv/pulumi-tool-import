@@ -17,6 +17,7 @@ package azurenative
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -274,4 +275,76 @@ func keys[V any](m map[string]V) []string {
 		out = append(out, k)
 	}
 	return out
+}
+
+func compareWithSpec(t *testing.T, fields *FieldData, spec *SpecFields, typ string, inputs, program obj,
+) providers.Corrections {
+	t.Helper()
+	p := &Patcher{Meta: testMetadata(t), Fields: fields, Spec: spec, Version: "3.27.0"}
+	c, err := p.Compare(context.Background(), providers.CompareRequest{
+		Match:   providers.Match{URN: "urn:pulumi:s::p::" + typ + "::r", Type: typ},
+		Inputs:  inputs,
+		Program: program,
+	})
+	require.NoError(t, err)
+	return c
+}
+
+func subnetSpec(apiVersion string) *SpecFields {
+	return &SpecFields{Provider: Package, Resources: map[string]*SpecResource{
+		"azure-native:network:Subnet": {
+			APIVersion: apiVersion, File: "virtualNetwork.json", OperationID: "Subnets_CreateOrUpdate",
+			Fields: map[string]string{"etag": SpecReadOnly, "natGateway.id": SpecReadOnly, "sharingScope": SpecCreateOnly},
+		},
+	}}
+}
+
+func TestCompare_SpecReadOnlyIsDroppedAndCreateOnlyNoted(t *testing.T) {
+	t.Parallel()
+	c := compareWithSpec(t, nil, subnetSpec("2024-05-01"), "azure-native:network:Subnet",
+		obj{"resourceGroupName": "rg", "etag": "W/1", "sharingScope": "Tenant", "addressPrefix": "10.0.0.0/24"},
+		obj{"resourceGroupName": "rg"})
+
+	drops := paths(c.Drops)
+	require.Contains(t, drops, "etag", "%+v", c)
+	assert.Equal(t, providers.FieldChange{Path: "etag", Value: "W/1", Reason: "read_only", Evidence: "spec"}, drops["etag"])
+
+	diffs := diffPaths(c.Differences)
+	assert.NotContains(t, diffs, "sharingScope", "create-only is a note, not an unverified difference")
+	assert.NotContains(t, drops, "sharingScope", "create-only stays in state")
+	assert.Equal(t, "unverified", diffs["addressPrefix"].Why)
+	found := false
+	for _, n := range c.Notes {
+		if strings.Contains(n, "sharingScope") && strings.Contains(n, "create-only") {
+			found = true
+		}
+	}
+	assert.True(t, found, "%v", c.Notes)
+}
+
+func TestCompare_SpecAncestorCoversNestedField(t *testing.T) {
+	t.Parallel()
+	c := compareWithSpec(t, nil, subnetSpec("2024-05-01"), "azure-native:network:Subnet",
+		obj{"natGateway": obj{"id": "/x"}},
+		obj{"natGateway": obj{}})
+	assert.Equal(t, "spec", paths(c.Drops)["natGateway.id"].Evidence, "%+v", c)
+}
+
+func TestCompare_SpecForOtherAPIVersionIsIgnored(t *testing.T) {
+	t.Parallel()
+	c := compareWithSpec(t, nil, subnetSpec("2023-09-01"), "azure-native:network:Subnet",
+		obj{"etag": "W/1"}, obj{})
+	assert.Empty(t, c.Drops)
+	assert.Equal(t, "unverified", diffPaths(c.Differences)["etag"].Why)
+}
+
+func TestCompare_WriteTestEvidenceWinsOverSpec(t *testing.T) {
+	t.Parallel()
+	fields := &FieldData{Fields: map[string]map[string]FieldEntry{
+		"azure-native:network:Subnet": {"etag": {Category: CategoryOmitChanges, Evidence: "write-test"}},
+	}}
+	c := compareWithSpec(t, fields, subnetSpec("2024-05-01"), "azure-native:network:Subnet",
+		obj{"etag": "W/1"}, obj{})
+	assert.Empty(t, c.Drops)
+	assert.Contains(t, diffPaths(c.Differences)["etag"].Why, "write-test")
 }
