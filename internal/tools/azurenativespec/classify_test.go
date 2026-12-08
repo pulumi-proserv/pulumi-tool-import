@@ -34,7 +34,8 @@ const fixtureMetadata = `{
       "PUT": [{"name": "name", "location": "path", "value": {"type": "string"}},
         {"name": "widget", "location": "body", "body": {"properties": {
         "kind": {"type": "string", "containers": ["properties"]},
-        "config": {"type": "object", "$ref": "#/types/azure-native:foo:Config", "sdkName": "configuration", "containers": ["properties"]}
+        "config": {"type": "object", "$ref": "#/types/azure-native:foo:Config", "sdkName": "configuration", "containers": ["properties"]},
+        "items": {"type": "array", "items": {"type": "object", "$ref": "#/types/azure-native:foo:Config"}, "sdkName": "entries", "containers": ["properties"]}
       }}}]
     },
     "azure-native:foo:Gadget": {
@@ -84,6 +85,11 @@ func TestGenerate_ClassifiesWidget(t *testing.T) {
 		// object inside a nested one
 		"configuration.machineKey": azurenative.SpecReadOnly,
 		"configuration.depth":      azurenative.SpecReadOnly,
+		// object array elements, with SDK names from the metadata's items
+		// type; a primitive array and a map are not entered
+		"entries[].machineKey": azurenative.SpecReadOnly,
+		"entries[].depth":      azurenative.SpecReadOnly,
+		"tagList":              azurenative.SpecReadOnly,
 	}, r.Fields)
 }
 

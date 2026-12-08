@@ -108,12 +108,20 @@ func (s *SpecFields) Lookup(typ, apiVersion, path string) (SpecField, bool) {
 	if r == nil || r.APIVersion != apiVersion {
 		return SpecField{}, false
 	}
-	parts := splitPath(path)
-	for i := 1; i <= len(parts); i++ {
-		p := strings.Join(parts[:i], ".")
+	// Entries name array elements "x[]": try each prefix of the path, with
+	// every element step before the last written that way.
+	steps := parsePath(path)
+	parts := make([]string, 0, len(steps))
+	for i, st := range steps {
+		p := strings.Join(append(parts, st.key), ".")
 		if c, ok := r.Fields[p]; ok {
 			return SpecField{Path: p, Category: c, Source: r.File + "#" + r.OperationID}, true
 		}
+		key := st.key
+		if st.sel != "" && i < len(steps)-1 {
+			key += "[]"
+		}
+		parts = append(parts, key)
 	}
 	return SpecField{}, false
 }

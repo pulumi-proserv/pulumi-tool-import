@@ -42,6 +42,9 @@
         "color": {"type": "string"},
         "config": {"$ref": "#/definitions/Config"},
         "items": {"type": "array", "items": {"$ref": "#/definitions/Config"}},
+        "names": {"type": "array", "items": {"type": "string", "readOnly": false}},
+        "labels": {"type": "object", "additionalProperties": {"$ref": "#/definitions/Inner"}},
+        "tagList": {"type": "array", "readOnly": true, "items": {"$ref": "#/definitions/Inner"}},
         "parent": {"$ref": "#/definitions/Widget"}
       }
     },

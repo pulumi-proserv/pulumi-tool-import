@@ -21,19 +21,37 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// A path through an array element finds a classified ancestor, so element
-// paths from the array compare are covered by the spec data.
+// Entries inside object arrays are written "subnets[].x" and match every
+// element, whether the compare paired it by key or by position. A classified
+// array or ancestor still covers the paths under it.
 func TestSpecFields_LookupThroughArrayElement(t *testing.T) {
+	t.Parallel()
 	s := &SpecFields{Resources: map[string]*SpecResource{
 		"azure-native:network:VirtualNetwork": {
 			APIVersion: "2024-05-01",
-			Fields:     map[string]string{"subnets.routeTable": "read_only"},
+			Fields: map[string]string{
+				"subnets[].routeTable":                 "read_only",
+				"subnets[].delegations[].actions":      "read_only",
+				"subnets[].ipConfigurations":           "read_only",
+				"subnets[].serviceEndpoints[].service": "create_only",
+			},
 		},
 	}}
-	f, ok := s.Lookup("azure-native:network:VirtualNetwork", "2024-05-01", "subnets[name=a].routeTable.provisioningState")
-	require.True(t, ok)
-	assert.Equal(t, "subnets.routeTable", f.Path)
-	assert.Equal(t, "read_only", f.Category)
+	for path, want := range map[string]string{
+		"subnets[name=a].routeTable.provisioningState": "subnets[].routeTable",
+		"subnets[0].routeTable":                        "subnets[].routeTable",
+		"subnets[name=a].delegations[name=d].actions":  "subnets[].delegations[].actions",
+		"subnets[name=a].ipConfigurations[0].id":       "subnets[].ipConfigurations",
+		"subnets[name=a].serviceEndpoints[0].service":  "subnets[].serviceEndpoints[].service",
+	} {
+		f, ok := s.Lookup("azure-native:network:VirtualNetwork", "2024-05-01", path)
+		require.True(t, ok, path)
+		assert.Equal(t, want, f.Path, path)
+	}
+	for _, path := range []string{"subnets.routeTable", "subnets[name=a].delegations.actions", "subnets[name=a].name"} {
+		_, ok := s.Lookup("azure-native:network:VirtualNetwork", "2024-05-01", path)
+		assert.False(t, ok, path)
+	}
 }
 
 const specFieldsJSON = `{

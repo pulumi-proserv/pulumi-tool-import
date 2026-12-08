@@ -50,7 +50,10 @@ The walk:
 - follows `allOf`, `$ref` across files and `x-ms-client-flatten`;
 - takes SDK names from the metadata.
 
-It does not enter arrays or maps, because Compare treats them as whole
-values. Path parameters that azure-native exposes as inputs, such as
+It enters object arrays and writes their element fields as
+`delegations[].actions`. That entry matches every element Compare pairs,
+whether by key (`delegations[name=a].actions`) or by position
+(`delegations[0].actions`). It does not enter maps or arrays of primitives,
+which Compare treats as whole values. Path parameters that azure-native exposes as inputs, such as
 `name`, are never classified. A body's read-only `name` is not the input
 that names the resource.

@@ -299,7 +299,7 @@ func (g *generator) walk(meta *azurenative.Metadata, file string, schema node, p
 		return err
 	}
 	for _, p := range props {
-		_, target, _, err := g.deref(p.file, p.n)
+		targetFile, target, _, err := g.deref(p.file, p.n)
 		if err != nil {
 			return err
 		}
@@ -329,8 +329,33 @@ func (g *generator) walk(meta *azurenative.Metadata, file string, schema node, p
 			out[path] = class
 			continue
 		}
-		if target["type"] == "array" || target["additionalProperties"] != nil {
-			// Compare treats arrays and maps as whole values.
+		if target["additionalProperties"] != nil {
+			// Compare treats maps as whole values.
+			continue
+		}
+		if target["type"] == "array" {
+			// Compare pairs object array elements, and writes their paths
+			// "x[name=a].y"; Lookup matches those to "x[].y".
+			items, _ := target["items"].(node)
+			if items == nil {
+				continue
+			}
+			itemsFile, itemsTarget, _, err := g.deref(targetFile, items)
+			if err != nil {
+				return err
+			}
+			if !isObject(g, itemsFile, itemsTarget) {
+				continue
+			}
+			var nested map[string]*azurenative.Property
+			if mp != nil && mp.Items != nil && mp.Items.Ref != "" {
+				if t := meta.ResolveRef(mp.Items.Ref); t != nil {
+					nested = t.Properties
+				}
+			}
+			if err := g.walk(meta, targetFile, items, path+"[]", nested, "", stack, out); err != nil {
+				return err
+			}
 			continue
 		}
 		var nested map[string]*azurenative.Property
@@ -344,6 +369,13 @@ func (g *generator) walk(meta *azurenative.Metadata, file string, schema node, p
 		}
 	}
 	return nil
+}
+
+// isObject reports whether a schema has properties of its own or through
+// allOf.
+func isObject(g *generator, file string, schema node) bool {
+	props, err := g.properties(file, schema, map[string]bool{})
+	return err == nil && len(props) > 0
 }
 
 // classOf classifies one schema node from its own readOnly and

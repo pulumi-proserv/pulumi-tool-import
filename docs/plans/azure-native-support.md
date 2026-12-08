@@ -415,17 +415,22 @@ already exists, before Azure Native adds a new kind of strategy.
 
    | Group | Count | Examples | How it clears |
    |---|---|---|---|
-   | A. Read-only inside arrays | ~6 | `delegations[].actions/type`, `serviceEndpoints[].provisioningState`, `privateLinkServiceConnections[].privateLinkServiceConnectionState` | Spec classifier (6a) |
+   | A. Read-only inside arrays | 2 | `delegations[].actions/type`, `serviceEndpoints[].provisioningState`, `privateLinkServiceConnections[].privateLinkServiceConnectionState` | Spec classifier (6a) |
    | B. Values Azure derives | ~5 | subnet and zone group `name`, `type`, element `id` | Derived-value rule (6b) |
    | C. Create-only | 6 | `hyperV`, `isXenon`, `reserved`, `siteConfig.vnetName` | Kept in state, cleared by a program change (6c, 6e) |
    | D. Writable, import-only | ~114 | web and plan defaults, VNet `encryption`, `privateEndpointVNetPolicies` | Write-test evidence (6d) |
    | E. Really different | 2 | `tags["hidden-link: …"]` | Program change, reported as one (6e) |
 
-   - **6a. Classifier enters arrays.** The generator walks `items` of object
-     arrays and writes paths as `delegations[].actions`. Compare's lookup
-     already maps `x[name=a].y` to `x[].y` (since `5825e06`). Maps stay
-     whole. Update the stale comment in `walk` and
-     `docs/azure-native-spec-fields.md`. No Azure writes.
+   - **6a. Classifier enters arrays.** Done. The generator walks `items` of
+     object arrays and writes paths as `delegations[].actions`, and the
+     spec lookup matches element paths to that form. Maps and arrays of
+     primitives stay whole. The regenerated file adds 147 entries and
+     removes none. On the validation fixture it drops
+     `delegations[].actions` and `serviceEndpoints[].provisioningState`,
+     taking preview from 133 to 131 diffs. The other array fields left
+     there (`delegations[].id/type`, `privateLinkServiceConnections[].id`,
+     `...privateLinkServiceConnectionState`) are writable in the spec, so
+     they fall to 6b or 6d.
    - **6b. Values Azure derives.** Drop an import-only field when its value
      is fully determined by the resource's own identity:
      - a body `name` equal to the last name in the ARM ID;
