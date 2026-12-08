@@ -187,6 +187,9 @@ Unlike patch-state tf, this command has no direct-stack mode. --project-dir and
 			if err != nil {
 				return err
 			}
+			if err := checkUnsupported(cmd, os.Stderr, result.Unsupported); err != nil {
+				return err
+			}
 
 			if err := os.WriteFile(outPath, patched, 0o600); err != nil {
 				return fmt.Errorf("writing output: %w", err)

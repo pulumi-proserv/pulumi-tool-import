@@ -74,6 +74,9 @@ azure-native plugin for --azure-native-version and cached.
 				return err
 			}
 			res := pkg.ResolveImportFileIDsAzureNative(&importFile, preview, s, version)
+			if err := checkUnsupported(cmd, cmd.ErrOrStderr(), res.Unsupported); err != nil {
+				return err
+			}
 			out, err := json.MarshalIndent(&importFile, "", "    ")
 			if err != nil {
 				return err
@@ -147,6 +150,9 @@ import does not record.
 				return err
 			}
 			printCorrections(cmd.ErrOrStderr(), result)
+			if err := checkUnsupported(cmd, cmd.ErrOrStderr(), result.Unsupported); err != nil {
+				return err
+			}
 			if dryRun {
 				return nil
 			}

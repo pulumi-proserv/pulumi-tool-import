@@ -21,6 +21,7 @@ func newPatchStateCmd() *cobra.Command {
 		Use:   "patch-state",
 		Short: "Patch imported state with not_read field values from a Terraform (tf) or CloudFormation (cfn) digest",
 	}
+	addStrictFlag(cmd)
 	cmd.AddCommand(newPatchStateTfCmd())
 	cmd.AddCommand(newPatchStateCfnCmd())
 	cmd.AddCommand(newPatchStateImportFileCmd())
