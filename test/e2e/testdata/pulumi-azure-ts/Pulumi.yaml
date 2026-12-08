@@ -1,0 +1,5 @@
+name: tool-import-azure-e2e
+runtime: nodejs
+description: >
+  Pulumi azure v6 program mirroring test/e2e/testdata/azurerm, for
+  TestAzurermBridgedImport (test/e2e/azure_test.go).
