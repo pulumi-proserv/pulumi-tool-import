@@ -341,6 +341,16 @@ backup if any injected resource does not preview as unchanged:
 IDs resolve, not that the values are right. Full background:
 **`docs/non-importable-resources.md`** in the tool repo.
 
+**Azure workspaces.** An azurerm workspace migrates to the bridged `azure`
+package: `resolve tf` uses the `importids/azure/v6` catalog, and
+`--fields data` loads `azure-import-diff-fields.json` alongside the AWS file.
+Terraform state can't feed `azure-native`, `aws-native` or any other native
+package: `resolve` and `patch-state` print an `UNSUPPORTED:` line for each such
+resource and leave it alone. Pass `--strict` to make that an error. For
+`azure-native` targets, use `resolve import-file` and `patch-state
+import-file`; the tool's `docs/support-matrix.md` lists what each package
+supports.
+
 Eliminating the diffs that survive import with `patch-state` (including falsy
 default suppression and how to tell that a field simply needs adding to the
 fields file): **`references/patch-state.md`**.

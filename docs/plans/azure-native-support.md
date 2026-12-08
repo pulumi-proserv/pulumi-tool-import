@@ -348,11 +348,27 @@ already exists, before Azure Native adds a new kind of strategy.
      resolved first, so children can use their IDs.
    - Component resources get the program inputs their state lacks. Provider
      resources are not filled yet.
+   - One registry serves every command: `aws`, `azure`, `aws-native`,
+     `azure-native`, and `Unsupported` for other packages. Each strategy
+     declares the sources it accepts (`providers.SourceAware`). A pairing
+     it doesn't accept is never opened, so a Terraform run never loads
+     azure-native metadata. Each such resource gets an `UNSUPPORTED:` line,
+     and `--strict` on `resolve` and `patch-state` turns those lines into an
+     error before anything is written.
+   - `patch-state tf` and `cfn` keep the bridged fallback for packages with
+     no strategy, because their other destinations are bridged packages a
+     fields file may name. `resolve tf` stays silent for those packages: they
+     keep the Terraform state ID. Both choices keep the AWS golden snapshots
+     unchanged.
+   - When the provider resource has no `inputs.version`, the version is read
+     from its `default_3_27_0`-style name.
 5. **Validate and update the docs.**
-   - Validation: run end to end on the read-only Azure test stack. Success is
-     0 replacements, with only reported differences left in preview.
-   - Docs: a support matrix per provider and step, then the README,
-     `importids/README` and the skills.
+   - Validation: not done. Run end to end on the read-only Azure test stack.
+     Success is 0 replacements, with only reported differences left in
+     preview.
+   - Docs: done. `docs/support-matrix.md` lists each package and step, and
+     the README, `importids/README` and the skills cover `azure` and
+     `azure-native`.
 
 ## Open questions
 

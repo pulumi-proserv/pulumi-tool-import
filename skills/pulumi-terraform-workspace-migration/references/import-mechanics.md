@@ -91,7 +91,12 @@ high. Common causes of a low rate:
   it never substitutes another major's catalog. An explicit import entry
   `version` takes precedence over the digest's `aws@version` pin. If neither
   templates nor composers cover the type, set the ID by hand. The same message
-  also appears when the type has no importer at all — see below.
+  also appears when the type has no importer at all — see below. For azurerm
+  workspaces the destination is the bridged `azure` package. Its catalog,
+  `importids/azure/v6`, imports every azurerm type by its state `id`, keyed by
+  the digest's `azure@version` pin. There is no v7 catalog while `azure` v7 is
+  alpha. Entries for native packages get an `UNSUPPORTED:` line and keep their
+  ID.
 - **Non-importable types.** Some Terraform resource types declare no importer,
   so no ID can ever import them; the attempt fails with the same misleading
   "resource '<id>' does not exist". `digest tf` detects these by asking the
