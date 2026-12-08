@@ -210,8 +210,6 @@ jobs:
         # which would skip t.Cleanup's tofu destroy.
         env:
           E2E_TIMEOUT: 30m
-          # One slot per AWS subtest, so they run in a single round.
-          E2E_PARALLEL: 14
           # Repository variable; "off" skips the Terraform Cloud, Pulumi Cloud, and Scalr tests.
           REMOTE_STATE_E2E: ${{ vars.REMOTE_STATE_E2E }}
         run: make test-e2e
