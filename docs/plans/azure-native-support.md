@@ -541,9 +541,27 @@ already exists, before Azure Native adds a new kind of strategy.
      3. the harness. Built: `test/e2e/azure_native_write_test.go` with
         `web` and `network` fixtures. Candidates are the differences
         patch-state reports without a fix (`--report-json`). Both fixtures
-        preview cleanly in team-ce; not yet run;
-     4. the team-ce runs;
-     5. merging the entries.
+        preview cleanly in team-ce. Stack B ups the explicit provider
+        before importing, as a real migration does;
+     4. the team-ce runs. Done (run `local-46de8fdd`): 128 fields tested
+        across 7 types. All but one kept their value when left out; 2 of
+        those (`clientAffinityEnabled` on the app and slot) are
+        `omit_safe`. Leaving out the storage account's `networkRuleSet`
+        reset `bypass` from `None` to `AzureServices` (`omit_changes`);
+     5. merging the entries. Done, under evidence `write-test-harness`.
+        `customDomainVerificationId` and `hostNameSslStates` were left
+        out: Azure generates them per site, so value-scoped evidence never
+        matches another resource. On the validation fixture's state,
+        diffs drop from 123 to 34, with 26 still without a fix.
+
+     Still open in 6d:
+     - treat the per-site generated values as derived, like 6b;
+     - compare `privateLinkServiceConnectionState` on `status`, not the
+       whole object (its description text varies);
+     - a second web fixture with VNet integration (`outboundVnetRouting`,
+       a managed identity), a VNet with `encryption`, and the validation
+       app's `phpVersion`, `vnetRouteAllEnabled` and
+       `minimumElasticInstanceCount` values.
    - **6e. Program changes.** Done. A `Difference` carries a `Fix` when one
      program change clears it by matching what Azure holds:
      - each tag key the program would drop or change (whole-map

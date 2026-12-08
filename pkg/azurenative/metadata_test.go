@@ -26,7 +26,8 @@ import (
 
 // testdata/metadata-3.27.0-subset.json is metadata-compact.json extracted
 // from the azure-native 3.27.0 darwin-arm64 binary, cut down to the resources
-// of the #128 import test and the types they reference.
+// of the #128 import test and the write-test fixtures, and the types they
+// reference.
 var (
 	fixtureOnce sync.Once
 	fixture     *Metadata
