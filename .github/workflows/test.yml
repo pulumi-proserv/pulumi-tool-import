@@ -122,7 +122,10 @@ jobs:
       - name: Start moto
         run: |
           pipx install 'moto[server]==5.2.7'
-          moto_server -H 127.0.0.1 -p 5000 > "$RUNNER_TEMP/moto.log" 2>&1 &
+          # The fixture attaches an AWS-managed policy, which moto only knows
+          # about when asked to load them.
+          MOTO_IAM_LOAD_MANAGED_POLICIES=true \
+            moto_server -H 127.0.0.1 -p 5000 > "$RUNNER_TEMP/moto.log" 2>&1 &
           for _ in $(seq 30); do
             curl -sf http://127.0.0.1:5000/moto-api/ > /dev/null && exit 0
             sleep 1

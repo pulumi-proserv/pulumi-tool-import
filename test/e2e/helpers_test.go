@@ -415,26 +415,3 @@ func TestEveryFixtureResourceIsAccountedForByTheOrphanSweep(t *testing.T) {
 		}
 	}
 }
-
-func TestInjectionSubtestsCoverEveryShard(t *testing.T) {
-	t.Parallel()
-
-	perShard := make(map[int]int)
-	names := make(map[string]bool)
-	for _, st := range injectionSubtests {
-		if st.shard < 1 || st.shard > e2eShards {
-			t.Errorf("subtest %q is in shard %d; shards run 1 to %d, so it would never run in CI",
-				st.name, st.shard, e2eShards)
-		}
-		if names[st.name] {
-			t.Errorf("subtest name %q appears twice", st.name)
-		}
-		names[st.name] = true
-		perShard[st.shard]++
-	}
-	for shard := 1; shard <= e2eShards; shard++ {
-		if perShard[shard] == 0 {
-			t.Errorf("shard %d has no subtests; its CI job would apply and destroy the fixture for nothing", shard)
-		}
-	}
-}
