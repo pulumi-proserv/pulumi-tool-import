@@ -417,7 +417,7 @@ already exists, before Azure Native adds a new kind of strategy.
    |---|---|---|---|
    | A. Read-only inside arrays | ~6 | `delegations[].actions/type`, `serviceEndpoints[].provisioningState`, `privateLinkServiceConnections[].privateLinkServiceConnectionState` | Spec classifier (6a) |
    | B. Values Azure derives | ~5 | subnet and zone group `name`, `type`, element `id` | Derived-value rule (6b) |
-   | C. Create-only | 6 | `hyperV`, `isXenon`, `reserved`, `siteConfig.vnetName` | Create-only drop (6c), pending a decision |
+   | C. Create-only | 6 | `hyperV`, `isXenon`, `reserved`, `siteConfig.vnetName` | Kept in state, cleared by a program change (6c, 6e) |
    | D. Writable, import-only | ~114 | web and plan defaults, VNet `encryption`, `privateEndpointVNetPolicies` | Write-test evidence (6d) |
    | E. Really different | 2 | `tags["hidden-link: …"]` | Program change, reported as one (6e) |
 
@@ -435,12 +435,16 @@ already exists, before Azure Native adds a new kind of strategy.
      
      Evidence `derived`. A value that differs from what Azure would derive
      is reported, never dropped.
-   - **6c. Create-only drop (decision needed).** Azure cannot change these
-     after creation, so leaving them out of an update cannot change it.
-     Dropping them gives a clean preview, but state then lacks the
-     creation value. The program's value still takes part in diffs and
-     replacements. The other choice is to keep noting them, which leaves
-     them in preview as deletes.
+   - **6c. Create-only fields stay in state (decided 2026-12-08).** Azure
+     ignores them after creation, but azure-native marks most of them
+     `forceNew` (`hyperV`, `isXenon` and `reserved` on AppServicePlan and
+     WebApp). If one were dropped from state, a program that later declares
+     the true value would trigger a replacement. Phase 5's private endpoint
+     showed exactly that with `subnet.*NetworkPolicies`. So they stay in
+     state, and 6e reports each as a program change ("set `reserved: false`
+     to match Azure"). The note says the field forces replacement if
+     changed, and must match Azure. `siteConfig.vnetName` is not `forceNew`
+     but follows the same rule.
    - **6d. Write-test evidence.** Build the harness in
      `docs/azure-native-write-test.md`. Run it in team-ce, never against the read-only fixture,
      for WebApp, WebAppSlot, AppServicePlan, VirtualNetwork, Subnet and
@@ -462,8 +466,8 @@ already exists, before Azure Native adds a new kind of strategy.
      drop carrying evidence. `--strict` could also fail when unverified
      differences remain.
 
-   Order: 6a and 6b (no Azure writes), the 6c decision, then 6d (the
-   bulk, and the only step that writes to Azure), then 6e and 6f.
+   Order: 6a and 6b (no Azure writes), then 6d (the bulk, and the only
+   step that writes to Azure), then 6e and 6f.
 
 ## Open questions
 
@@ -478,4 +482,3 @@ already exists, before Azure Native adds a new kind of strategy.
   exactly.
 - How should a resource be matched when the program changes its name
   between runs? This matters for the rerun criterion in #140.
-- Phase 6c: drop create-only fields from state, or keep reporting them?
