@@ -524,7 +524,97 @@ already exists, before Azure Native adds a new kind of strategy.
      differences remain.
 
    Order: 6a and 6b (no Azure writes), then 6d (the bulk, and the only
-   step that writes to Azure), then 6e and 6f.
+   step that writes to Azure), then 6e and 6f. Phase 7a can run alongside
+   6d step 1, and its results choose which fields 6d tests first.
+
+7. **azurerm as a source of field knowledge, and a repeatable data
+   workflow.** azurerm manages the same Azure resources through the same
+   REST APIs. Its authors had to settle, field by field, the question 6d
+   asks: what Azure does with a value the user leaves out. They encode the
+   answer in schema markings and in hand-written expand/flatten code. The
+   spec and azure-native's generated schema carry none of this. Phase 7
+   measures how much of it carries over, then makes field data generation
+   a maintenance workflow that runs on every azure-native version bump.
+
+   - **7a. Investigation, with no Azure writes.** Work against the azurerm
+     v4.81.0 checkout pinned in `importids/azure/v6/source.json`, for the
+     #128 types. Answer:
+     1. **Boundaries.** Which azurerm resources and blocks correspond to
+        each azure-native type? Known differences:
+        - `azurerm_linux_web_app` and `azurerm_windows_web_app` (and their
+          slot resources) split WebApp and WebAppSlot by OS;
+        - `site_config` is a block in azurerm, an object in azure-native;
+        - `azurerm_service_plan` corresponds to AppServicePlan;
+        - VNet subnets are both inline and `azurerm_subnet`;
+        - `azurerm_private_endpoint` contains the DNS zone group as a
+          block, where azure-native has a separate resource;
+        - app settings and connection strings are separate API calls in
+          azure-native and attributes in azurerm.
+        
+        Record the mapping as data: azure-native path → azurerm resource,
+        attribute path, and the OS or variant condition.
+     2. **Markings.** For each mapped field, record what azurerm says:
+        - `Optional + Computed` (Azure fills it, and leaving it unset keeps
+          it);
+        - `Default` (azurerm sends this value when it is unset);
+        - `ForceNew`;
+        - `DiffSuppressFunc`;
+        - deprecations.
+     3. **Code.** Read the expand functions that build the PUT body. Note
+        where azurerm always sends a field, sends a default, re-reads the
+        existing resource and merges, or carries a comment about API
+        behaviour, such as "the API resets this if omitted" or "must be
+        sent on every update". Those comments are the strongest hints
+        available.
+     4. **Agreement.** Compare the hints with what is already measured:
+        - fixture 2's results (slot fields unchanged, `tags` replaced as a
+          whole);
+        - Phase 5's leftovers;
+        - and, once it exists, 6d's first run.
+        
+        How often does `Optional + Computed` predict "omitting keeps the
+        value"? How often does an azurerm `Default` equal what Azure falls
+        back to?
+     
+     **Outcome:** a short report on the coverage of the 123 validation-fixture leftovers,
+     the agreement rate, and the failure modes. Then a decision: whether
+     azurerm hints become (a) only test-ordering input for 6d, (b) evidence
+     for some classes of field, such as a re-read-and-merge in code, or
+     (c) nothing. My expectation is (a), plus some of (b) where code
+     comments are explicit. Hints never stand in for evidence until the
+     agreement rate earns that.
+   - **7b. Workflow, if 7a supports it.** One documented command per
+     azure-native version, in three stages:
+     1. **Scripts (deterministic).**
+        - Extract azure-native metadata (existing loader).
+        - Classify spec fields (`azurenativespec`).
+        - Extract the azurerm schema and walk its code. This extends
+          `internal/tools/azurermfields`, which already walks azurerm Read
+          paths. It emits markings, `Default`s, and the expand/flatten
+          functions for each attribute.
+        - Join everything into one candidate file per type, with the
+          sources pinned.
+     2. **LLM pass (judgement), with a checked-in prompt** such as
+        `docs/prompts/azure-native-field-mapping.md`.
+        - **Input:** the candidate file and the relevant azurerm source.
+        - **Work:** map fields across resource boundaries, read the
+          expand/flatten code and comments, and propose each field's class.
+          Each proposal cites a file and line and states a confidence.
+        - **Output:** schema-validated JSON. The LLM proposes; it never
+          writes field data.
+     3. **Review and evidence.**
+        - A person reviews the proposals.
+        - Fields marked as evidence-class in 7a go into field data with
+          evidence `azurerm-code` and the citation.
+        - The rest go into the 6d run list, ordered by the proposals.
+        - Write-test results stay the only `omit_keeps`/`omit_safe`
+          evidence for anything else.
+        - A `--check` mode reruns the scripts, and CI fails if pinned
+          inputs drift.
+     
+     Done means a version bump reproduces the data files from pins, the
+     prompt and recorded review decisions, with write tests only for
+     fields whose evidence is missing or changed.
 
 ## Open questions
 
