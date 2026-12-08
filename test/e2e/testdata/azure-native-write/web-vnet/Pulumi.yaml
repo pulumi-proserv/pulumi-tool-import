@@ -78,6 +78,10 @@ resources:
       identity:
         type: SystemAssigned
       virtualNetworkSubnetId: ${appSubnet.id}
+      # Set here too, so stack B's update sends the object with the other
+      # routing subfields left out, as a program that routes app traffic does.
+      outboundVnetRouting:
+        applicationTraffic: true
       siteConfig:
         netFrameworkVersion: v8.0
         alwaysOn: true
