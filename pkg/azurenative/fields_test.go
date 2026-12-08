@@ -55,14 +55,20 @@ func TestParseFieldData_Rejects(t *testing.T) {
 
 func propertyAt(m *Metadata, props map[string]*Property, path string) *Property {
 	var prop *Property
-	for i, part := range splitPath(path) {
+	for i, st := range parsePath(path) {
 		if i > 0 {
 			if prop == nil || prop.Ref == "" {
 				return nil
 			}
 			props = m.ResolveRef(prop.Ref).SDKProperties()
 		}
-		prop = props[part]
+		prop = props[st.key]
+		if st.sel != "" {
+			if !prop.IsObjectArray() {
+				return nil
+			}
+			prop = prop.Items
+		}
 	}
 	return prop
 }

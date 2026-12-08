@@ -86,6 +86,11 @@ func (p *Property) IsMap() bool {
 	return p != nil && p.Type == "object" && p.AdditionalProperties != nil && p.Ref == ""
 }
 
+// IsObjectArray reports whether p is an array of objects with their own type.
+func (p *Property) IsObjectArray() bool {
+	return p != nil && p.Type == "array" && p.Items != nil && p.Items.Ref != ""
+}
+
 // metadataPrefix is how metadata-compact.json begins: its first key is
 // "types" and every type token starts with the package name.
 var metadataPrefix = []byte(`{"types":{"azure-native:`)

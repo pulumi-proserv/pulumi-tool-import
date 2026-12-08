@@ -333,6 +333,14 @@ already exists, before Azure Native adds a new kind of strategy.
    - `Compare` and `WriteState` follow the rules above. Field data adds a
      third category, `absent_means`, for values GET leaves out (the slot's
      `identity.type: None`, which has no metadata default).
+   - Object arrays both sides set are compared element by element. Elements
+     pair by `name`, else `id`, when every element has a distinct one, and
+     by position otherwise. Paths name the element by key, for example
+     `subnets[name=a].privateEndpointNetworkPolicies`, or by position,
+     `serviceEndpoints[0].provisioningState`. A key survives reordering,
+     which an index does not. Field data can match every element with
+     `subnets[].privateEndpointNetworkPolicies`. An element only one side
+     has is reported, never added or dropped.
    - `Program` comes from preview JSON (`newState.inputs`).
 4. **Add the import-file source.** Done: `resolve import-file` and
    `patch-state import-file`.

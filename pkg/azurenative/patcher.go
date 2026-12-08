@@ -20,6 +20,8 @@ import (
 	"fmt"
 	"reflect"
 	"sort"
+	"strconv"
+	"strings"
 
 	"github.com/pulumi-proserv/pulumi-tool-import/pkg/providers"
 )
@@ -111,10 +113,15 @@ func (w walker) object(prefix string, props map[string]*Property, in, prog, out 
 				}
 				continue
 			}
+			if prop.IsObjectArray() {
+				oa, _ := ov.([]interface{})
+				w.array(path, w.meta.ResolveRef(prop.Items.Ref).SDKProperties(), iv, pv, oa, maintained, urn)
+				continue
+			}
 			im, iok := iv.(map[string]interface{})
 			pm, pok := pv.(map[string]interface{})
 			if !iok || !pok || prop == nil || prop.Ref == "" {
-				// Scalars and arrays the program sets: preview shows any
+				// Scalars and scalar arrays the program sets: preview shows any
 				// change, and it is the program's to make.
 				continue
 			}
@@ -123,6 +130,111 @@ func (w walker) object(prefix string, props map[string]*Property, in, prog, out 
 				maintained || prop.MaintainSubResourceIfUnset, urn)
 		}
 	}
+}
+
+// array pairs the elements of an object array the import and the program
+// both set, and compares each pair as an object. Elements pair by "name",
+// else by "id", when every element on both sides has a distinct one, and by
+// position otherwise; the element's path segment says which ("[name=a]",
+// "[id=/subscriptions/…]", "[0]"). An element only one side has is reported:
+// the PUT sends the program's array as a whole.
+//
+// The array's own maintainSubResourceIfUnset is not passed down: it covers an
+// array the program leaves unset, and here the program sets it.
+func (w walker) array(path string, props map[string]*Property, iv, pv interface{}, out []interface{},
+	maintained bool, urn string,
+) {
+	in, iok := iv.([]interface{})
+	prog, pok := pv.([]interface{})
+	if !iok || !pok {
+		return
+	}
+	key := elementKey(in, prog)
+	progUsed := make([]bool, len(prog))
+	for i, ie := range in {
+		sel := selector(key, ie, i)
+		j := findElement(prog, key, ie, i)
+		if j < 0 {
+			w.c.Differences = append(w.c.Differences, providers.Difference{Path: path + sel, Imported: ie,
+				Why: "imported element the program lacks"})
+			continue
+		}
+		progUsed[j] = true
+		im, imOK := ie.(map[string]interface{})
+		pm, pmOK := prog[j].(map[string]interface{})
+		if !imOK || !pmOK {
+			continue
+		}
+		var om map[string]interface{}
+		if k := findElement(out, key, ie, i); k >= 0 {
+			om, _ = out[k].(map[string]interface{})
+		}
+		w.object(path+sel, props, im, pm, om, maintained, urn)
+	}
+	for j, pe := range prog {
+		if !progUsed[j] {
+			w.c.Differences = append(w.c.Differences, providers.Difference{Path: path + selector(key, pe, j),
+				Program: pe, Why: "program element the import lacks"})
+		}
+	}
+}
+
+// elementKeys are the fields that identify an array element, in order of
+// preference.
+var elementKeys = []string{"name", "id"}
+
+// elementKey returns the field every element of both arrays has a distinct,
+// non-empty string value for, or "" to pair by position.
+func elementKey(a, b []interface{}) string {
+	for _, k := range elementKeys {
+		if distinctKeys(a, k) && distinctKeys(b, k) {
+			return k
+		}
+	}
+	return ""
+}
+
+func distinctKeys(elems []interface{}, key string) bool {
+	seen := map[string]bool{}
+	for _, e := range elems {
+		v := elementValue(e, key)
+		if v == "" || seen[v] || strings.ContainsAny(v, "[]") {
+			return false
+		}
+		seen[v] = true
+	}
+	return true
+}
+
+func elementValue(e interface{}, key string) string {
+	m, _ := e.(map[string]interface{})
+	v, _ := m[key].(string)
+	return v
+}
+
+func selector(key string, e interface{}, i int) string {
+	if key == "" {
+		return "[" + strconv.Itoa(i) + "]"
+	}
+	return "[" + key + "=" + elementValue(e, key) + "]"
+}
+
+// findElement returns the index in elems of the element that pairs with e,
+// the i-th element of the other array, or -1.
+func findElement(elems []interface{}, key string, e interface{}, i int) int {
+	if key == "" {
+		if i < len(elems) {
+			return i
+		}
+		return -1
+	}
+	want := elementValue(e, key)
+	for j, c := range elems {
+		if elementValue(c, key) == want {
+			return j
+		}
+	}
+	return -1
 }
 
 func (w walker) importOnly(path string, prop *Property, iv interface{}, maintained bool) {
@@ -291,33 +403,69 @@ func (p *Patcher) WriteState(resource map[string]interface{}, c providers.Correc
 		resource["inputs"] = inputs
 	}
 	for _, a := range c.Adds {
-		setPath(inputs, splitPath(a.Path), a.Value)
+		setPath(inputs, a.Path, a.Value)
 	}
 	for _, d := range c.Drops {
-		deletePath(inputs, splitPath(d.Path))
+		deletePath(inputs, d.Path)
 	}
 	return nil
 }
 
-func setPath(m map[string]interface{}, parts []string, v interface{}) {
-	for _, k := range parts[:len(parts)-1] {
-		next, ok := m[k].(map[string]interface{})
-		if !ok {
-			next = map[string]interface{}{}
-			m[k] = next
-		}
-		m = next
+// setPath sets the value at path, creating missing objects. A path through
+// an array element that is not there changes nothing.
+func setPath(m map[string]interface{}, path string, v interface{}) {
+	steps := parsePath(path)
+	m, last := walkTo(m, steps, true)
+	if m != nil && last.sel == "" {
+		m[last.key] = v
 	}
-	m[parts[len(parts)-1]] = v
 }
 
-func deletePath(m map[string]interface{}, parts []string) {
-	for _, k := range parts[:len(parts)-1] {
-		next, ok := m[k].(map[string]interface{})
-		if !ok {
-			return
-		}
-		m = next
+func deletePath(m map[string]interface{}, path string) {
+	steps := parsePath(path)
+	m, last := walkTo(m, steps, false)
+	if m != nil && last.sel == "" {
+		delete(m, last.key)
 	}
-	delete(m, parts[len(parts)-1])
+}
+
+// walkTo returns the object that holds the path's last step.
+func walkTo(m map[string]interface{}, steps []pathStep, create bool) (map[string]interface{}, pathStep) {
+	for _, st := range steps[:len(steps)-1] {
+		if st.sel != "" {
+			m = elementOf(m[st.key], st.sel)
+		} else {
+			next, ok := m[st.key].(map[string]interface{})
+			if !ok && create {
+				next = map[string]interface{}{}
+				m[st.key] = next
+			}
+			m = next
+		}
+		if m == nil {
+			return nil, pathStep{}
+		}
+	}
+	return m, steps[len(steps)-1]
+}
+
+// elementOf returns the element of an array that a selector ("name=a",
+// "id=…", "0") picks out, or nil.
+func elementOf(v interface{}, sel string) map[string]interface{} {
+	elems, _ := v.([]interface{})
+	if key, want, ok := strings.Cut(sel, "="); ok {
+		for _, e := range elems {
+			if elementValue(e, key) == want {
+				m, _ := e.(map[string]interface{})
+				return m
+			}
+		}
+		return nil
+	}
+	i, err := strconv.Atoi(sel)
+	if err != nil || i < 0 || i >= len(elems) {
+		return nil
+	}
+	m, _ := elems[i].(map[string]interface{})
+	return m
 }

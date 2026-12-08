@@ -114,12 +114,30 @@ func (f *FieldData) AppliesTo(v string) bool {
 }
 
 // Lookup returns the entry for a type and dotted path.
+// Lookup finds the entry for a dotted path. A path through array elements
+// ("subnets[name=a].x") also matches the entry for every element
+// ("subnets[].x").
 func (f *FieldData) Lookup(typ, path string) (FieldEntry, bool) {
 	if f == nil {
 		return FieldEntry{}, false
 	}
-	e, ok := f.Fields[typ][path]
+	if e, ok := f.Fields[typ][path]; ok {
+		return e, true
+	}
+	e, ok := f.Fields[typ][wildcardPath(path)]
 	return e, ok
+}
+
+func wildcardPath(path string) string {
+	steps := parsePath(path)
+	parts := make([]string, len(steps))
+	for i, st := range steps {
+		parts[i] = st.key
+		if st.sel != "" {
+			parts[i] += "[]"
+		}
+	}
+	return strings.Join(parts, ".")
 }
 
 func joinPath(prefix, key string) string {
@@ -129,4 +147,37 @@ func joinPath(prefix, key string) string {
 	return prefix + "." + key
 }
 
-func splitPath(path string) []string { return strings.Split(path, ".") }
+// pathStep is one segment of a correction path: a key, and for an array
+// element its selector ("name=a", "id=…", "0", or "*" for "[]") without
+// brackets.
+type pathStep struct{ key, sel string }
+
+// parsePath splits "a.b[name=x].c" into steps. Selector values may contain
+// dots (ARM IDs do) but never brackets; elementKey falls back to positions
+// for such values.
+func parsePath(path string) []pathStep {
+	var steps []pathStep
+	for len(path) > 0 {
+		end := strings.IndexAny(path, ".[")
+		if end < 0 {
+			steps = append(steps, pathStep{key: path})
+			break
+		}
+		st := pathStep{key: path[:end]}
+		path = path[end:]
+		if path[0] == '[' {
+			closeIdx := strings.IndexByte(path, ']')
+			if closeIdx < 0 {
+				st.sel, path = path[1:], ""
+			} else {
+				st.sel, path = path[1:closeIdx], path[closeIdx+1:]
+			}
+			if st.sel == "" {
+				st.sel = "*" // "[]": every element
+			}
+		}
+		steps = append(steps, st)
+		path = strings.TrimPrefix(path, ".")
+	}
+	return steps
+}
