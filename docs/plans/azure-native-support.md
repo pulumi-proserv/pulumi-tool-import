@@ -461,17 +461,58 @@ already exists, before Azure Native adds a new kind of strategy.
      to match Azure"). The note says the field forces replacement if
      changed, and must match Azure. `siteConfig.vnetName` is not `forceNew`
      but follows the same rule.
-   - **6d. Write-test evidence.** Build the harness in
-     `docs/azure-native-write-test.md`. Run it in team-ce, never against the read-only fixture,
-     for WebApp, WebAppSlot, AppServicePlan, VirtualNetwork, Subnet and
-     PrivateEndpoint. Record each field as `omit_safe` or `omit_changes`,
-     with the versions it covers. Add one rule beyond the harness: an
-     import-only value that equals what Azure falls back to when the field
-     is left out may be dropped from this resource's state even without
-     `omit_safe` evidence. Only the write test can show what that fallback
-     value is, so it must record it. Fixture 2's "61 deletions, 0 changes"
-     on the slot is a hint, not evidence: it used default values, which the
-     harness calls inconclusive.
+   - **6d. Value-scoped write-test evidence.** The ~114 writable fields
+     need empirical evidence, because nothing on disk says what Azure does
+     when an update leaves out a field it holds. I checked:
+     - the azure-native 3.27.0 metadata has no default for any of the 123
+       fields left on the validation fixture;
+     - the pinned web spec declares defaults on 4 of 73 `SiteConfig`
+       properties and none on `AppServicePlanProperties`, and a spec
+       default describes creation, not an update that omits the field;
+     - the provider sends the program's inputs as the PUT body, so its
+       code says what is sent, not what Azure keeps.
+     
+     Fixture 2 showed that Azure services differ: the slot ignored 61
+     omissions, while `tags` was replaced as a whole.
+
+     Accuracy needs less than the original design. The design asked for
+     `omit_safe` for any value, which needs a non-default fixture value for
+     every field, because a reset to the default looks unchanged. Here the
+     question is narrower: for an imported value X, does omitting the field
+     leave X? Evidence for one value is conclusive for that value, and
+     portal-built resources mostly hold defaults. So:
+     - **New category `omit_keeps`**, with `values: [...]`. "Omitting
+       `siteConfig.phpVersion` left `5.6` unchanged." Compare drops the
+       field only when the imported value is in `values`. Any other value
+       is still reported. `omit_safe` stays for fields shown safe for any
+       value. `omit_changes` records a value that omission changed, with
+       the values before and after.
+     - **One fixture per type**, created the way the portal creates it
+       (defaults, as on the validation fixture), in team-ce and never against the read-only fixture. The types
+       are WebApp, WebAppSlot, AppServicePlan, VirtualNetwork and
+       PrivateEndpoint. The harness flow in
+       `docs/azure-native-write-test.md` stays the same: import, snapshot
+       outputs, `up` with the fields omitted, refresh, snapshot again,
+       classify. Step 1 no longer needs non-default values.
+       `ClassifyOmissions` returns `omit_keeps` with the before value where
+       it now returns "inconclusive: equals default".
+     - **Bisection** happens only when something changes, as before. One
+       run per type covers every field that stays unchanged.
+     - **Scope and versions:** entries record the azure-native version and
+       API version, as before. A value-scoped entry generalises across
+       resources only for the same value. Resources whose values differ
+       get more runs, driven by what stays reported.
+     - **Fixture 2:** its results would qualify, since it used defaults,
+       but its GET snapshots were not kept (its resource group is deleted),
+       so it needs a rerun.
+
+     Order inside 6d:
+     1. `omit_keeps` in the field data format and Compare (unit tests,
+        no Azure);
+     2. the classifier change;
+     3. the harness;
+     4. the team-ce runs;
+     5. merging the entries.
    - **6e. Program changes.** For each remaining difference (`omit_changes`
      fields, whole-map fields such as `tags`, unmatched array elements), the
      report names the program change that would clear it, for example "add
