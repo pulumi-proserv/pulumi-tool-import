@@ -1882,6 +1882,11 @@
         "pos": "internal/services/appservice/helpers/auto_heal.go:110"
       },
       {
+        "name": "custom_domain_verification_id",
+        "computed": true,
+        "pos": "internal/services/appservice/windows_web_app_resource.go:231"
+      },
+      {
         "name": "custom_oidc_v2",
         "optional": true,
         "pos": "internal/services/appservice/helpers/auth_v2_schema.go:145"
@@ -1891,6 +1896,11 @@
         "optional": true,
         "computed": true,
         "pos": "internal/services/appservice/helpers/windows_web_app_schema.go:109"
+      },
+      {
+        "name": "default_hostname",
+        "computed": true,
+        "pos": "internal/services/appservice/windows_web_app_resource.go:237"
       },
       {
         "name": "default_provider",
@@ -2087,6 +2097,11 @@
         "pos": "internal/services/appservice/helpers/windows_web_app_schema.go:221"
       },
       {
+        "name": "hosting_environment_id",
+        "computed": true,
+        "pos": "internal/services/appservice/windows_web_app_resource.go:242"
+      },
+      {
         "name": "http2_enabled",
         "optional": true,
         "default": "false",
@@ -2197,6 +2212,11 @@
         "optional": true,
         "computed": true,
         "pos": "internal/services/appservice/windows_web_app_resource.go:156"
+      },
+      {
+        "name": "kind",
+        "computed": true,
+        "pos": "internal/services/appservice/windows_web_app_resource.go:247"
       },
       {
         "name": "last_execution_time",
@@ -2329,6 +2349,11 @@
       },
       {
         "name": "name",
+        "computed": true,
+        "pos": "internal/services/appservice/helpers/shared_schema.go:420"
+      },
+      {
+        "name": "name",
         "pos": "internal/services/appservice/helpers/auth_v2_schema.go:1201"
       },
       {
@@ -2378,9 +2403,24 @@
         "pos": "internal/services/appservice/helpers/auth_v2_schema.go:1215"
       },
       {
+        "name": "outbound_ip_address_list",
+        "computed": true,
+        "pos": "internal/services/appservice/windows_web_app_resource.go:257"
+      },
+      {
+        "name": "outbound_ip_addresses",
+        "computed": true,
+        "pos": "internal/services/appservice/windows_web_app_resource.go:252"
+      },
+      {
         "name": "parameters",
         "optional": true,
         "pos": "internal/services/appservice/helpers/auto_heal.go:122"
+      },
+      {
+        "name": "password",
+        "computed": true,
+        "pos": "internal/services/appservice/helpers/shared_schema.go:427"
       },
       {
         "name": "path",
@@ -2406,6 +2446,16 @@
         "name": "physical_path",
         "optional": true,
         "pos": "internal/services/appservice/helpers/common_web_app_schema.go:119"
+      },
+      {
+        "name": "possible_outbound_ip_address_list",
+        "computed": true,
+        "pos": "internal/services/appservice/windows_web_app_resource.go:270"
+      },
+      {
+        "name": "possible_outbound_ip_addresses",
+        "computed": true,
+        "pos": "internal/services/appservice/windows_web_app_resource.go:265"
       },
       {
         "name": "preload",
@@ -2573,6 +2623,11 @@
       {
         "name": "site_config",
         "pos": "internal/services/appservice/windows_web_app_resource.go:183"
+      },
+      {
+        "name": "site_credential",
+        "computed": true,
+        "pos": "internal/services/appservice/windows_web_app_resource.go:278"
       },
       {
         "name": "slow_request",
@@ -3488,6 +3543,11 @@
         "pos": "internal/services/appservice/helpers/linux_web_app_schema.go:669"
       },
       {
+        "name": "custom_domain_verification_id",
+        "computed": true,
+        "pos": "internal/services/appservice/linux_web_app_resource.go:222"
+      },
+      {
         "name": "custom_oidc_v2",
         "optional": true,
         "pos": "internal/services/appservice/helpers/auth_v2_schema.go:145"
@@ -3497,6 +3557,11 @@
         "optional": true,
         "computed": true,
         "pos": "internal/services/appservice/helpers/linux_web_app_schema.go:105"
+      },
+      {
+        "name": "default_hostname",
+        "computed": true,
+        "pos": "internal/services/appservice/linux_web_app_resource.go:228"
       },
       {
         "name": "default_provider",
@@ -3679,6 +3744,11 @@
         "pos": "internal/services/appservice/helpers/linux_web_app_schema.go:217"
       },
       {
+        "name": "hosting_environment_id",
+        "computed": true,
+        "pos": "internal/services/appservice/linux_web_app_resource.go:233"
+      },
+      {
         "name": "http2_enabled",
         "optional": true,
         "default": "false",
@@ -3783,6 +3853,11 @@
         "optional": true,
         "computed": true,
         "pos": "internal/services/appservice/linux_web_app_resource.go:175"
+      },
+      {
+        "name": "kind",
+        "computed": true,
+        "pos": "internal/services/appservice/linux_web_app_resource.go:238"
       },
       {
         "name": "last_execution_time",
@@ -3915,6 +3990,11 @@
       },
       {
         "name": "name",
+        "computed": true,
+        "pos": "internal/services/appservice/helpers/shared_schema.go:420"
+      },
+      {
+        "name": "name",
         "pos": "internal/services/appservice/helpers/auth_v2_schema.go:1201"
       },
       {
@@ -3964,6 +4044,21 @@
         "pos": "internal/services/appservice/helpers/auth_v2_schema.go:1215"
       },
       {
+        "name": "outbound_ip_address_list",
+        "computed": true,
+        "pos": "internal/services/appservice/linux_web_app_resource.go:248"
+      },
+      {
+        "name": "outbound_ip_addresses",
+        "computed": true,
+        "pos": "internal/services/appservice/linux_web_app_resource.go:243"
+      },
+      {
+        "name": "password",
+        "computed": true,
+        "pos": "internal/services/appservice/helpers/shared_schema.go:427"
+      },
+      {
         "name": "path",
         "optional": true,
         "pos": "internal/services/appservice/helpers/linux_web_app_schema.go:616"
@@ -3977,6 +4072,16 @@
         "name": "php_version",
         "optional": true,
         "pos": "internal/services/appservice/helpers/app_stack.go:386"
+      },
+      {
+        "name": "possible_outbound_ip_address_list",
+        "computed": true,
+        "pos": "internal/services/appservice/linux_web_app_resource.go:261"
+      },
+      {
+        "name": "possible_outbound_ip_addresses",
+        "computed": true,
+        "pos": "internal/services/appservice/linux_web_app_resource.go:256"
       },
       {
         "name": "preserve_url_fragments_for_logins",
@@ -4130,6 +4235,11 @@
       {
         "name": "site_config",
         "pos": "internal/services/appservice/linux_web_app_resource.go:202"
+      },
+      {
+        "name": "site_credential",
+        "computed": true,
+        "pos": "internal/services/appservice/linux_web_app_resource.go:269"
       },
       {
         "name": "slow_request",
@@ -5037,6 +5147,11 @@
         "pos": "internal/services/appservice/helpers/auto_heal.go:110"
       },
       {
+        "name": "custom_domain_verification_id",
+        "computed": true,
+        "pos": "internal/services/appservice/windows_web_app_slot_resource.go:242"
+      },
+      {
         "name": "custom_oidc_v2",
         "optional": true,
         "pos": "internal/services/appservice/helpers/auth_v2_schema.go:145"
@@ -5046,6 +5161,11 @@
         "optional": true,
         "computed": true,
         "pos": "internal/services/appservice/helpers/web_app_slot_schema.go:377"
+      },
+      {
+        "name": "default_hostname",
+        "computed": true,
+        "pos": "internal/services/appservice/windows_web_app_slot_resource.go:248"
       },
       {
         "name": "default_provider",
@@ -5242,6 +5362,11 @@
         "pos": "internal/services/appservice/helpers/web_app_slot_schema.go:475"
       },
       {
+        "name": "hosting_environment_id",
+        "computed": true,
+        "pos": "internal/services/appservice/windows_web_app_slot_resource.go:253"
+      },
+      {
         "name": "http2_enabled",
         "optional": true,
         "default": "false",
@@ -5352,6 +5477,11 @@
         "optional": true,
         "computed": true,
         "pos": "internal/services/appservice/windows_web_app_slot_resource.go:169"
+      },
+      {
+        "name": "kind",
+        "computed": true,
+        "pos": "internal/services/appservice/windows_web_app_slot_resource.go:258"
       },
       {
         "name": "last_execution_time",
@@ -5475,6 +5605,11 @@
       },
       {
         "name": "name",
+        "computed": true,
+        "pos": "internal/services/appservice/helpers/shared_schema.go:420"
+      },
+      {
+        "name": "name",
         "pos": "internal/services/appservice/helpers/auth_v2_schema.go:1201"
       },
       {
@@ -5524,9 +5659,24 @@
         "pos": "internal/services/appservice/helpers/auth_v2_schema.go:1215"
       },
       {
+        "name": "outbound_ip_address_list",
+        "computed": true,
+        "pos": "internal/services/appservice/windows_web_app_slot_resource.go:268"
+      },
+      {
+        "name": "outbound_ip_addresses",
+        "computed": true,
+        "pos": "internal/services/appservice/windows_web_app_slot_resource.go:263"
+      },
+      {
         "name": "parameters",
         "optional": true,
         "pos": "internal/services/appservice/helpers/auto_heal.go:122"
+      },
+      {
+        "name": "password",
+        "computed": true,
+        "pos": "internal/services/appservice/helpers/shared_schema.go:427"
       },
       {
         "name": "path",
@@ -5552,6 +5702,16 @@
         "name": "physical_path",
         "optional": true,
         "pos": "internal/services/appservice/helpers/common_web_app_schema.go:119"
+      },
+      {
+        "name": "possible_outbound_ip_address_list",
+        "computed": true,
+        "pos": "internal/services/appservice/windows_web_app_slot_resource.go:281"
+      },
+      {
+        "name": "possible_outbound_ip_addresses",
+        "computed": true,
+        "pos": "internal/services/appservice/windows_web_app_slot_resource.go:276"
       },
       {
         "name": "preload",
@@ -5716,6 +5876,11 @@
       {
         "name": "site_config",
         "pos": "internal/services/appservice/windows_web_app_slot_resource.go:196"
+      },
+      {
+        "name": "site_credential",
+        "computed": true,
+        "pos": "internal/services/appservice/windows_web_app_slot_resource.go:289"
       },
       {
         "name": "slow_request",
@@ -6294,6 +6459,11 @@
         "pos": "internal/services/appservice/helpers/auth_v2_schema.go:1458"
       },
       {
+        "name": "app_metadata",
+        "computed": true,
+        "pos": "internal/services/appservice/linux_web_app_slot_resource.go:250"
+      },
+      {
         "name": "app_secret",
         "optional": true,
         "pos": "internal/services/appservice/helpers/shared_schema.go:790"
@@ -6609,6 +6779,11 @@
         "pos": "internal/services/appservice/helpers/linux_web_app_schema.go:669"
       },
       {
+        "name": "custom_domain_verification_id",
+        "computed": true,
+        "pos": "internal/services/appservice/linux_web_app_slot_resource.go:229"
+      },
+      {
         "name": "custom_oidc_v2",
         "optional": true,
         "pos": "internal/services/appservice/helpers/auth_v2_schema.go:145"
@@ -6618,6 +6793,11 @@
         "optional": true,
         "computed": true,
         "pos": "internal/services/appservice/helpers/web_app_slot_schema.go:105"
+      },
+      {
+        "name": "default_hostname",
+        "computed": true,
+        "pos": "internal/services/appservice/linux_web_app_slot_resource.go:235"
       },
       {
         "name": "default_provider",
@@ -6800,6 +6980,11 @@
         "pos": "internal/services/appservice/helpers/web_app_slot_schema.go:204"
       },
       {
+        "name": "hosting_environment_id",
+        "computed": true,
+        "pos": "internal/services/appservice/linux_web_app_slot_resource.go:240"
+      },
+      {
         "name": "http2_enabled",
         "optional": true,
         "default": "false",
@@ -6904,6 +7089,11 @@
         "optional": true,
         "computed": true,
         "pos": "internal/services/appservice/linux_web_app_slot_resource.go:184"
+      },
+      {
+        "name": "kind",
+        "computed": true,
+        "pos": "internal/services/appservice/linux_web_app_slot_resource.go:245"
       },
       {
         "name": "last_execution_time",
@@ -7032,6 +7222,11 @@
       },
       {
         "name": "name",
+        "computed": true,
+        "pos": "internal/services/appservice/helpers/shared_schema.go:420"
+      },
+      {
+        "name": "name",
         "pos": "internal/services/appservice/helpers/auth_v2_schema.go:1201"
       },
       {
@@ -7081,6 +7276,21 @@
         "pos": "internal/services/appservice/helpers/auth_v2_schema.go:1215"
       },
       {
+        "name": "outbound_ip_address_list",
+        "computed": true,
+        "pos": "internal/services/appservice/linux_web_app_slot_resource.go:263"
+      },
+      {
+        "name": "outbound_ip_addresses",
+        "computed": true,
+        "pos": "internal/services/appservice/linux_web_app_slot_resource.go:258"
+      },
+      {
+        "name": "password",
+        "computed": true,
+        "pos": "internal/services/appservice/helpers/shared_schema.go:427"
+      },
+      {
         "name": "path",
         "optional": true,
         "pos": "internal/services/appservice/helpers/linux_web_app_schema.go:616"
@@ -7094,6 +7304,16 @@
         "name": "php_version",
         "optional": true,
         "pos": "internal/services/appservice/helpers/app_stack.go:386"
+      },
+      {
+        "name": "possible_outbound_ip_address_list",
+        "computed": true,
+        "pos": "internal/services/appservice/linux_web_app_slot_resource.go:276"
+      },
+      {
+        "name": "possible_outbound_ip_addresses",
+        "computed": true,
+        "pos": "internal/services/appservice/linux_web_app_slot_resource.go:271"
       },
       {
         "name": "preserve_url_fragments_for_logins",
@@ -7244,6 +7464,11 @@
       {
         "name": "site_config",
         "pos": "internal/services/appservice/linux_web_app_slot_resource.go:211"
+      },
+      {
+        "name": "site_credential",
+        "computed": true,
+        "pos": "internal/services/appservice/linux_web_app_slot_resource.go:284"
       },
       {
         "name": "slow_request",

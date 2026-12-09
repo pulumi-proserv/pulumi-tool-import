@@ -638,7 +638,9 @@
     "byResource": {
       "azurerm_linux_web_app": "reads",
       "azurerm_windows_web_app": "reads"
-    }
+    },
+    "azurermComputed": true,
+    "azurermAttr": "custom_domain_verification_id"
   },
   {
     "type": "azure-native:web:WebApp",
@@ -1792,7 +1794,9 @@
     "byResource": {
       "azurerm_linux_web_app_slot": "reads",
       "azurerm_windows_web_app_slot": "reads"
-    }
+    },
+    "azurermComputed": true,
+    "azurermAttr": "custom_domain_verification_id"
   },
   {
     "type": "azure-native:web:WebAppSlot",
