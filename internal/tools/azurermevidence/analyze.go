@@ -228,8 +228,11 @@ func fieldUses(decls []fnDecl, fset *token.FileSet) map[string]string {
 func relPos(fset *token.FileSet, pos token.Pos) string {
 	p := fset.Position(pos)
 	f := p.Filename
-	if i := strings.Index(f, "/internal/services/"); i >= 0 {
-		f = f[i+1:]
+	for _, marker := range []string{"/internal/services/", "/vendor/"} {
+		if i := strings.Index(f, marker); i >= 0 {
+			f = f[i+1:]
+			break
+		}
 	}
 	return fmt.Sprintf("%s:%d", f, p.Line)
 }
@@ -321,7 +324,7 @@ func (a *analyzer) vendorDecl(fn *types.Func) *ast.FuncDecl {
 		f, ok := a.parsed[path]
 		if !ok {
 			var err error
-			f, err = parser.ParseFile(token.NewFileSet(), path, nil, 0)
+			f, err = parser.ParseFile(a.fset, path, nil, 0)
 			if err != nil {
 				continue
 			}
