@@ -136,3 +136,22 @@ resources:
     options:
       provider: ${anp}
       parent: ${rg}
+outputs:
+  # Listing the slot's publishing credentials, as the portal's Deployment
+  # Center does, is what makes Azure report siteConfig.publishingUsername.
+  slotPublishingUser:
+    fn::invoke:
+      function: azure-native:web:listWebAppPublishingCredentialsSlot
+      arguments:
+        resourceGroupName: ${rg.name}
+        name: ${app.name}
+        # The slot's ID, not a literal, so the call waits for the slot.
+        slot:
+          fn::select:
+            - 10
+            - fn::split:
+                - /
+                - ${slot.id}
+      options:
+        provider: ${anp}
+      return: publishingUserName
