@@ -91,11 +91,11 @@ func newPatchStateTfCmd() *cobra.Command {
 cloud API import doesn't return, and optionally inject resources the API
 can't import at all.
 
-Uses a curated fields file (--fields) that lists which fields per resource type
-are not returned by the cloud API on import and need patching. For each matching
+Uses the built-in field data, which lists which fields per resource type are
+not returned by the cloud API on import and need patching. For each matching
 resource, if the state input is nil:
   1. Use the digest value if available (from TF state)
-  2. Fall back to the default from the fields file
+  2. Fall back to the default from the field data
 
 This command runs in one of two modes, chosen by whether --state is set.
 The two modes offer materially different safety: stack mode verifies the
@@ -116,15 +116,14 @@ ZIP bytes must match the imported Lambda codeSha256 when it is available.
   pulumi plugin run import -- patch-state tf \
     --state state.json \
     --digest tf-digest.json \
-    --fields data/aws-import-diff-fields.json \
     --mapping-file mappings.yaml \
     --out patched-state.json
   pulumi stack import --stack my-org/myproject/dev --file patched-state.json
   pulumi preview --stack my-org/myproject/dev
 
---fields also takes a directory: "--fields data" loads every
-<package>-import-diff-fields.json in it (aws, azure), each limited to its
-own package's types.
+--fields replaces the built-in data with a fields file, or with every
+<package>-import-diff-fields.json in a directory, each limited to its own
+package's types.
 
 Stack mode (--project-dir and --stack, omit --state): exports the
 live stack, patches it, and imports the result straight back into that
@@ -142,7 +141,6 @@ secrets are read whenever --project-dir and --stack are set, in either mode.
   pulumi plugin run import -- patch-state tf \
     --project-dir . --stack my-org/myproject/dev \
     --digest tf-digest.json \
-    --fields data/aws-import-diff-fields.json \
     --mapping-file mappings.yaml --config-dir ./terraform \
     --backup-dir .import/backups
 
@@ -491,7 +489,7 @@ diffs may remain. Inspect the final preview before declaring migration complete.
 
 	cmd.Flags().StringVar(&statePath, "state", "", "Exported stack state (from pulumi stack export)")
 	cmd.Flags().StringVar(&digestPath, "digest", "", "TF digest (tf-digest.json)")
-	cmd.Flags().StringVar(&fieldsPath, "fields", "", "Curated fields file, or a directory of <package>-import-diff-fields.json files (such as data/)")
+	cmd.Flags().StringVar(&fieldsPath, "fields", "", fieldsOverrideHelp)
 	cmd.Flags().StringVar(&mappingFile, "mapping-file", "", "Path to YAML mapping file")
 	cmd.Flags().StringVarP(&outPath, "out", "o", "", "Output path for patched state (required in file mode; in stack mode, also writes the state here after verification passes)")
 	cmd.Flags().StringVar(&projectDir, "project-dir", "", "Pulumi project directory. Selects stack mode "+
@@ -513,7 +511,6 @@ diffs may remain. Inspect the final preview before declaring migration complete.
 			"The backup contains decrypted secrets — place it somewhere appropriate.")
 
 	cmd.MarkFlagRequired("digest")
-	cmd.MarkFlagRequired("fields")
 	cmd.MarkFlagRequired("config-dir")
 
 	return cmd

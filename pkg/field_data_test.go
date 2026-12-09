@@ -64,16 +64,16 @@ func TestFieldDataPath(t *testing.T) {
 	assert.Equal(t, filepath.Join("data", "azure-import-diff-fields.json"), FieldDataPath("data", "azure"))
 }
 
-// The repository's own data files must load through the directory form.
-func TestLoadFieldData_RepositoryData(t *testing.T) {
-	ff, err := LoadFieldData(filepath.Join("..", "data"))
+// With no path, the built-in data of every package loads.
+func TestLoadFieldData_Builtin(t *testing.T) {
+	ff, err := LoadFieldData("")
 	require.NoError(t, err)
-	assert.NotEmpty(t, ff.Fields)
+	assert.Contains(t, ff.Fields, "aws:s3/bucket:Bucket")
+	assert.Contains(t, ff.Fields, "azure:mssql/server:Server")
 }
 
 func TestLoadFieldData_AzureData(t *testing.T) {
-	ff, err := LoadFieldData(FieldDataPath(filepath.Join("..", "data"), "azure"))
-	require.NoError(t, err)
+	ff := BuiltinFieldsFor("azure")
 	server := ff.Fields["azure:mssql/server:Server"].NotRead
 	require.Contains(t, server, "administratorLoginPassword")
 	assert.Nil(t, server["administratorLoginPassword"].Default, "the password comes from the TF digest or config secrets, never a default")

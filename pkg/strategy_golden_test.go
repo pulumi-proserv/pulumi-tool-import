@@ -65,8 +65,7 @@ func TestGolden_PatchStateTF(t *testing.T) {
 	state := readGoldenFixture(t, "state.json", nil)
 	var digest ModuleMap
 	readGoldenFixture(t, "digest.json", &digest)
-	fields, err := LoadFieldsFile("../data/aws-import-diff-fields.json")
-	require.NoError(t, err)
+	fields := BuiltinFieldsFor("aws")
 
 	out, result, err := PatchStateWithArchiveOptions(state, &digest, fields, nil, nil, nil, "", ArchiveOptions{})
 	require.NoError(t, err)
@@ -84,8 +83,7 @@ func TestGolden_PatchStateCFN(t *testing.T) {
 	state := readGoldenFixture(t, "state.json", nil)
 	var nameMap map[string]*ModuleResource
 	readGoldenFixture(t, "cfn_namemap.json", &nameMap)
-	fields, err := LoadFieldsFile("../data/aws-import-diff-fields.json")
-	require.NoError(t, err)
+	fields := BuiltinFieldsFor("aws")
 
 	out, result, err := PatchStateFromCFN(state, nameMap, fields, nil, "")
 	require.NoError(t, err)

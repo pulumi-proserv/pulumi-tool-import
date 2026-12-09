@@ -423,7 +423,6 @@ func assertSidecarMatches(t *testing.T, sidecar *pkg.NonImportableFile, want map
 func patchStateArgs(fx *fixture, p *provisioned) []string {
 	return []string{"patch-state", "tf",
 		"--digest", p.digestPath,
-		"--fields", filepath.Join(fx.repoRoot, "data", "aws-import-diff-fields.json"),
 		"--config-dir", p.tfDir,
 	}
 }
