@@ -88,6 +88,24 @@ jobs:
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: 'go.mod'
+          # setup-go's key is shared by every workflow, and the first job to
+          # save it (a small lint job) fixes its contents, so this job used to
+          # restore an almost empty build cache and spend ~2.5 minutes
+          # compiling the e2e binary.
+          cache: false
+
+      - name: Cache Go build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          # run_id makes each run save a fresh entry, and restore-keys picks
+          # up the newest one, so the cache follows the code.
+          key: e2e-go-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.run_id }}
+          restore-keys: |
+            e2e-go-${{ runner.os }}-${{ hashFiles('go.sum') }}-
+            e2e-go-${{ runner.os }}-
 
       - name: Download dependencies
         run: go mod download
@@ -165,10 +183,18 @@ jobs:
 
       - name: Verify remote-state credentials
         if: vars.REMOTE_STATE_E2E != 'off'
+        env:
+          REMOTE_STATE_E2E_SKIP: ${{ vars.REMOTE_STATE_E2E_SKIP }}
         run: |
           # check NAME URL: fail unless the token in $NAME can GET the URL.
           check() {
             local name=$1 url=$2
+            local host=${url#https://}; host=${host%%/*}
+            # REMOTE_STATE_E2E_SKIP: comma-separated hostnames whose tests are off.
+            if [[ ",${REMOTE_STATE_E2E_SKIP// /}," == *",$host,"* ]]; then
+              echo "Skipping $name: REMOTE_STATE_E2E_SKIP lists $host"
+              return
+            fi
             # ${!name} reads the variable named by $name.
             if [ -z "${!name:-}" ]; then
               echo "::error::$name is empty; the ESC environment did not supply it"
@@ -194,6 +220,7 @@ jobs:
           E2E_TIMEOUT: 30m
           # Repository variable; "off" skips the Terraform Cloud, Pulumi Cloud, and Scalr tests.
           REMOTE_STATE_E2E: ${{ vars.REMOTE_STATE_E2E }}
+          REMOTE_STATE_E2E_SKIP: ${{ vars.REMOTE_STATE_E2E_SKIP }}
         run: make test-e2e
 
       # A failed or cancelled run can leave real AWS resources behind with

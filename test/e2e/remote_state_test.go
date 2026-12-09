@@ -122,6 +122,17 @@ func TestRemoteStateScalr(t *testing.T) {
 	})
 }
 
+// hostSkipped reports whether hostname is in list, a comma-separated list of
+// hostnames such as "app.terraform.io,pulumi-proserv.scalr.io".
+func hostSkipped(list, hostname string) bool {
+	for _, h := range strings.Split(list, ",") {
+		if strings.TrimSpace(h) == hostname {
+			return true
+		}
+	}
+	return false
+}
+
 type remoteFixture struct {
 	host       remoteHost
 	ctx        context.Context
@@ -134,6 +145,9 @@ func newRemoteFixture(t *testing.T, h remoteHost) *remoteFixture {
 	t.Helper()
 	if os.Getenv("REMOTE_STATE_E2E") == "off" {
 		t.Skip("REMOTE_STATE_E2E=off: the tests against third-party hosts are switched off")
+	}
+	if hostSkipped(os.Getenv("REMOTE_STATE_E2E_SKIP"), h.hostname) {
+		t.Skipf("REMOTE_STATE_E2E_SKIP lists %s: the tests against it are switched off", h.hostname)
 	}
 	if os.Getenv(h.tokenEnv) == "" {
 		t.Skipf("%s is not set; set it to a token that can read %s/%s on %s",
