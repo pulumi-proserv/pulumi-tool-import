@@ -183,10 +183,18 @@ jobs:
 
       - name: Verify remote-state credentials
         if: vars.REMOTE_STATE_E2E != 'off'
+        env:
+          REMOTE_STATE_E2E_SKIP: ${{ vars.REMOTE_STATE_E2E_SKIP }}
         run: |
           # check NAME URL: fail unless the token in $NAME can GET the URL.
           check() {
             local name=$1 url=$2
+            local host=${url#https://}; host=${host%%/*}
+            # REMOTE_STATE_E2E_SKIP: comma-separated hostnames whose tests are off.
+            if [[ ",${REMOTE_STATE_E2E_SKIP// /}," == *",$host,"* ]]; then
+              echo "Skipping $name: REMOTE_STATE_E2E_SKIP lists $host"
+              return
+            fi
             # ${!name} reads the variable named by $name.
             if [ -z "${!name:-}" ]; then
               echo "::error::$name is empty; the ESC environment did not supply it"
@@ -212,6 +220,7 @@ jobs:
           E2E_TIMEOUT: 30m
           # Repository variable; "off" skips the Terraform Cloud, Pulumi Cloud, and Scalr tests.
           REMOTE_STATE_E2E: ${{ vars.REMOTE_STATE_E2E }}
+          REMOTE_STATE_E2E_SKIP: ${{ vars.REMOTE_STATE_E2E_SKIP }}
         run: make test-e2e
 
       # A failed or cancelled run can leave real AWS resources behind with
