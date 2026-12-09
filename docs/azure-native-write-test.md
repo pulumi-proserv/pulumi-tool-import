@@ -71,9 +71,6 @@ A fixture with a `seed/` program creates stack A from it. The seed is the
 same project plus settings the main program leaves out (`web-vnet`: VNet
 routing, `vnetRouteAllEnabled`, VNet `encryption`, and others), so those
 settings are import-only in stack B and get tested at non-default values.
-The `web-vnet` seed also lists the slot's publishing credentials, as the
-portal's Deployment Center does, so Azure reports the slot's
-`siteConfig.publishingUsername`.
 `PTI_WRITE_TEST_FIXTURES=web-vnet` runs only the named fixtures
 (comma-separated).
 
