@@ -129,3 +129,55 @@ func TestLoadTruthPrefersFieldData(t *testing.T) {
 	_, hasStorage := got["azure-native:storage:StorageAccount x"]
 	assert.False(t, hasStorage, "outside the #128 types")
 }
+
+func TestAnchoredDropsUnreadPlacesOfSharedTypes(t *testing.T) {
+	raw := map[string]map[string]bool{
+		"address_space": {"addressspace": true, "addressspace.addressprefixes": true,
+			"virtualnetworkpeerings.remoteaddressspace.addressprefixes": true},
+	}
+	amb := map[string]bool{"addressspace.addressprefixes": true, "virtualnetworkpeerings.remoteaddressspace.addressprefixes": true}
+	got := deepest(anchored(raw, amb, "address_space"))
+	assert.Equal(t, []string{"addressspace.addressprefixes"}, got)
+
+	// A field reached in a helper is anchored by the block above it.
+	raw["ddos.id"] = map[string]bool{"ddosprotectionplan.id": true, "natgateway.id": true}
+	raw["ddos"] = map[string]bool{"ddosprotectionplan": true}
+	amb["ddosprotectionplan.id"], amb["natgateway.id"] = true, true
+	assert.Equal(t, []string{"ddosprotectionplan.id"}, deepest(anchored(raw, amb, "ddos.id")))
+}
+
+func TestArgumentChain(t *testing.T) {
+	schema := map[string]tfAttr{
+		"site_config":           {Path: "site_config", Required: true},
+		"site_config.always_on": {Path: "site_config.always_on", Optional: true},
+		"site_config.scm_type":  {Path: "site_config.scm_type", Computed: true},
+		"outbound":              {Path: "outbound", Computed: true},
+		"outbound.ip":           {Path: "outbound.ip", Optional: true},
+	}
+	assert.True(t, argumentChain(schema, "site_config.always_on"))
+	assert.False(t, argumentChain(schema, "site_config.scm_type"))
+	assert.False(t, argumentChain(schema, "outbound.ip"), "a computed block makes its fields outputs")
+}
+
+func TestPulumiInputsUseRenames(t *testing.T) {
+	ps := &pulumiSchema{renames: map[string]map[string]string{
+		"azure:appservice/W:W":         {"siteConfig": "site_config"},
+		"azure:appservice/WSite:WSite": {"http2Enabled": "http2_enabled", "use32BitWorker": "use_32_bit_worker"},
+	}}
+	ps.Resources = map[string]struct {
+		InputProperties map[string]*pulumiProp `json:"inputProperties"`
+	}{"azure:appservice/W:W": {InputProperties: map[string]*pulumiProp{
+		"siteConfig":     {Ref: "#/types/azure:appservice/WSite:WSite"},
+		"clientCertMode": {Type: "string"},
+	}}}
+	ps.Types = map[string]struct {
+		Properties map[string]*pulumiProp `json:"properties"`
+	}{"azure:appservice/WSite:WSite": {Properties: map[string]*pulumiProp{
+		"http2Enabled": {Type: "boolean"}, "use32BitWorker": {Type: "boolean"}, "alwaysOn": {Type: "boolean"},
+	}}}
+	got := ps.inputs("azure:appservice/W:W")
+	assert.Equal(t, "siteConfig.http2Enabled", got["site_config.http2_enabled"])
+	assert.Equal(t, "siteConfig.use32BitWorker", got["site_config.use_32_bit_worker"])
+	assert.Equal(t, "siteConfig.alwaysOn", got["site_config.always_on"])
+	assert.Equal(t, "clientCertMode", got["client_cert_mode"])
+}

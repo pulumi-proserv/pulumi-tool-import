@@ -26,6 +26,7 @@ import (
 	"fmt"
 	"go/ast"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -37,9 +38,10 @@ func main() {
 	version := flag.String("azure-native-version", "3.27.0", "azure-native version whose metadata to load")
 	fieldData := flag.String("field-data", "data/azure-native-import-diff-fields.json", "write-test field data")
 	reportPath := flag.String("report", "", "patch-state import-file --report-json output for the validation fixture")
+	pulumiAzure := flag.String("pulumi-azure", "", "pulumi-azure checkout (v6.40.2); its schema.json and bridge-metadata.json name the inputs")
 	out := flag.String("out", "docs/azurerm-evidence", "output directory")
 	flag.Parse()
-	if err := run(*checkout, *version, *fieldData, *reportPath, *out); err != nil {
+	if err := run(*checkout, *pulumiAzure, *version, *fieldData, *reportPath, *out); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
@@ -81,9 +83,13 @@ type fieldRow struct {
 	SchemaAttr  string            `json:"azurermAttr,omitempty"`
 }
 
-func run(checkout, version, fieldDataPath, reportPath, outDir string) error {
-	if checkout == "" || reportPath == "" {
-		return fmt.Errorf("--azurerm and --report are required")
+func run(checkout, pulumiAzure, version, fieldDataPath, reportPath, outDir string) error {
+	if checkout == "" || reportPath == "" || pulumiAzure == "" {
+		return fmt.Errorf("--azurerm, --pulumi-azure and --report are required")
+	}
+	ps, err := loadPulumiSchema(filepath.Join(pulumiAzure, "provider/cmd/pulumi-resource-azure"))
+	if err != nil {
+		return err
 	}
 	md, err := azurenative.NewLoader().Load(version)
 	if err != nil {
@@ -119,7 +125,32 @@ func run(checkout, version, fieldDataPath, reportPath, outDir string) error {
 	if err := writeJSON(outDir+"/fields.json", rows); err != nil {
 		return err
 	}
-	return os.WriteFile(outDir+"/tables.md", []byte(tables(facts, rows)), 0o644)
+	if err := os.WriteFile(outDir+"/tables.md", []byte(tables(facts, rows)), 0o644); err != nil {
+		return err
+	}
+	var states []*stateResource
+	for _, r := range rmResources {
+		s, err := importState(a, md, ps, r)
+		if err != nil {
+			return fmt.Errorf("%s: %w", r.Name, err)
+		}
+		states = append(states, s)
+	}
+	var cov []coverageRow
+	for _, row := range rows {
+		c := coverage(states, md, row.truthField)
+		if c.Status == "not-recorded" && row.AzurermRead == "unmapped" {
+			c.Status = "unknown-to-azurerm"
+		}
+		cov = append(cov, coverageRow{truthField: row.truthField, Status: c.Status, Attrs: c.Attrs})
+	}
+	if err := writeJSON(outDir+"/import-state.json", states); err != nil {
+		return err
+	}
+	if err := writeJSON(outDir+"/import-state-fields.json", cov); err != nil {
+		return err
+	}
+	return os.WriteFile(outDir+"/import-state.md", []byte(stateTables(states, cov)), 0o644)
 }
 
 func analyse(a *analyzer, md *azurenative.Metadata, r rmResource) (*rmFacts, error) {
