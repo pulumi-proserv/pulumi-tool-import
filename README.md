@@ -506,7 +506,10 @@ imported resource with the program's checked inputs from
   what Azure derives from the resource's ARM ID: its `name`, its `type`, or
   an array element's `id`, `name` and `type` when the element's ID is a
   child of the resource's. A `name` that is the resource's own path input is
-  never dropped;
+  never dropped. Also dropped: a web app's catch-all access rule that Azure
+  appends to `ipSecurityRestrictions` or `scmIpSecurityRestrictions`
+  ("Deny all" or "Allow all", `Any`, priority 2147483647) when it matches
+  Azure's rule exactly, since an update that leaves it out keeps it;
 - **report**: every other import-only field, every map (`tags`) the
   program would replace, and fields the spec marks create-only. These stay
   in state for preview to show. When one program change would clear a

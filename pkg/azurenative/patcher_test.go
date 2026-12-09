@@ -522,3 +522,47 @@ func TestCompare_OmitKeepsMatchesNamedSubfields(t *testing.T) {
 	require.True(t, ok, "another status stays reported")
 	assert.Contains(t, d.Why, "untested value")
 }
+
+// Azure appends a catch-all access rule to a site's restrictions: "Deny all"
+// when there are Allow rules. An update that leaves it out keeps it, so it is
+// dropped from state when it is exactly Azure's rule, and reported otherwise.
+func TestCompare_ImplicitAccessRuleDropped(t *testing.T) {
+	t.Parallel()
+	allow := obj{"name": "Allow_x", "action": "Allow", "ipAddress": "10.0.0.0/8", "priority": 300.0}
+	deny := obj{"name": "Deny all", "action": "Deny", "description": "Deny all access",
+		"ipAddress": "Any", "priority": 2147483647.0}
+	for _, field := range []string{"ipSecurityRestrictions", "scmIpSecurityRestrictions"} {
+		c := compare(t, nil, "azure-native:web:WebApp",
+			obj{"siteConfig": obj{field: arr{allow, deny}}}, obj{},
+			obj{"siteConfig": obj{field: arr{allow}}})
+		path := "siteConfig." + field + "[name=Deny all]"
+		assert.Contains(t, paths(c.Drops), path, field)
+		assert.NotContains(t, diffPaths(c.Differences), path, field)
+	}
+
+	// State read with UseNumber holds the priority as a json.Number.
+	numbered := obj{"name": "Deny all", "action": "Deny", "ipAddress": "Any", "priority": json.Number("2147483647")}
+	c := compare(t, nil, "azure-native:web:WebApp",
+		obj{"siteConfig": obj{"ipSecurityRestrictions": arr{allow, numbered}}}, obj{},
+		obj{"siteConfig": obj{"ipSecurityRestrictions": arr{allow}}})
+	assert.Contains(t, paths(c.Drops), "siteConfig.ipSecurityRestrictions[name=Deny all]", "json.Number priority")
+
+	custom := obj{"name": "Deny all", "action": "Deny", "ipAddress": "10.1.0.0/16", "priority": 2147483647.0}
+	c = compare(t, nil, "azure-native:web:WebApp",
+		obj{"siteConfig": obj{"ipSecurityRestrictions": arr{allow, custom}}}, obj{},
+		obj{"siteConfig": obj{"ipSecurityRestrictions": arr{allow}}})
+	assert.Contains(t, diffPaths(c.Differences), "siteConfig.ipSecurityRestrictions[name=Deny all]",
+		"a rule that is not Azure's own is reported")
+}
+
+func TestWriteState_DropsArrayElement(t *testing.T) {
+	t.Parallel()
+	res := map[string]interface{}{"inputs": map[string]interface{}{"siteConfig": map[string]interface{}{
+		"ipSecurityRestrictions": []interface{}{
+			map[string]interface{}{"name": "Allow_x"}, map[string]interface{}{"name": "Deny all"}}}}}
+	p := &Patcher{}
+	require.NoError(t, p.WriteState(res, providers.Corrections{Drops: []providers.FieldChange{
+		{Path: "siteConfig.ipSecurityRestrictions[name=Deny all]"}}}))
+	assert.Equal(t, []interface{}{map[string]interface{}{"name": "Allow_x"}},
+		res["inputs"].(map[string]interface{})["siteConfig"].(map[string]interface{})["ipSecurityRestrictions"])
+}

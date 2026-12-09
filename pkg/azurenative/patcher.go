@@ -18,6 +18,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"reflect"
 	"sort"
 	"strconv"
@@ -181,6 +182,11 @@ func (w walker) array(path string, props map[string]*Property, iv, pv interface{
 	for i, ie := range in {
 		sel := selector(key, ie, i)
 		j := findElement(prog, key, ie, i)
+		if j < 0 && implicitAccessRule(path, ie) {
+			w.c.Drops = append(w.c.Drops, providers.FieldChange{Path: path + sel, Value: ie,
+				Reason: "azure-implicit", Evidence: "omission-test"})
+			continue
+		}
 		if j < 0 {
 			w.c.Differences = append(w.c.Differences, providers.Difference{Path: path + sel, Imported: ie,
 				Why: "imported element the program lacks"})
@@ -206,6 +212,32 @@ func (w walker) array(path string, props map[string]*Property, iv, pv interface{
 				Program: pe, Why: "program element the import lacks"})
 		}
 	}
+}
+
+// implicitAccessRule reports whether an element of a site's access
+// restrictions is exactly the catch-all rule Azure appends on its own: "Deny
+// all" after Allow rules, or "Allow all" when there are none. An update that
+// leaves it out keeps it.
+func implicitAccessRule(path string, e interface{}) bool {
+	steps := parsePath(path)
+	if len(steps) == 0 {
+		return false
+	}
+	if k := steps[len(steps)-1].key; k != "ipSecurityRestrictions" && k != "scmIpSecurityRestrictions" {
+		return false
+	}
+	m, ok := e.(map[string]interface{})
+	if !ok || m["ipAddress"] != "Any" || !equal(m["priority"], math.MaxInt32) {
+		return false
+	}
+	for k := range m {
+		switch k {
+		case "name", "action", "description", "ipAddress", "priority":
+		default:
+			return false
+		}
+	}
+	return (m["name"] == "Deny all" && m["action"] == "Deny") || (m["name"] == "Allow all" && m["action"] == "Allow")
 }
 
 // elementKeys are the fields that identify an array element, in order of
@@ -567,8 +599,15 @@ func setPath(m map[string]interface{}, path string, v interface{}) {
 func deletePath(m map[string]interface{}, path string) {
 	steps := parsePath(path)
 	m, last := walkTo(m, steps, false)
-	if m != nil && last.sel == "" {
+	switch {
+	case m == nil:
+	case last.sel == "":
 		delete(m, last.key)
+	default:
+		elems, _ := m[last.key].([]interface{})
+		if i := elementIndex(elems, last.sel); i >= 0 {
+			m[last.key] = append(append([]interface{}{}, elems[:i]...), elems[i+1:]...)
+		}
 	}
 }
 
@@ -596,21 +635,29 @@ func walkTo(m map[string]interface{}, steps []pathStep, create bool) (map[string
 // "id=…", "0") picks out, or nil.
 func elementOf(v interface{}, sel string) map[string]interface{} {
 	elems, _ := v.([]interface{})
-	if key, want, ok := strings.Cut(sel, "="); ok {
-		for _, e := range elems {
-			if elementValue(e, key) == want {
-				m, _ := e.(map[string]interface{})
-				return m
-			}
-		}
-		return nil
-	}
-	i, err := strconv.Atoi(sel)
-	if err != nil || i < 0 || i >= len(elems) {
+	i := elementIndex(elems, sel)
+	if i < 0 {
 		return nil
 	}
 	m, _ := elems[i].(map[string]interface{})
 	return m
+}
+
+// elementIndex returns the index of the element a selector picks out, or -1.
+func elementIndex(elems []interface{}, sel string) int {
+	if key, want, ok := strings.Cut(sel, "="); ok {
+		for i, e := range elems {
+			if elementValue(e, key) == want {
+				return i
+			}
+		}
+		return -1
+	}
+	i, err := strconv.Atoi(sel)
+	if err != nil || i < 0 || i >= len(elems) {
+		return -1
+	}
+	return i
 }
 
 // containsValue reports whether v is one of values. With match, object

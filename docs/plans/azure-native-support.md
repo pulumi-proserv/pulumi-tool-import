@@ -595,6 +595,11 @@ already exists, before Azure Native adds a new kind of strategy.
      all at the end. Unverified fields and imported array elements get no
      fix. An implicit "Deny all" rule is an example of an element Azure
      keeps when the program leaves it out, so adding it would be wrong.
+     Instead, patch-state drops Azure's catch-all access rule from state
+     (reason `azure-implicit`, evidence `omission-test`) when an element
+     of `ipSecurityRestrictions` or `scmIpSecurityRestrictions` matches it
+     exactly. On the validation fixture that leaves 10 diffs: 9 with a
+     program fix, and the slot's `publishingUsername`.
      The tool never edits the program. On the validation fixture,
      applying the tag, `hyperV` and `isXenon` fixes to a copy of the
      program took the preview from 123 to 119 diffs, with 0 replacements.
