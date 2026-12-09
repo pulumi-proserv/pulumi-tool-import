@@ -20,6 +20,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/pulumi-proserv/pulumi-tool-import/pkg/azurenative"
 )
 
 // Outcome is what a write test saw when the field was left out of an
@@ -88,7 +90,16 @@ func init() {
 // from fixture 2, where omitting them removed the portal's hidden-link tag.
 func loadTruth(fieldDataPath, reportPath string) ([]truthField, error) {
 	var fd fieldData
-	if err := readJSONFile(fieldDataPath, &fd); err != nil {
+	if fieldDataPath == "" {
+		// The built-in write-test data, read in this tool's shape.
+		b, err := json.Marshal(azurenative.BuiltinFieldData())
+		if err == nil {
+			err = json.Unmarshal(b, &fd)
+		}
+		if err != nil {
+			return nil, err
+		}
+	} else if err := readJSONFile(fieldDataPath, &fd); err != nil {
 		return nil, err
 	}
 	var rep report

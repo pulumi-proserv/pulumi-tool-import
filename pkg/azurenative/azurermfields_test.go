@@ -16,8 +16,6 @@ package azurenative
 
 import (
 	"context"
-	"path/filepath"
-	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -103,9 +101,7 @@ func TestCompare_AzurermIsTheLastEvidence(t *testing.T) {
 
 func TestAzurermFieldsRepoData(t *testing.T) {
 	t.Parallel()
-	_, file, _, _ := runtime.Caller(0)
-	f, err := LoadAzurermFields(filepath.Join(filepath.Dir(file), "..", "..", "data", "azure-native-azurerm-fields.json"))
-	require.NoError(t, err)
+	f := BuiltinAzurermFields()
 	// The fields that changed Azure when left out in write tests must never
 	// be dropped by this data.
 	for _, c := range []struct{ typ, path string }{
