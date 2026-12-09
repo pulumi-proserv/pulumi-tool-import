@@ -1,11 +1,11 @@
 # Azure Native write test
 
-The write test produces the `write-test` evidence in
-`data/azure-native-import-diff-fields.json`. It answers one question per
+The write test produces the `write-test` evidence in the built-in field data
+(`pkg/azurenative/zz_field_data.go`). It answers one question per
 field: if a program omits a field that import copied into state, does
 `pulumi up` change Azure?
 
-The spec classifier (`data/azure-native-spec-fields.json`) cannot answer
+The spec classifier (`pkg/azurenative/zz_spec_fields.go`) cannot answer
 this. A spec says what Azure ignores (`readOnly`) and what it cannot change
 (`x-ms-mutability`), but not what a PUT without a writable field does. Azure
 may keep the value, reset it to a default, or clear it.
@@ -92,7 +92,15 @@ esc run team-ce/azure/team-ce -- env PTI_AZURE_WRITE_TEST=1 PTI_WRITE_TEST_OUT=/
 
 ## Field data categories
 
-`data/azure-native-import-diff-fields.json` records the results:
+The test writes one JSON file per fixture to `PTI_WRITE_TEST_OUT`. Merge
+them into the built-in field data, then review the diff of
+`pkg/azurenative/zz_field_data.go`:
+
+```sh
+make merge-azure-native-write-results RESULTS="$PTI_WRITE_TEST_OUT/*.json"
+```
+
+The field data records these categories:
 
 | Category | Means | Compare |
 |---|---|---|

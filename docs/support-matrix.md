@@ -30,11 +30,11 @@ any package.
 
 | Package | Terraform (`patch-state tf`) | CloudFormation (`patch-state cfn`) | Import file (`patch-state import-file`) |
 |---|---|---|---|
-| `aws` | `data/aws-import-diff-fields.json`, asset sentinels, Lambda code, raw-state deltas. Stack or file mode | Same fields file, plus Lambda code download. File mode only | Unsupported |
-| `azure` (azurerm) | `data/azure-import-diff-fields.json`. It covers only the fixture's types so far | Not applicable | Unsupported |
+| `aws` | Built-in field data, asset sentinels, Lambda code, raw-state deltas. Stack or file mode | Same field data, plus Lambda code download. File mode only | Unsupported |
+| `azure` (azurerm) | Built-in field data. It covers only the fixture's types so far | Not applicable | Unsupported |
 | `aws-native` | Unsupported | Unsupported | Unsupported |
-| `azure-native` | Unsupported | Not applicable | Compared with the program's checked inputs from `pulumi preview --json`, using `data/azure-native-import-diff-fields.json`. Inputs only |
-| Any other package | Patched only for types the fields file names. Otherwise counted as "No fields to patch" | Same as Terraform | Unsupported |
+| `azure-native` | Unsupported | Not applicable | Compared with the program's checked inputs from `pulumi preview --json`, using the built-in field data, spec classes and azurerm data. Inputs only |
+| Any other package | Patched only for types the field data names. Otherwise counted as "No fields to patch" | Same as Terraform | Unsupported |
 
 ## Unsupported resources and `--strict`
 

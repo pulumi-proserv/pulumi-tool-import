@@ -332,7 +332,6 @@ backup if any injected resource does not preview as unchanged:
 
     pulumi plugin run import -- patch-state tf \
       --digest tf-digest.json \
-      --fields data/aws-import-diff-fields.json \
       --config-dir ./terraform \
       --non-importable imports-ready.non-importable.json \
       --project-dir . --stack "<org>/<project>/<stack>"
@@ -343,7 +342,7 @@ IDs resolve, not that the values are right. Full background:
 
 **Azure workspaces.** An azurerm workspace migrates to the bridged `azure`
 package: `resolve tf` uses the `importids/azure/v6` catalog, and
-`--fields data` loads `azure-import-diff-fields.json` alongside the AWS file.
+`patch-state tf` uses the built-in azure field data alongside the AWS data.
 Terraform state can't feed `azure-native`, `aws-native` or any other native
 package: `resolve` and `patch-state` print an `UNSUPPORTED:` line for each such
 resource and leave it alone. Pass `--strict` to make that an error. For

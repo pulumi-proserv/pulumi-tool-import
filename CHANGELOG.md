@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Field data is built in** (#167). The aws, azure and azure-native field
+  data, the azure-native REST API spec classes and the azurerm import data are
+  compiled into the binary, so `patch-state tf`, `patch-state cfn`,
+  `patch-state import-file` and `resolve import-file` need no data files and
+  no `data/` checkout. `--fields` is optional everywhere and replaces the
+  built-in field data with a JSON file. `--spec-fields` and `--azurerm-fields`
+  are removed. The generators write the Go files, and
+  `make merge-azure-native-write-results` folds write-test results in.
+
 ## [0.4.0] - 2026-12-07
 
 ### Added
