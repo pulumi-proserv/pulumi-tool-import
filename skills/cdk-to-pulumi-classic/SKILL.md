@@ -84,8 +84,8 @@ by hand — both are wrong here). Communicate the adjusted plan before proceedin
   form is required — a plain `https://github.com/...` server 404s. Confirm with
   `pulumi plugin run import -- version`. Or build with
   `go build -o bin/pulumi-tool-import .`. Provides `digest cfn`,
-  `resolve cfn`, `patch-state cfn`, `set-secrets`. `patch-state cfn` needs the
-  curated `aws-import-diff-fields.json` that ships with the tool.
+  `resolve cfn`, `patch-state cfn`, `set-secrets`. `patch-state cfn` uses the
+  curated AWS field data built into the tool.
 - **`pulumi` CLI**, with the latest `@pulumi/aws` in the project.
 - CDK CLI + Docker only if you need `cdk synth` — the digest reads the
   **deployed** template, so synth is optional (use it to confirm the app hasn't
@@ -220,14 +220,13 @@ result, with the goal of a **literal 0-change preview without `pulumi up`**:
 
 `patch-state cfn` currently supports **file mode only**. Export/import remain
 required; `--project-dir` and `--stack` read config secrets, not select direct-stack
-patching. Use the fields file from the tool repository's `data/` directory.
+patching. The field data is built into the tool.
 
 ```bash
 pulumi stack export --stack "<org>/<project>/<stack>" --show-secrets --file state.json
 pulumi plugin run import -- patch-state cfn \
   --state state.json \
   --digest .import/<stack>-cfn-digest.json \
-  --fields <tool-repo>/data/aws-import-diff-fields.json \
   --region <region> \
   --artifacts-dir ./artifacts \
   --project-dir . --stack "<org>/<project>/<stack>" \

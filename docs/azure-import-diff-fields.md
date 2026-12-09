@@ -1,10 +1,9 @@
 # Azure Import Diff Fields Reference
 
-Background for `data/azure-import-diff-fields.json`, the field data for the
-bridged `azure` package (Terraform `azurerm`). It uses the AWS file's format
+Background for `pkg/zz_azure_fields.go`, the built-in field data for the
+bridged `azure` package (Terraform `azurerm`). It uses the AWS data's format
 and categories; see [aws-import-diff-fields.md](aws-import-diff-fields.md).
-Load it with `--fields data/azure-import-diff-fields.json`, or `--fields data`
-to load every package's file.
+`patch-state tf` uses it with no flags.
 
 The file is generated. Do not edit it by hand; regenerate it:
 

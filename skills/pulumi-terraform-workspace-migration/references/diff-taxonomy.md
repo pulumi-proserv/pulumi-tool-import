@@ -17,7 +17,7 @@ removes the entire `not_read` population — which in practice is most of the
 post-import wall — so whatever still diffs afterwards is, by construction,
 something you have to reason about rather than look up.
 
-**`aws-import-diff-fields.json` is a `not_read` catalogue, not a general
+**The built-in AWS field data (`pkg/aws_fields_data.go`) is a `not_read` catalogue, not a general
 classifier.** Every entry in it is a `not_read` field, because that is the only
 class `patch-state` can patch. The other five categories below have no entries
 and never will — assigning one of them is a judgement you make from the
@@ -71,7 +71,7 @@ Record the evidence in the migration decisions document.
 
 Some diffs are **not** provider behavior at all: the field reads and writes
 correctly, but the program computes a value that differs from what was imported.
-Do **not** add these to `aws-import-diff-fields.json` — the field isn't the
+Do **not** add these to the AWS field data — the field isn't the
 problem, its wiring is. Document them per-resource instead.
 
 | Cause | Example | Resolution |
@@ -83,7 +83,7 @@ problem, its wiring is. Document them per-resource instead.
 
 ## Classifying an unknown field
 
-1. Check `aws-import-diff-fields.json` — if listed, use its category.
+1. Check the AWS field data (`pkg/aws_fields_data.go`) — if listed, use its category.
 2. If not, read the TF provider's Read function for that resource:
    - Never appears in `d.Set()` → `not_read` (`bridge_default` if the schema has
      a default, else `aws_api_limitation`)

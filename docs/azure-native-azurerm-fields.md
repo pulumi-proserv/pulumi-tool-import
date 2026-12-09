@@ -1,10 +1,11 @@
 # azure-native azurerm fields
 
-`data/azure-native-azurerm-fields.json` lists, for each azure-native type,
+`pkg/azurenative/zz_azurerm_fields.go` lists, for each azure-native type,
 the input paths that azurerm knows about but a pulumi-azure import of the
-same resource would not record as an input. `patch-state import-file
---azurerm-fields` uses it to drop such fields from imported state with
-reason `not_imported_by_azurerm`.
+same resource would not record as an input. `patch-state import-file` uses
+this built-in data to drop such fields from imported state with reason
+`not_imported_by_azurerm`. The write test turns it off with the hidden
+`--without-azurerm-evidence` flag, so those fields still get tested.
 
 ## When it applies
 

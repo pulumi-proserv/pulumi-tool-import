@@ -29,7 +29,7 @@ CATALOG_MODULES := importids/catalog importids/aws/v6 importids/aws/v7 importids
 AWS_CATALOG_MAJORS ?= 6 7
 
 .PHONY: all build test test-e2e test-e2e-remote lint lint-e2e fmt fmt-check vet vet-e2e tidy check clean \
-	update-import-id-formats import-id-formats-check update-azure-import-id-formats update-azure-import-diff-fields update-azure-native-spec-fields update-azure-native-azurerm-fields test-catalogs vet-catalogs lint-catalogs lint-module \
+	update-import-id-formats import-id-formats-check update-azure-import-id-formats update-azure-import-diff-fields update-azure-native-spec-fields update-azure-native-azurerm-fields merge-azure-native-write-results test-catalogs vet-catalogs lint-catalogs lint-module \
 	verify-archive-policy verify-archive-policy-mutations
 
 all: build
@@ -170,7 +170,7 @@ update-azure-import-diff-fields:
 	@test -n "$(AZURERM_CHECKOUT)" -a -n "$(PULUMI_AZURE_CHECKOUT)" || { echo "set AZURERM_CHECKOUT and PULUMI_AZURE_CHECKOUT"; exit 1; }
 	$(GO) run ./internal/tools/azurermfields --source importids/azure/v6/source.json \
 	    --checkout $(AZURERM_CHECKOUT) --pulumi-azure $(PULUMI_AZURE_CHECKOUT) \
-	    --out data/azure-import-diff-fields.json --excluded docs/azure-import-diff-fields-excluded.json
+	    --excluded docs/azure-import-diff-fields-excluded.json
 
 # azure-native spec classes are generated from the Azure REST API specs at the
 # azure-rest-api-specs submodule pin of the azure-native release, using the
@@ -184,20 +184,25 @@ AZURE_SPECS_REF ?= 32dc345ab71d7f32bdb937cdf0031043e74b44c8
 update-azure-native-spec-fields:
 	@test -n "$(AZURE_SPECS)$(AZURE_SPECS_WORK)" || { echo "set AZURE_SPECS or AZURE_SPECS_WORK"; exit 1; }
 	$(GO) run ./internal/tools/azurenativespec --version $(AZURE_NATIVE_VERSION) \
-	    --out data/azure-native-spec-fields.json \
 	    $(if $(AZURE_SPECS),--specs $(AZURE_SPECS) --revision $(AZURE_SPECS_REF),--specs-ref $(AZURE_SPECS_REF) --work $(AZURE_SPECS_WORK))
 
-# What a pulumi-azure import records, for the azure-native types in the spec
-# fields file, from the azurerm and pulumi-azure checkouts pinned in
+# What a pulumi-azure import records, for the azure-native types the built-in
+# spec classes cover, from the azurerm and pulumi-azure checkouts pinned in
 # importids/azure/v6/source.json (see update-azure-import-diff-fields):
 #   make update-azure-native-azurerm-fields AZURERM_CHECKOUT=<dir> PULUMI_AZURE_CHECKOUT=<dir>
 # AZURERM_FIELDS_CHECK=1 compares instead of writing.
 update-azure-native-azurerm-fields:
 	@test -n "$(AZURERM_CHECKOUT)" -a -n "$(PULUMI_AZURE_CHECKOUT)" || { echo "set AZURERM_CHECKOUT and PULUMI_AZURE_CHECKOUT"; exit 1; }
-	$(GO) run ./internal/tools/azurermevidence --azurerm $(AZURERM_CHECKOUT) --pulumi-azure $(PULUMI_AZURE_CHECKOUT) \
+	$(GO) run ./internal/tools/azurermevidence --generate --azurerm $(AZURERM_CHECKOUT) --pulumi-azure $(PULUMI_AZURE_CHECKOUT) \
 	    --source importids/azure/v6/source.json --azure-native-version $(AZURE_NATIVE_VERSION) \
-	    --types-from data/azure-native-spec-fields.json --data-out data/azure-native-azurerm-fields.json \
 	    $(if $(AZURERM_FIELDS_CHECK),--check)
+
+# Write-test results (one JSON file per fixture from the azure-native write
+# test) are merged into the built-in field data:
+#   make merge-azure-native-write-results RESULTS="<dir>/*.json"
+merge-azure-native-write-results:
+	@test -n "$(RESULTS)" || { echo "set RESULTS"; exit 1; }
+	$(GO) run ./internal/tools/fielddata merge $(foreach f,$(wildcard $(RESULTS)),--from $(f))
 
 check: fmt-check vet lint import-id-formats-check
 

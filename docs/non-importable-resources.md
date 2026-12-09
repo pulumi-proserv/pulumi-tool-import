@@ -132,7 +132,6 @@ sidecar and a preview of the program.
 ```bash
 pulumi plugin run import -- patch-state tf \
   --digest tf-digest.json \
-  --fields data/aws-import-diff-fields.json \
   --config-dir ./terraform \
   --non-importable imports-ready.non-importable.json \
   --project-dir . --stack my-org/myproject/dev
@@ -197,7 +196,6 @@ pulumi stack export --stack my-org/myproject/dev --show-secrets > state.json
 pulumi plugin run import -- patch-state tf \
   --state state.json --out injected.json \
   --digest tf-digest.json \
-  --fields data/aws-import-diff-fields.json \
   --config-dir ./terraform \
   --project-dir . --stack my-org/myproject/dev \
   --non-importable imports-ready.non-importable.json \
@@ -299,7 +297,7 @@ object to read; against a resource that does not exist, every provider returns
 probe to add here.
 
 This repo already treats that class of knowledge as curated data:
-[`data/aws-import-diff-fields.json`](aws-import-diff-fields.md) records, per
+the built-in AWS field data ([aws-import-diff-fields.md](aws-import-diff-fields.md)) records, per
 type, the fields the provider does not return on import (`not_read`), so
 `patch-state` can fill them from the digest. Read gaps for injected resources
 belong in the same place — established by observation, not derivation.
