@@ -1,0 +1,2784 @@
+[
+  {
+    "type": "azure-native:network:PrivateDnsZoneGroup",
+    "path": "name",
+    "outcome": "not tested",
+    "label": "derived",
+    "source": "report",
+    "inValidation": true,
+    "wire": "name",
+    "azurermRead": "never-reads",
+    "updateWrites": true,
+    "updateStyle": "fresh-put+merge",
+    "azurermResource": "azurerm_private_endpoint#private_dns_zone_group",
+    "byResource": {
+      "azurerm_private_endpoint#private_dns_zone_group": "never-reads"
+    },
+    "azurermAttr": "name"
+  },
+  {
+    "type": "azure-native:network:PrivateEndpoint",
+    "path": "customDnsConfigs",
+    "outcome": "no change",
+    "label": "omit_safe",
+    "source": "field-data",
+    "inValidation": false,
+    "wire": "properties.customDnsConfigs",
+    "azurermRead": "reads",
+    "readPos": "internal/services/network/private_endpoint_resource.go:668",
+    "updateWrites": true,
+    "updateStyle": "fresh-put+merge",
+    "azurermResource": "azurerm_private_endpoint",
+    "byResource": {
+      "azurerm_private_endpoint": "reads"
+    },
+    "azurermComputed": true,
+    "azurermAttr": "custom_dns_configs"
+  },
+  {
+    "type": "azure-native:network:PrivateEndpoint",
+    "path": "customNetworkInterfaceName",
+    "outcome": "no change",
+    "label": "omit_safe",
+    "source": "field-data",
+    "inValidation": false,
+    "wire": "properties.customNetworkInterfaceName",
+    "azurermRead": "reads",
+    "readPos": "internal/services/network/private_endpoint_resource.go:703",
+    "updateWrites": true,
+    "updateStyle": "fresh-put+merge",
+    "azurermResource": "azurerm_private_endpoint",
+    "byResource": {
+      "azurerm_private_endpoint": "reads"
+    },
+    "azurermAttr": "custom_network_interface_name"
+  },
+  {
+    "type": "azure-native:network:PrivateEndpoint",
+    "path": "privateLinkServiceConnections[].id",
+    "outcome": "not tested",
+    "label": "derived",
+    "source": "report",
+    "inValidation": true,
+    "wire": "properties.privateLinkServiceConnections[].id",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "fresh-put+merge",
+    "azurermResource": "azurerm_private_endpoint",
+    "byResource": {
+      "azurerm_private_endpoint": "never-reads"
+    },
+    "azurermComputed": true,
+    "azurermAttr": "id"
+  },
+  {
+    "type": "azure-native:network:PrivateEndpoint",
+    "path": "privateLinkServiceConnections[].privateLinkServiceConnectionState",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.privateLinkServiceConnections[].properties.privateLinkServiceConnectionState",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "fresh-put+merge",
+    "azurermResource": "azurerm_private_endpoint",
+    "byResource": {
+      "azurerm_private_endpoint": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:network:Subnet",
+    "path": "delegations[].actions",
+    "outcome": "not tested",
+    "label": "read_only",
+    "source": "report",
+    "inValidation": true,
+    "wire": "properties.delegations[].properties.actions",
+    "azurermRead": "reads",
+    "readPos": "internal/services/network/subnet_resource.go:750",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_subnet",
+    "byResource": {
+      "azurerm_subnet": "reads"
+    },
+    "azurermAttr": "actions"
+  },
+  {
+    "type": "azure-native:network:Subnet",
+    "path": "delegations[].id",
+    "outcome": "not tested",
+    "label": "derived",
+    "source": "report",
+    "inValidation": true,
+    "wire": "properties.delegations[].id",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_subnet",
+    "byResource": {
+      "azurerm_subnet": "never-reads"
+    },
+    "azurermAttr": "id"
+  },
+  {
+    "type": "azure-native:network:Subnet",
+    "path": "delegations[].type",
+    "outcome": "not tested",
+    "label": "derived",
+    "source": "report",
+    "inValidation": true,
+    "wire": "properties.delegations[].type",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_subnet",
+    "byResource": {
+      "azurerm_subnet": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:network:Subnet",
+    "path": "name",
+    "outcome": "not tested",
+    "label": "derived",
+    "source": "report",
+    "inValidation": true,
+    "wire": "name",
+    "azurermRead": "never-reads",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_subnet",
+    "byResource": {
+      "azurerm_subnet": "never-reads"
+    },
+    "azurermAttr": "name"
+  },
+  {
+    "type": "azure-native:network:Subnet",
+    "path": "privateEndpointNetworkPolicies",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "wire": "properties.privateEndpointNetworkPolicies",
+    "azurermRead": "reads",
+    "readPos": "internal/services/network/subnet_resource.go:617",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_subnet",
+    "byResource": {
+      "azurerm_subnet": "reads"
+    },
+    "azurermDefault": "string(subnets.VirtualNetworkPrivateEndpointNetworkPoliciesDisabled)",
+    "azurermAttr": "private_endpoint_network_policies"
+  },
+  {
+    "type": "azure-native:network:Subnet",
+    "path": "privateLinkServiceNetworkPolicies",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "wire": "properties.privateLinkServiceNetworkPolicies",
+    "azurermRead": "reads",
+    "readPos": "internal/services/network/subnet_resource.go:618",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_subnet",
+    "byResource": {
+      "azurerm_subnet": "reads"
+    },
+    "azurermDefault": "true",
+    "azurermAttr": "private_link_service_network_policies_enabled"
+  },
+  {
+    "type": "azure-native:network:Subnet",
+    "path": "serviceEndpoints[].locations",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "wire": "properties.serviceEndpoints[].locations",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_subnet",
+    "byResource": {
+      "azurerm_subnet": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:network:Subnet",
+    "path": "serviceEndpoints[].provisioningState",
+    "outcome": "not tested",
+    "label": "read_only",
+    "source": "report",
+    "inValidation": true,
+    "wire": "properties.serviceEndpoints[].provisioningState",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_subnet",
+    "byResource": {
+      "azurerm_subnet": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:network:Subnet",
+    "path": "type",
+    "outcome": "not tested",
+    "label": "derived",
+    "source": "report",
+    "inValidation": true,
+    "wire": "type",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_subnet",
+    "byResource": {
+      "azurerm_subnet": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:network:VirtualNetwork",
+    "path": "enableDdosProtection",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "wire": "properties.enableDdosProtection",
+    "azurermRead": "reads",
+    "readPos": "internal/services/network/virtual_network_resource.go:993",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_virtual_network",
+    "byResource": {
+      "azurerm_virtual_network": "reads"
+    }
+  },
+  {
+    "type": "azure-native:network:VirtualNetwork",
+    "path": "encryption",
+    "outcome": "changed Azure",
+    "label": "omit_changes",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.encryption",
+    "azurermRead": "reads",
+    "readPos": "internal/services/network/virtual_network_resource.go:471",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_virtual_network",
+    "byResource": {
+      "azurerm_virtual_network": "reads"
+    },
+    "azurermAttr": "encryption"
+  },
+  {
+    "type": "azure-native:network:VirtualNetwork",
+    "path": "privateEndpointVNetPolicies",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.privateEndpointVNetPolicies",
+    "azurermRead": "reads",
+    "readPos": "internal/services/network/virtual_network_resource.go:455",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_virtual_network",
+    "byResource": {
+      "azurerm_virtual_network": "reads"
+    },
+    "azurermDefault": "string(virtualnetworks.PrivateEndpointVNetPoliciesDisabled)",
+    "azurermAttr": "private_endpoint_vnet_policies"
+  },
+  {
+    "type": "azure-native:network:VirtualNetwork",
+    "path": "virtualNetworkPeerings",
+    "outcome": "not tested",
+    "label": "maintain-sub-resource",
+    "source": "report",
+    "inValidation": true,
+    "wire": "properties.virtualNetworkPeerings",
+    "azurermRead": "reads",
+    "readPos": "internal/services/network/virtual_network_resource.go:458",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_virtual_network",
+    "byResource": {
+      "azurerm_virtual_network": "reads"
+    }
+  },
+  {
+    "type": "azure-native:web:AppServicePlan",
+    "path": "asyncScalingEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.asyncScalingEnabled",
+    "azurermRead": "unmapped",
+    "updateWrites": false,
+    "updateStyle": "",
+    "azurermResource": ""
+  },
+  {
+    "type": "azure-native:web:AppServicePlan",
+    "path": "elasticScaleEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.elasticScaleEnabled",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/service_plan_resource.go:461",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_service_plan",
+    "byResource": {
+      "azurerm_service_plan": "reads"
+    }
+  },
+  {
+    "type": "azure-native:web:AppServicePlan",
+    "path": "hyperV",
+    "outcome": "not tested",
+    "label": "create_only",
+    "source": "report",
+    "inValidation": true,
+    "wire": "properties.hyperV",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/service_plan_resource.go:450",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_service_plan",
+    "byResource": {
+      "azurerm_service_plan": "reads"
+    }
+  },
+  {
+    "type": "azure-native:web:AppServicePlan",
+    "path": "isCustomMode",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.isCustomMode",
+    "azurermRead": "unmapped",
+    "updateWrites": false,
+    "updateStyle": "",
+    "azurermResource": ""
+  },
+  {
+    "type": "azure-native:web:AppServicePlan",
+    "path": "isSpot",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.isSpot",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_service_plan",
+    "byResource": {
+      "azurerm_service_plan": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:AppServicePlan",
+    "path": "isXenon",
+    "outcome": "not tested",
+    "label": "create_only",
+    "source": "report",
+    "inValidation": true,
+    "wire": "properties.isXenon",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_service_plan",
+    "byResource": {
+      "azurerm_service_plan": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:AppServicePlan",
+    "path": "maximumElasticWorkerCount",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.maximumElasticWorkerCount",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/service_plan_resource.go:468",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_service_plan",
+    "byResource": {
+      "azurerm_service_plan": "reads"
+    },
+    "azurermComputed": true,
+    "azurermAttr": "maximum_elastic_worker_count"
+  },
+  {
+    "type": "azure-native:web:AppServicePlan",
+    "path": "perSiteScaling",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.perSiteScaling",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/service_plan_resource.go:465",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_service_plan",
+    "byResource": {
+      "azurerm_service_plan": "reads"
+    },
+    "azurermDefault": "false",
+    "azurermAttr": "per_site_scaling_enabled"
+  },
+  {
+    "type": "azure-native:web:AppServicePlan",
+    "path": "sku.family",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "wire": "sku.family",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_service_plan",
+    "byResource": {
+      "azurerm_service_plan": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:AppServicePlan",
+    "path": "sku.size",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "wire": "sku.size",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_service_plan",
+    "byResource": {
+      "azurerm_service_plan": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:AppServicePlan",
+    "path": "targetWorkerCount",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.targetWorkerCount",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_service_plan",
+    "byResource": {
+      "azurerm_service_plan": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:AppServicePlan",
+    "path": "targetWorkerSizeId",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.targetWorkerSizeId",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_service_plan",
+    "byResource": {
+      "azurerm_service_plan": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:AppServicePlan",
+    "path": "zoneRedundant",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.zoneRedundant",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/service_plan_resource.go:467",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_service_plan",
+    "byResource": {
+      "azurerm_service_plan": "reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "autoGeneratedDomainNameLabelScope",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.autoGeneratedDomainNameLabelScope",
+    "azurermRead": "unmapped",
+    "updateWrites": false,
+    "updateStyle": "",
+    "azurermResource": ""
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "clientAffinityEnabled",
+    "outcome": "no change",
+    "label": "omit_safe",
+    "source": "field-data",
+    "inValidation": false,
+    "wire": "properties.clientAffinityEnabled",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/windows_web_app_resource.go:677",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "reads",
+      "azurerm_windows_web_app": "reads"
+    },
+    "azurermDefault": "false",
+    "azurermAttr": "client_affinity_enabled"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "clientAffinityProxyEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.clientAffinityProxyEnabled",
+    "azurermRead": "unmapped",
+    "updateWrites": false,
+    "updateStyle": "",
+    "azurermResource": ""
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "clientCertEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.clientCertEnabled",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/windows_web_app_resource.go:678",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "reads",
+      "azurerm_windows_web_app": "reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "clientCertMode",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.clientCertMode",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/windows_web_app_resource.go:679",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "reads",
+      "azurerm_windows_web_app": "reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "containerSize",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.containerSize",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "never-reads",
+      "azurerm_windows_web_app": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "customDomainVerificationId",
+    "outcome": "no change",
+    "label": "omit_safe",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.customDomainVerificationId",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/windows_web_app_resource.go:681",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "reads",
+      "azurerm_windows_web_app": "reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "dailyMemoryTimeQuota",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.dailyMemoryTimeQuota",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "never-reads",
+      "azurerm_windows_web_app": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "enabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.enabled",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/windows_web_app_resource.go:683",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "reads",
+      "azurerm_windows_web_app": "reads"
+    },
+    "azurermDefault": "true",
+    "azurermAttr": "enabled"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "endToEndEncryptionEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.endToEndEncryptionEnabled",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "never-reads",
+      "azurerm_windows_web_app": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "hostNameSslStates",
+    "outcome": "no change",
+    "label": "omit_safe",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.hostNameSslStates",
+    "azurermRead": "never-reads",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "never-reads",
+      "azurerm_windows_web_app": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "hostNamesDisabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.hostNamesDisabled",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "never-reads",
+      "azurerm_windows_web_app": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "ipMode",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.ipMode",
+    "azurermRead": "unmapped",
+    "updateWrites": false,
+    "updateStyle": "",
+    "azurermResource": ""
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "keyVaultReferenceIdentity",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.keyVaultReferenceIdentity",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/windows_web_app_resource.go:685",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "reads",
+      "azurerm_windows_web_app": "reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "outboundVnetRouting",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "wire": "properties.outboundVnetRouting",
+    "azurermRead": "unmapped",
+    "updateWrites": false,
+    "updateStyle": "",
+    "azurermResource": ""
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "outboundVnetRouting.allTraffic",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.outboundVnetRouting.allTraffic",
+    "azurermRead": "unmapped",
+    "updateWrites": false,
+    "updateStyle": "",
+    "azurermResource": ""
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "outboundVnetRouting.backupRestoreTraffic",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.outboundVnetRouting.backupRestoreTraffic",
+    "azurermRead": "unmapped",
+    "updateWrites": false,
+    "updateStyle": "",
+    "azurermResource": ""
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "outboundVnetRouting.contentShareTraffic",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.outboundVnetRouting.contentShareTraffic",
+    "azurermRead": "unmapped",
+    "updateWrites": false,
+    "updateStyle": "",
+    "azurermResource": ""
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "outboundVnetRouting.imagePullTraffic",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.outboundVnetRouting.imagePullTraffic",
+    "azurermRead": "unmapped",
+    "updateWrites": false,
+    "updateStyle": "",
+    "azurermResource": ""
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "publicNetworkAccess",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "wire": "properties.publicNetworkAccess",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/windows_web_app_resource.go:690",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "reads",
+      "azurerm_windows_web_app": "reads"
+    },
+    "azurermDefault": "true",
+    "azurermAttr": "public_network_access_enabled"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "redundancyMode",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.redundancyMode",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "never-reads",
+      "azurerm_windows_web_app": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "reserved",
+    "outcome": "not tested",
+    "label": "create_only",
+    "source": "report",
+    "inValidation": true,
+    "wire": "properties.reserved",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "never-reads",
+      "azurerm_windows_web_app": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "scmSiteAlsoStopped",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "wire": "properties.scmSiteAlsoStopped",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "never-reads",
+      "azurerm_windows_web_app": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.acrUseManagedIdentityCreds",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.acrUseManagedIdentityCreds",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/windows_web_app_schema.go:844",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "reads",
+      "azurerm_windows_web_app": "reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.alwaysOn",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "wire": "properties.siteConfig.alwaysOn",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/windows_web_app_schema.go:821",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "reads",
+      "azurerm_windows_web_app": "reads"
+    },
+    "azurermDefault": "true",
+    "azurermAttr": "always_on"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.appCommandLine",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.appCommandLine",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/windows_web_app_schema.go:822",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "reads",
+      "azurerm_windows_web_app": "reads"
+    },
+    "azurermAttr": "app_command_line"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.autoHealEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.autoHealEnabled",
+    "azurermRead": "never-reads",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "never-reads",
+      "azurerm_windows_web_app": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.defaultDocuments",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.defaultDocuments",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/windows_web_app_schema.go:865",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "reads",
+      "azurerm_windows_web_app": "reads"
+    },
+    "azurermComputed": true,
+    "azurermAttr": "default_documents"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.detailedErrorLoggingEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.detailedErrorLoggingEnabled",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/windows_web_app_schema.go:826",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "reads",
+      "azurerm_windows_web_app": "reads"
+    },
+    "azurermComputed": true,
+    "azurermAttr": "detailed_error_logging_enabled"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.elasticWebAppScaleLimit",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.elasticWebAppScaleLimit",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "never-reads",
+      "azurerm_windows_web_app": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.functionsRuntimeScaleMonitoringEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.functionsRuntimeScaleMonitoringEnabled",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "never-reads",
+      "azurerm_windows_web_app": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.http20Enabled",
+    "outcome": "no change",
+    "label": "omit_safe",
+    "source": "field-data",
+    "inValidation": false,
+    "wire": "properties.siteConfig.http20Enabled",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/windows_web_app_schema.go:829",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "reads",
+      "azurerm_windows_web_app": "reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.http20ProxyFlag",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.http20ProxyFlag",
+    "azurermRead": "unmapped",
+    "updateWrites": false,
+    "updateStyle": "",
+    "azurermResource": ""
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.httpLoggingEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.httpLoggingEnabled",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "never-reads",
+      "azurerm_windows_web_app": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.ipSecurityRestrictions",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "wire": "properties.siteConfig.ipSecurityRestrictions",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/windows_web_app_schema.go:830",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "reads",
+      "azurerm_windows_web_app": "reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.ipSecurityRestrictions[]",
+    "outcome": "not tested",
+    "label": "azure-implicit",
+    "source": "report",
+    "inValidation": true,
+    "wire": "properties.siteConfig.ipSecurityRestrictions[]",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/windows_web_app_schema.go:830",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "reads",
+      "azurerm_windows_web_app": "reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.linuxFxVersion",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.linuxFxVersion",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/linux_web_app_schema.go:1151",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_linux_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "reads",
+      "azurerm_windows_web_app": "never-reads"
+    },
+    "azurermComputed": true,
+    "azurermAttr": "linux_fx_version"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.loadBalancing",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.loadBalancing",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/windows_web_app_schema.go:831",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "reads",
+      "azurerm_windows_web_app": "reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.localMySqlEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "wire": "properties.siteConfig.localMySqlEnabled",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/windows_web_app_schema.go:832",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "reads",
+      "azurerm_windows_web_app": "reads"
+    },
+    "azurermDefault": "false",
+    "azurermAttr": "local_mysql_enabled"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.logsDirectorySizeLimit",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.logsDirectorySizeLimit",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "never-reads",
+      "azurerm_windows_web_app": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.managedPipelineMode",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.managedPipelineMode",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/windows_web_app_schema.go:833",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "reads",
+      "azurerm_windows_web_app": "reads"
+    },
+    "azurermDefault": "string(webapps.ManagedPipelineModeIntegrated)",
+    "azurermAttr": "managed_pipeline_mode"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.managedServiceIdentityId",
+    "outcome": "no change",
+    "label": "omit_safe",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.managedServiceIdentityId",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "never-reads",
+      "azurerm_windows_web_app": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.minimumElasticInstanceCount",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.minimumElasticInstanceCount",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "never-reads",
+      "azurerm_windows_web_app": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.netFrameworkVersion",
+    "outcome": "no change",
+    "label": "omit_safe",
+    "source": "field-data",
+    "inValidation": false,
+    "wire": "properties.siteConfig.netFrameworkVersion",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/windows_web_app_schema.go:875",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "never-reads",
+      "azurerm_windows_web_app": "reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.nodeVersion",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.nodeVersion",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "never-reads",
+      "azurerm_windows_web_app": "never-reads"
+    },
+    "azurermAttr": "node_version"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.numberOfWorkers",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.numberOfWorkers",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/windows_web_app_schema.go:835",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "reads",
+      "azurerm_windows_web_app": "reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.phpVersion",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.phpVersion",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/windows_web_app_schema.go:880",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "never-reads",
+      "azurerm_windows_web_app": "reads"
+    },
+    "azurermComputed": true,
+    "azurermAttr": "php_version"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.powerShellVersion",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.powerShellVersion",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "never-reads",
+      "azurerm_windows_web_app": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.preWarmedInstanceCount",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.preWarmedInstanceCount",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "never-reads",
+      "azurerm_windows_web_app": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.publicNetworkAccess",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.publicNetworkAccess",
+    "azurermRead": "never-reads",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "never-reads",
+      "azurerm_windows_web_app": "never-reads"
+    },
+    "azurermDefault": "true",
+    "azurermAttr": "public_network_access_enabled"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.pythonVersion",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.pythonVersion",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "never-reads",
+      "azurerm_windows_web_app": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.remoteDebuggingEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.remoteDebuggingEnabled",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/windows_web_app_schema.go:836",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "reads",
+      "azurerm_windows_web_app": "reads"
+    },
+    "azurermDefault": "false",
+    "azurermAttr": "remote_debugging_enabled"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.remoteDebuggingVersion",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.remoteDebuggingVersion",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/windows_web_app_schema.go:837",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "reads",
+      "azurerm_windows_web_app": "reads"
+    },
+    "azurermComputed": true,
+    "azurermAttr": "remote_debugging_version"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.requestTracingEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.requestTracingEnabled",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "never-reads",
+      "azurerm_windows_web_app": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.scmIpSecurityRestrictions",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.scmIpSecurityRestrictions",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/windows_web_app_schema.go:838",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "reads",
+      "azurerm_windows_web_app": "reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.scmIpSecurityRestrictionsUseMain",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.scmIpSecurityRestrictionsUseMain",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/windows_web_app_schema.go:842",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "reads",
+      "azurerm_windows_web_app": "reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.scmMinTlsVersion",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.scmMinTlsVersion",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/windows_web_app_schema.go:840",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "reads",
+      "azurerm_windows_web_app": "reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.scmType",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.scmType",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/windows_web_app_schema.go:841",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "reads",
+      "azurerm_windows_web_app": "reads"
+    },
+    "azurermComputed": true,
+    "azurermAttr": "scm_type"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.use32BitWorkerProcess",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "wire": "properties.siteConfig.use32BitWorkerProcess",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/windows_web_app_schema.go:843",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "reads",
+      "azurerm_windows_web_app": "reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.virtualApplications",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.virtualApplications",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/windows_web_app_schema.go:846",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "never-reads",
+      "azurerm_windows_web_app": "reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.vnetName",
+    "outcome": "not tested",
+    "label": "create_only",
+    "source": "report",
+    "inValidation": true,
+    "wire": "properties.siteConfig.vnetName",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "never-reads",
+      "azurerm_windows_web_app": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.vnetPrivatePortsCount",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.vnetPrivatePortsCount",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "never-reads",
+      "azurerm_windows_web_app": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.vnetRouteAllEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.vnetRouteAllEnabled",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/windows_web_app_schema.go:848",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "reads",
+      "azurerm_windows_web_app": "reads"
+    },
+    "azurermDefault": "false",
+    "azurermAttr": "vnet_route_all_enabled"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.webSocketsEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.webSocketsEnabled",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/windows_web_app_schema.go:847",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "reads",
+      "azurerm_windows_web_app": "reads"
+    },
+    "azurermDefault": "false",
+    "azurermAttr": "websockets_enabled"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "storageAccountRequired",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.storageAccountRequired",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "never-reads",
+      "azurerm_windows_web_app": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "tags",
+    "outcome": "changed Azure",
+    "label": "omit_changes",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "tags",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/windows_web_app_resource.go:675",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app",
+    "byResource": {
+      "azurerm_linux_web_app": "reads",
+      "azurerm_windows_web_app": "reads"
+    },
+    "azurermAttr": "tags"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "autoGeneratedDomainNameLabelScope",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.autoGeneratedDomainNameLabelScope",
+    "azurermRead": "unmapped",
+    "updateWrites": false,
+    "updateStyle": "",
+    "azurermResource": ""
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "clientAffinityEnabled",
+    "outcome": "no change",
+    "label": "omit_safe",
+    "source": "field-data",
+    "inValidation": false,
+    "wire": "properties.clientAffinityEnabled",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/windows_web_app_slot_resource.go:652",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "reads",
+      "azurerm_windows_web_app_slot": "reads"
+    },
+    "azurermDefault": "false",
+    "azurermAttr": "client_affinity_enabled"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "clientAffinityProxyEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.clientAffinityProxyEnabled",
+    "azurermRead": "unmapped",
+    "updateWrites": false,
+    "updateStyle": "",
+    "azurermResource": ""
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "clientCertEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.clientCertEnabled",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/windows_web_app_slot_resource.go:653",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "reads",
+      "azurerm_windows_web_app_slot": "reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "clientCertMode",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.clientCertMode",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/windows_web_app_slot_resource.go:654",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "reads",
+      "azurerm_windows_web_app_slot": "reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "containerSize",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.containerSize",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "never-reads",
+      "azurerm_windows_web_app_slot": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "customDomainVerificationId",
+    "outcome": "no change",
+    "label": "omit_safe",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.customDomainVerificationId",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/windows_web_app_slot_resource.go:656",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "reads",
+      "azurerm_windows_web_app_slot": "reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "dailyMemoryTimeQuota",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.dailyMemoryTimeQuota",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "never-reads",
+      "azurerm_windows_web_app_slot": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "enabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.enabled",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/windows_web_app_slot_resource.go:658",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "reads",
+      "azurerm_windows_web_app_slot": "reads"
+    },
+    "azurermDefault": "true",
+    "azurermAttr": "enabled"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "endToEndEncryptionEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.endToEndEncryptionEnabled",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "never-reads",
+      "azurerm_windows_web_app_slot": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "hostNameSslStates",
+    "outcome": "no change",
+    "label": "omit_safe",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.hostNameSslStates",
+    "azurermRead": "never-reads",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "never-reads",
+      "azurerm_windows_web_app_slot": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "hostNamesDisabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.hostNamesDisabled",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "never-reads",
+      "azurerm_windows_web_app_slot": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "httpsOnly",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "wire": "properties.httpsOnly",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/windows_web_app_slot_resource.go:659",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "reads",
+      "azurerm_windows_web_app_slot": "reads"
+    },
+    "azurermDefault": "false",
+    "azurermAttr": "https_only"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "ipMode",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.ipMode",
+    "azurermRead": "unmapped",
+    "updateWrites": false,
+    "updateStyle": "",
+    "azurermResource": ""
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "keyVaultReferenceIdentity",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.keyVaultReferenceIdentity",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/windows_web_app_slot_resource.go:660",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "reads",
+      "azurerm_windows_web_app_slot": "reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "outboundVnetRouting",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.outboundVnetRouting",
+    "azurermRead": "unmapped",
+    "updateWrites": false,
+    "updateStyle": "",
+    "azurermResource": ""
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "publicNetworkAccess",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "wire": "properties.publicNetworkAccess",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/windows_web_app_slot_resource.go:665",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "reads",
+      "azurerm_windows_web_app_slot": "reads"
+    },
+    "azurermDefault": "true",
+    "azurermAttr": "public_network_access_enabled"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "redundancyMode",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.redundancyMode",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "never-reads",
+      "azurerm_windows_web_app_slot": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "reserved",
+    "outcome": "not tested",
+    "label": "create_only",
+    "source": "report",
+    "inValidation": true,
+    "wire": "properties.reserved",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "never-reads",
+      "azurerm_windows_web_app_slot": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "scmSiteAlsoStopped",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "wire": "properties.scmSiteAlsoStopped",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "never-reads",
+      "azurerm_windows_web_app_slot": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.acrUseManagedIdentityCreds",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.acrUseManagedIdentityCreds",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/web_app_slot_schema.go:1324",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "reads",
+      "azurerm_windows_web_app_slot": "reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.alwaysOn",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "wire": "properties.siteConfig.alwaysOn",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/web_app_slot_schema.go:1300",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "reads",
+      "azurerm_windows_web_app_slot": "reads"
+    },
+    "azurermDefault": "true",
+    "azurermAttr": "always_on"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.appCommandLine",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.appCommandLine",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/web_app_slot_schema.go:1301",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "reads",
+      "azurerm_windows_web_app_slot": "reads"
+    },
+    "azurermAttr": "app_command_line"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.autoHealEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.autoHealEnabled",
+    "azurermRead": "never-reads",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "never-reads",
+      "azurerm_windows_web_app_slot": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.defaultDocuments",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.defaultDocuments",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/web_app_slot_schema.go:1340",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "reads",
+      "azurerm_windows_web_app_slot": "reads"
+    },
+    "azurermComputed": true,
+    "azurermAttr": "default_documents"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.detailedErrorLoggingEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.detailedErrorLoggingEnabled",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/web_app_slot_schema.go:1306",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "reads",
+      "azurerm_windows_web_app_slot": "reads"
+    },
+    "azurermComputed": true,
+    "azurermAttr": "detailed_error_logging_enabled"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.elasticWebAppScaleLimit",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.elasticWebAppScaleLimit",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "never-reads",
+      "azurerm_windows_web_app_slot": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.functionsRuntimeScaleMonitoringEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.functionsRuntimeScaleMonitoringEnabled",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "never-reads",
+      "azurerm_windows_web_app_slot": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.http20Enabled",
+    "outcome": "no change",
+    "label": "omit_safe",
+    "source": "field-data",
+    "inValidation": false,
+    "wire": "properties.siteConfig.http20Enabled",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/web_app_slot_schema.go:1309",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "reads",
+      "azurerm_windows_web_app_slot": "reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.http20ProxyFlag",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.http20ProxyFlag",
+    "azurermRead": "unmapped",
+    "updateWrites": false,
+    "updateStyle": "",
+    "azurermResource": ""
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.httpLoggingEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.httpLoggingEnabled",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "never-reads",
+      "azurerm_windows_web_app_slot": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.ipSecurityRestrictions",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.ipSecurityRestrictions",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/web_app_slot_schema.go:1310",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "reads",
+      "azurerm_windows_web_app_slot": "reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.linuxFxVersion",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.linuxFxVersion",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/web_app_slot_schema.go:914",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_linux_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "reads",
+      "azurerm_windows_web_app_slot": "never-reads"
+    },
+    "azurermComputed": true,
+    "azurermAttr": "linux_fx_version"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.loadBalancing",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.loadBalancing",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/web_app_slot_schema.go:1311",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "reads",
+      "azurerm_windows_web_app_slot": "reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.localMySqlEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "wire": "properties.siteConfig.localMySqlEnabled",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/web_app_slot_schema.go:1312",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "reads",
+      "azurerm_windows_web_app_slot": "reads"
+    },
+    "azurermDefault": "false",
+    "azurermAttr": "local_mysql_enabled"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.logsDirectorySizeLimit",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.logsDirectorySizeLimit",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "never-reads",
+      "azurerm_windows_web_app_slot": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.managedPipelineMode",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.managedPipelineMode",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/web_app_slot_schema.go:1313",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "reads",
+      "azurerm_windows_web_app_slot": "reads"
+    },
+    "azurermDefault": "string(webapps.ManagedPipelineModeIntegrated)",
+    "azurermAttr": "managed_pipeline_mode"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.minimumElasticInstanceCount",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.minimumElasticInstanceCount",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "never-reads",
+      "azurerm_windows_web_app_slot": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.netFrameworkVersion",
+    "outcome": "no change",
+    "label": "omit_safe",
+    "source": "field-data",
+    "inValidation": false,
+    "wire": "properties.siteConfig.netFrameworkVersion",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/web_app_slot_schema.go:1350",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "never-reads",
+      "azurerm_windows_web_app_slot": "reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.nodeVersion",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.nodeVersion",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "never-reads",
+      "azurerm_windows_web_app_slot": "never-reads"
+    },
+    "azurermAttr": "node_version"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.numberOfWorkers",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.numberOfWorkers",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/web_app_slot_schema.go:1315",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "reads",
+      "azurerm_windows_web_app_slot": "reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.phpVersion",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.phpVersion",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/web_app_slot_schema.go:1354",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "never-reads",
+      "azurerm_windows_web_app_slot": "reads"
+    },
+    "azurermComputed": true,
+    "azurermAttr": "php_version"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.powerShellVersion",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.powerShellVersion",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "never-reads",
+      "azurerm_windows_web_app_slot": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.preWarmedInstanceCount",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.preWarmedInstanceCount",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "never-reads",
+      "azurerm_windows_web_app_slot": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.publicNetworkAccess",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.publicNetworkAccess",
+    "azurermRead": "never-reads",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "never-reads",
+      "azurerm_windows_web_app_slot": "never-reads"
+    },
+    "azurermDefault": "true",
+    "azurermAttr": "public_network_access_enabled"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.publishingUsername",
+    "outcome": "not tested",
+    "label": "unverified",
+    "source": "report",
+    "inValidation": true,
+    "wire": "properties.siteConfig.publishingUsername",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "never-reads",
+      "azurerm_windows_web_app_slot": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.pythonVersion",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.pythonVersion",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "never-reads",
+      "azurerm_windows_web_app_slot": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.remoteDebuggingEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.remoteDebuggingEnabled",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/web_app_slot_schema.go:1316",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "reads",
+      "azurerm_windows_web_app_slot": "reads"
+    },
+    "azurermDefault": "false",
+    "azurermAttr": "remote_debugging_enabled"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.remoteDebuggingVersion",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.remoteDebuggingVersion",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/web_app_slot_schema.go:1317",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "reads",
+      "azurerm_windows_web_app_slot": "reads"
+    },
+    "azurermComputed": true,
+    "azurermAttr": "remote_debugging_version"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.requestTracingEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.requestTracingEnabled",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "never-reads",
+      "azurerm_windows_web_app_slot": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.scmIpSecurityRestrictions",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.scmIpSecurityRestrictions",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/web_app_slot_schema.go:1318",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "reads",
+      "azurerm_windows_web_app_slot": "reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.scmIpSecurityRestrictionsUseMain",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.scmIpSecurityRestrictionsUseMain",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/web_app_slot_schema.go:1322",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "reads",
+      "azurerm_windows_web_app_slot": "reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.scmMinTlsVersion",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.scmMinTlsVersion",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/web_app_slot_schema.go:1319",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "reads",
+      "azurerm_windows_web_app_slot": "reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.scmType",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.scmType",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/web_app_slot_schema.go:1321",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "reads",
+      "azurerm_windows_web_app_slot": "reads"
+    },
+    "azurermComputed": true,
+    "azurermAttr": "scm_type"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.use32BitWorkerProcess",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "wire": "properties.siteConfig.use32BitWorkerProcess",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/web_app_slot_schema.go:1323",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "reads",
+      "azurerm_windows_web_app_slot": "reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.virtualApplications",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.virtualApplications",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/web_app_slot_schema.go:1326",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "never-reads",
+      "azurerm_windows_web_app_slot": "reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.vnetName",
+    "outcome": "not tested",
+    "label": "create_only",
+    "source": "report",
+    "inValidation": true,
+    "wire": "properties.siteConfig.vnetName",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "never-reads",
+      "azurerm_windows_web_app_slot": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.vnetPrivatePortsCount",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.vnetPrivatePortsCount",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "never-reads",
+      "azurerm_windows_web_app_slot": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.vnetRouteAllEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.vnetRouteAllEnabled",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/web_app_slot_schema.go:1328",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "reads",
+      "azurerm_windows_web_app_slot": "reads"
+    },
+    "azurermDefault": "false",
+    "azurermAttr": "vnet_route_all_enabled"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.webSocketsEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.siteConfig.webSocketsEnabled",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/helpers/web_app_slot_schema.go:1327",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "reads",
+      "azurerm_windows_web_app_slot": "reads"
+    },
+    "azurermDefault": "false",
+    "azurermAttr": "websockets_enabled"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "storageAccountRequired",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "wire": "properties.storageAccountRequired",
+    "azurermRead": "never-reads",
+    "updateWrites": false,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "never-reads",
+      "azurerm_windows_web_app_slot": "never-reads"
+    }
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "tags",
+    "outcome": "changed Azure",
+    "label": "map replaced as whole",
+    "source": "report",
+    "inValidation": true,
+    "wire": "tags",
+    "azurermRead": "reads",
+    "readPos": "internal/services/appservice/windows_web_app_slot_resource.go:650",
+    "updateWrites": true,
+    "updateStyle": "read-modify-write",
+    "azurermResource": "azurerm_windows_web_app_slot",
+    "byResource": {
+      "azurerm_linux_web_app_slot": "reads",
+      "azurerm_windows_web_app_slot": "reads"
+    },
+    "azurermAttr": "tags"
+  }
+]
