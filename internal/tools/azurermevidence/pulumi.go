@@ -37,6 +37,8 @@ type pulumiSchema struct {
 	} `json:"types"`
 	// renames: type or resource token → Pulumi name → TF name.
 	renames map[string]map[string]string
+	// tokens: azurerm resource name → pulumi-azure type token.
+	tokens map[string]string
 }
 
 func loadPulumiSchema(dir string) (*pulumiSchema, error) {
@@ -48,11 +50,20 @@ func loadPulumiSchema(dir string) (*pulumiSchema, error) {
 		Renames struct {
 			RenamedProperties map[string]map[string]string `json:"renamedProperties"`
 		} `json:"renames"`
+		AutoAliasing struct {
+			Resources map[string]struct {
+				Current string `json:"current"`
+			} `json:"resources"`
+		} `json:"auto-aliasing"`
 	}
 	if err := readJSONFile(filepath.Join(dir, "bridge-metadata.json"), &meta); err != nil {
 		return nil, err
 	}
 	s.renames = meta.Renames.RenamedProperties
+	s.tokens = map[string]string{}
+	for tf, r := range meta.AutoAliasing.Resources {
+		s.tokens[tf] = r.Current
+	}
 	return &s, nil
 }
 
