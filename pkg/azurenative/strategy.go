@@ -42,6 +42,9 @@ type Strategy struct {
 	// Spec is the spec classifier's data; each entry is used only for the
 	// API version it was generated for.
 	Spec *SpecFields
+	// Azurerm is what a pulumi-azure import records; each entry is used only
+	// for the API version it was generated for.
+	Azurerm *AzurermFields
 	// SubscriptionID fills {subscriptionId} when neither the program nor an
 	// ancestor's ID gives it (provider config or ARM_SUBSCRIPTION_ID).
 	SubscriptionID string
@@ -68,7 +71,8 @@ func (s *Strategy) Open(_ context.Context, req providers.OpenRequest) (providers
 	if err != nil {
 		return nil, err
 	}
-	return &Provider{meta: meta, fields: s.Fields, spec: s.Spec, version: version, subscriptionID: s.SubscriptionID}, nil
+	return &Provider{meta: meta, fields: s.Fields, spec: s.Spec, azurerm: s.Azurerm, version: version,
+		subscriptionID: s.SubscriptionID}, nil
 }
 
 // Provider is the strategy opened for one version.
@@ -76,6 +80,7 @@ type Provider struct {
 	meta           *Metadata
 	fields         *FieldData
 	spec           *SpecFields
+	azurerm        *AzurermFields
 	version        string
 	subscriptionID string
 }
@@ -83,7 +88,7 @@ type Provider struct {
 func (p *Provider) ImportIDs() providers.ImportIDResolver         { return p }
 func (p *Provider) Importability() providers.ImportabilityChecker { return p }
 func (p *Provider) Patcher() providers.StatePatcher {
-	return &Patcher{Meta: p.meta, Fields: p.fields, Spec: p.spec, Version: p.version}
+	return &Patcher{Meta: p.meta, Fields: p.fields, Spec: p.spec, Azurerm: p.azurerm, Version: p.version}
 }
 
 // Importable reads import support from the metadata: azure-native imports

@@ -42,7 +42,8 @@ const (
 //   - Drop: the import has a field the program does not set, and omitting it
 //     leaves Azure unchanged: the provider re-reads it
 //     (maintainSubResourceIfUnset on it or an ancestor) or field data marks
-//     it omit_safe, or the REST API spec marks it read-only.
+//     it omit_safe, or the REST API spec marks it read-only, or, when none
+//     of those classify it, a pulumi-azure import would not record it.
 //   - Note: an import-only field the spec marks create-only. It stays in
 //     state; Azure cannot change it after creation.
 //   - Difference: every other import-only field, and every map-valued field
@@ -53,18 +54,23 @@ type Patcher struct {
 	Fields *FieldData // nil, or data that applies to Version
 	// Spec classifies fields from the REST API spec. Entries apply only when
 	// they were generated for the API version Meta gives the type.
-	Spec    *SpecFields
+	Spec *SpecFields
+	// Azurerm drops import-only fields nothing else classifies that a
+	// pulumi-azure import would not record, for the API version it was
+	// generated for.
+	Azurerm *AzurermFields
 	Version string
 }
 
 type walker struct {
-	meta   *Metadata
-	fields *FieldData
-	spec   *SpecFields
-	typ    string
-	api    string
-	urn    string
-	c      *providers.Corrections
+	meta    *Metadata
+	fields  *FieldData
+	spec    *SpecFields
+	azurerm *AzurermFields
+	typ     string
+	api     string
+	urn     string
+	c       *providers.Corrections
 	// self is the ARM resource at the current level: the resource itself at
 	// the top, an array element whose id is a child of its parent's, or
 	// nothing inside plain objects. Its values are what Azure derives from
@@ -92,7 +98,7 @@ func (p *Patcher) Compare(_ context.Context, req providers.CompareRequest) (prov
 			req.Match.URN)}}, nil
 	}
 	c := providers.Corrections{}
-	w := walker{meta: p.Meta, fields: p.Fields, spec: p.Spec, typ: req.Match.Type, api: res.APIVersion,
+	w := walker{meta: p.Meta, fields: p.Fields, spec: p.Spec, azurerm: p.Azurerm, typ: req.Match.Type, api: res.APIVersion,
 		urn: req.Match.URN, c: &c, self: resourceSelf(res, req.Match), pathName: hasPathName(res)}
 	w.root = w.self
 	if v := p.Fields.APIVersion(req.Match.Type); v != "" && v != res.APIVersion {
@@ -459,6 +465,11 @@ func (w walker) specOnly(path string, iv interface{}) {
 			Why: "create-only in the spec (" + sf.Source + "); kept in state, and a different program value " +
 				"would not change Azure", Fix: setFix(path, iv)})
 	default:
+		if why, ok := w.azurerm.Lookup(w.typ, w.api, path); ok {
+			w.c.Drops = append(w.c.Drops, providers.FieldChange{Path: path, Value: iv,
+				Reason: ReasonNotImportedByAzurerm, Evidence: why})
+			return
+		}
 		w.c.Differences = append(w.c.Differences, providers.Difference{Path: path, Imported: iv, Why: "unverified"})
 	}
 }
