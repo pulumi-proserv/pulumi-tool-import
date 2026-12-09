@@ -71,6 +71,30 @@ func rmw(c SubnetsClient) {
 	_ = c.CreateOrUpdate(Subnet{Properties: &props})
 }
 
+type ResourceData struct{}
+
+func (d *ResourceData) Set(key string, v interface{}) error { return nil }
+
+func readState(d *ResourceData, c SubnetsClient) {
+	resp := c.Get()
+	props := resp.Model.Properties
+	d.Set("address_prefix", props.AddressPrefix)
+	d.Set("service_endpoint", flattenEndpoints(props.ServiceEndpoints))
+}
+
+func flattenEndpoints(in *[]ServiceEndpoint) []interface{} {
+	out := make([]interface{}, 0)
+	for _, e := range *in {
+		item := make(map[string]interface{})
+		item["service"] = *e.Service
+		inner := make(map[string]interface{})
+		inner["locations"] = *e.Locations
+		item["detail"] = []interface{}{inner}
+		out = append(out, item)
+	}
+	return out
+}
+
 func fresh(c SubnetsClient) {
 	existing := c.Get()
 	body := Subnet{Properties: &SubnetPropertiesFormat{Tags: existing.Model.Properties.Tags}}
@@ -100,6 +124,16 @@ func checkSDK(t *testing.T) (*token.FileSet, *types.Package, map[string]fnDecl) 
 	return fset, pkg, decls
 }
 
+func analyzerFor(fset *token.FileSet, decls map[string]fnDecl) *analyzer {
+	a := &analyzer{fset: fset, funcs: map[*types.Func]fnDecl{}}
+	for _, fd := range decls {
+		if fn, ok := fd.pkg.TypesInfo.Defs[fd.decl.Name].(*types.Func); ok {
+			a.funcs[fn] = fd
+		}
+	}
+	return a
+}
+
 func TestModelPathsAndReads(t *testing.T) {
 	fset, pkg, decls := checkSDK(t)
 	root := pkg.Scope().Lookup("Subnet").Type().(*types.Named)
@@ -126,3 +160,28 @@ func TestModelReuse(t *testing.T) {
 	assert.Empty(t, a.modelReuse([]fnDecl{decls["fresh"]}, own), "one field copied is a merge, not a reuse")
 	assert.Empty(t, a.modelReuse([]fnDecl{decls["read"]}, own), "nil checks and field reads are not reuse")
 }
+
+func TestReadSetsFollowsDSetAndIndexMaps(t *testing.T) {
+	fset, pkg, decls := checkSDK(t)
+	a := analyzerFor(fset, decls)
+	sets := a.readSets([]fnDecl{decls["readState"], decls["flattenEndpoints"]}, nil)
+	paths := modelPaths(pkg.Scope().Lookup("Subnet").Type().(*types.Named), "")
+
+	linked := func(attr string) []string {
+		rs, ok := sets[attr]
+		require.True(t, ok, "%s not set; have %v", attr, keys(sets))
+		w := map[string]bool{}
+		for f := range rs.Fields {
+			for _, p := range paths[f] {
+				w[p] = true
+			}
+		}
+		return deepest(w)
+	}
+	assert.Equal(t, []string{"addressprefix"}, linked("address_prefix"))
+	assert.Equal(t, []string{"serviceendpoints.service"}, linked("service_endpoint.service"))
+	assert.Equal(t, []string{"serviceendpoints.locations"}, linked("service_endpoint.detail.locations"),
+		"a map that feeds another map's key nests under it")
+}
+
+func keys[V any](m map[string]V) []string { return sortedKeys(m) }

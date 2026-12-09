@@ -28,6 +28,11 @@ type rmResource struct {
 	// its wire paths sit under. A config sub-resource such as
 	// SiteConfigResource holds siteConfig.* on its own.
 	Models []modelRoot
+	// Token is the pulumi-azure type that bridges this azurerm resource.
+	Token string
+	// TypedModel is a typed resource's tfschema model struct, empty for
+	// untyped (pluginsdk) resources.
+	TypedModel string
 }
 
 type modelRoot struct {
@@ -54,30 +59,35 @@ var rmResources = []rmResource{
 		Read: []string{"resourceResourceGroupRead"}, Update: []string{"resourceResourceGroupUpdate"},
 		Schema: []string{"resourceResourceGroup"},
 		Models: []modelRoot{{Type: "resources/2023-07-01/resourcegroups.ResourceGroup"}},
+		Token:  "azure:core/resourceGroup:ResourceGroup",
 	},
 	{
 		Name: "azurerm_virtual_network", Package: networkPkg, Native: "azure-native:network:VirtualNetwork",
 		Read: []string{"resourceVirtualNetworkRead"}, Update: []string{"resourceVirtualNetworkUpdate"},
 		Schema: []string{"resourceVirtualNetwork"},
 		Models: []modelRoot{{Type: "network/2025-01-01/virtualnetworks.VirtualNetwork"}},
+		Token:  "azure:network/virtualNetwork:VirtualNetwork",
 	},
 	{
 		Name: "azurerm_subnet", Package: networkPkg, Native: "azure-native:network:Subnet",
 		Read: []string{"resourceSubnetRead"}, Update: []string{"resourceSubnetUpdate"},
 		Schema: []string{"resourceSubnet"},
 		Models: []modelRoot{{Type: "network/2025-01-01/subnets.Subnet"}},
+		Token:  "azure:network/subnet:Subnet",
 	},
 	{
 		Name: "azurerm_virtual_network_peering", Package: networkPkg, Native: "azure-native:network:VirtualNetworkPeering",
 		Read: []string{"resourceVirtualNetworkPeeringRead"}, Update: []string{"resourceVirtualNetworkPeeringUpdate"},
 		Schema: []string{"resourceVirtualNetworkPeering"},
 		Models: []modelRoot{{Type: "network/2025-01-01/virtualnetworkpeerings.VirtualNetworkPeering"}},
+		Token:  "azure:network/virtualNetworkPeering:VirtualNetworkPeering",
 	},
 	{
 		Name: "azurerm_private_endpoint", Package: networkPkg, Native: "azure-native:network:PrivateEndpoint",
 		Read: []string{"resourcePrivateEndpointRead"}, Update: []string{"resourcePrivateEndpointUpdate"},
 		Schema: []string{"resourcePrivateEndpoint"},
 		Models: []modelRoot{{Type: "network/2025-01-01/privateendpoints.PrivateEndpoint"}},
+		Token:  "azure:privatelink/endpoint:Endpoint",
 	},
 	{
 		// The DNS zone group is a block of azurerm_private_endpoint.
@@ -85,31 +95,42 @@ var rmResources = []rmResource{
 		Read: []string{"resourcePrivateEndpointRead"}, Update: []string{"resourcePrivateEndpointUpdate"},
 		Schema: []string{"resourcePrivateEndpoint"},
 		Models: []modelRoot{{Type: "network/2025-01-01/privatednszonegroups.PrivateDnsZoneGroup"}},
+		Token:  "azure:privatelink/endpoint:Endpoint",
 	},
 	{
 		Name: "azurerm_service_plan", Package: webPkg, Native: "azure-native:web:AppServicePlan",
 		Read: []string{"ServicePlanResource.Read"}, Update: []string{"ServicePlanResource.Update"},
-		Schema: []string{"ServicePlanResource.Arguments"},
-		Models: []modelRoot{{Type: "web/2023-12-01/appserviceplans.AppServicePlan"}},
+		Schema:     []string{"ServicePlanResource.Arguments"},
+		Models:     []modelRoot{{Type: "web/2023-12-01/appserviceplans.AppServicePlan"}},
+		Token:      "azure:appservice/servicePlan:ServicePlan",
+		TypedModel: "ServicePlanModel",
 	},
 	{
 		Name: "azurerm_windows_web_app", Package: webPkg, Native: "azure-native:web:WebApp",
 		Read: []string{"WindowsWebAppResource.Read"}, Update: []string{"WindowsWebAppResource.Update"},
-		Schema: []string{"WindowsWebAppResource.Arguments"}, Models: webModels,
+		Schema: []string{"WindowsWebAppResource.Arguments", "WindowsWebAppResource.Attributes"}, Models: webModels,
+		Token:      "azure:appservice/windowsWebApp:WindowsWebApp",
+		TypedModel: "WindowsWebAppModel",
 	},
 	{
 		Name: "azurerm_linux_web_app", Package: webPkg, Native: "azure-native:web:WebApp",
 		Read: []string{"LinuxWebAppResource.Read"}, Update: []string{"LinuxWebAppResource.Update"},
-		Schema: []string{"LinuxWebAppResource.Arguments"}, Models: webModels,
+		Schema: []string{"LinuxWebAppResource.Arguments", "LinuxWebAppResource.Attributes"}, Models: webModels,
+		Token:      "azure:appservice/linuxWebApp:LinuxWebApp",
+		TypedModel: "LinuxWebAppModel",
 	},
 	{
 		Name: "azurerm_windows_web_app_slot", Package: webPkg, Native: "azure-native:web:WebAppSlot",
 		Read: []string{"WindowsWebAppSlotResource.Read"}, Update: []string{"WindowsWebAppSlotResource.Update"},
-		Schema: []string{"WindowsWebAppSlotResource.Arguments"}, Models: webModels,
+		Schema: []string{"WindowsWebAppSlotResource.Arguments", "WindowsWebAppSlotResource.Attributes"}, Models: webModels,
+		Token:      "azure:appservice/windowsWebAppSlot:WindowsWebAppSlot",
+		TypedModel: "WindowsWebAppSlotModel",
 	},
 	{
 		Name: "azurerm_linux_web_app_slot", Package: webPkg, Native: "azure-native:web:WebAppSlot",
 		Read: []string{"LinuxWebAppSlotResource.Read"}, Update: []string{"LinuxWebAppSlotResource.Update"},
-		Schema: []string{"LinuxWebAppSlotResource.Arguments"}, Models: webModels,
+		Schema: []string{"LinuxWebAppSlotResource.Arguments", "LinuxWebAppSlotResource.Attributes"}, Models: webModels,
+		Token:      "azure:appservice/linuxWebAppSlot:LinuxWebAppSlot",
+		TypedModel: "LinuxWebAppSlotModel",
 	},
 }
