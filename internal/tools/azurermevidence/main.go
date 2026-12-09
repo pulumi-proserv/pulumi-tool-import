@@ -16,8 +16,10 @@
 // azure-native types and input paths, records what azurerm's Read reads and
 // how its Update writes, and scores that against write-test ground truth.
 //
-// It is an experiment (Phase 7a): the output is a measurement, not field
-// data.
+// By default it writes that measurement (Phase 7a) to docs/azurerm-evidence.
+// With --data-out it instead generates data/azure-native-azurerm-fields.json,
+// finding the azurerm resources for each type by ARM path; see
+// docs/azure-native-azurerm-fields.md.
 package main
 
 import (
@@ -40,8 +42,25 @@ func main() {
 	reportPath := flag.String("report", "", "patch-state import-file --report-json output for the validation fixture")
 	pulumiAzure := flag.String("pulumi-azure", "", "pulumi-azure checkout (v6.40.2); its schema.json and bridge-metadata.json name the inputs")
 	out := flag.String("out", "docs/azurerm-evidence", "output directory")
+	dataOut := flag.String("data-out", "", "generate this azure-native azurerm fields file instead of the measurement")
+	source := flag.String("source", "importids/azure/v6/source.json", "azurerm and pulumi-azure version pins, checked against the checkouts")
+	typeList := flag.String("types", "", "comma-separated azure-native types to generate")
+	typesFrom := flag.String("types-from", "", "generate the types of this azure-native spec fields file")
+	check := flag.Bool("check", false, "with --data-out: compare instead of writing")
 	flag.Parse()
-	if err := run(*checkout, *pulumiAzure, *version, *fieldData, *reportPath, *out); err != nil {
+	var err error
+	if *dataOut != "" {
+		natives := strings.Split(*typeList, ",")
+		if *typesFrom != "" {
+			natives, err = specTypes(*typesFrom)
+		}
+		if err == nil {
+			err = runGenerate(*source, *checkout, *pulumiAzure, *version, natives, *dataOut, *check)
+		}
+	} else {
+		err = run(*checkout, *pulumiAzure, *version, *fieldData, *reportPath, *out)
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
