@@ -540,6 +540,16 @@ such as `administratorLoginPassword` is reported and left unset, and the
 program still sends it. Values preview could not resolve are skipped.
 Every field Read does return keeps the cloud's value.
 
+pulumi-azure web apps and slots get the access-restriction default action
+Azure enforces when it returns none. Read stores that null as `""`, and the
+schema default is `Allow`. Azure enforces `Allow` while the site has no
+access rules and `Deny` once it has one: it appends a catch-all rule that
+azurerm drops from state. A write test confirmed this from outside, with 200
+vs 403. patch-state writes the enforced action into state. A `Deny` is
+reported, because pulumi-azure's default would open the site; declare `Deny`
+in the program to keep it closed. When scm uses the main site's rules, its
+default action is left as imported and reported.
+
 ```bash
 pulumi stack export > state.json
 pulumi preview --json --show-sames > preview.json

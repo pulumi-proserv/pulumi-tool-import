@@ -81,8 +81,20 @@ func (p bridgedPatcher) Compare(_ context.Context, req providers.CompareRequest)
 	o := p.opts
 	m := req.Match
 	notReadFields, hasFields := o.notRead.lookup(m.Type)
+	sourceKind := ""
+	if m.Source != nil {
+		sourceKind = m.Source.Kind()
+	}
 	if !hasFields {
-		return providers.Corrections{NoFieldData: true}, nil
+		// A web app's default actions are corrected from Azure's rules, not
+		// field data.
+		inputs, outputs := copyOrEmpty(req.Inputs), copyOrEmpty(req.Outputs)
+		adds, notes := webAppDefaultActions(m.Type, sourceKind, inputs, outputs)
+		if len(adds)+len(notes) == 0 {
+			return providers.Corrections{NoFieldData: true}, nil
+		}
+		return providers.Corrections{Changed: len(adds) > 0, Adds: adds, Notes: notes,
+			State: bridgedCorrectionsState{Inputs: inputs, Outputs: outputs}}, nil
 	}
 
 	var digResource *ModuleResource
@@ -190,6 +202,10 @@ func (p bridgedPatcher) Compare(_ context.Context, req providers.CompareRequest)
 	}
 	sort.Slice(c.Adds, func(i, j int) bool { return c.Adds[i].Path < c.Adds[j].Path })
 	c.Notes = append(c.Notes, programNotes...)
+	actionAdds, actionNotes := webAppDefaultActions(m.Type, sourceKind, inputs, outputs)
+	c.Adds = append(c.Adds, actionAdds...)
+	c.Notes = append(c.Notes, actionNotes...)
+	c.Changed = c.Changed || len(actionAdds) > 0
 	return c, nil
 }
 
