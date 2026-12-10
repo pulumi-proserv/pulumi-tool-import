@@ -566,3 +566,36 @@ func TestWriteState_DropsArrayElement(t *testing.T) {
 	assert.Equal(t, []interface{}{map[string]interface{}{"name": "Allow_x"}},
 		res["inputs"].(map[string]interface{})["siteConfig"].(map[string]interface{})["ipSecurityRestrictions"])
 }
+
+// Azure builds a web app's publishing user name from its ARM ID, so an
+// import-only copy of it is dropped when it matches, and reported otherwise.
+func TestCompare_DropsDerivedPublishingUsername(t *testing.T) {
+	t.Parallel()
+	siteID := "/subscriptions/s/resourceGroups/rg/providers/Microsoft.Web/sites/api"
+	cases := []struct {
+		name, typ, id, value string
+		drop                 bool
+	}{
+		{"site", "azure-native:web:WebApp", siteID, "$api", true},
+		{"slot", "azure-native:web:WebAppSlot", siteID + "/slots/staging", "$api__staging", true},
+		{"slot given the site's value", "azure-native:web:WebAppSlot", siteID + "/slots/staging", "$api", false},
+		{"other value", "azure-native:web:WebApp", siteID, "$someone", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			c := compareWithID(t, tc.typ, tc.id,
+				obj{"siteConfig": obj{"alwaysOn": true, "publishingUsername": tc.value}},
+				obj{"siteConfig": obj{"alwaysOn": true}})
+			const p = "siteConfig.publishingUsername"
+			if tc.drop {
+				require.Contains(t, paths(c.Drops), p, "%+v", c.Differences)
+				assert.Equal(t, "derived", paths(c.Drops)[p].Reason)
+				assert.Equal(t, "arm-id", paths(c.Drops)[p].Evidence)
+				return
+			}
+			assert.NotContains(t, paths(c.Drops), p)
+			assert.Contains(t, diffPaths(c.Differences), p)
+		})
+	}
+}

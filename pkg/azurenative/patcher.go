@@ -70,6 +70,8 @@ type walker struct {
 	// nothing inside plain objects. Its values are what Azure derives from
 	// the ID, so an import-only copy of them can be dropped.
 	self armSelf
+	// root is the resource's own ARM identity, kept at every level.
+	root armSelf
 	// pathName is the resource's path parameter input named "name", which
 	// is never dropped.
 	pathName bool
@@ -92,6 +94,7 @@ func (p *Patcher) Compare(_ context.Context, req providers.CompareRequest) (prov
 	c := providers.Corrections{}
 	w := walker{meta: p.Meta, fields: p.Fields, spec: p.Spec, typ: req.Match.Type, api: res.APIVersion,
 		urn: req.Match.URN, c: &c, self: resourceSelf(res, req.Match), pathName: hasPathName(res)}
+	w.root = w.self
 	if v := p.Fields.APIVersion(req.Match.Type); v != "" && v != res.APIVersion {
 		c.Notes = append(c.Notes, fmt.Sprintf(
 			"%s: field data is for API version %s, but azure-native %s uses %s; its entries are not applied",
@@ -330,9 +333,14 @@ func (w walker) importOnly(path string, prop *Property, iv interface{}, maintain
 }
 
 // derived reports whether an import-only field at the current level holds
-// exactly what Azure derives from the ID: its id, its name, or its type.
+// exactly what Azure derives from the ID: its id, its name, or its type, or
+// a web app's or slot's publishing user name.
 func (w walker) derived(path string, iv interface{}) bool {
 	v, ok := iv.(string)
+	if path == "siteConfig.publishingUsername" {
+		want := publishingUsername(w.typ, w.root.id)
+		return ok && want != "" && v == want
+	}
 	steps := parsePath(path)
 	if !ok || v == "" || w.self.id == "" || len(steps) == 0 {
 		return false
@@ -349,6 +357,30 @@ func (w walker) derived(path string, iv interface{}) bool {
 		return w.self.typ != "" && strings.EqualFold(v, w.self.typ)
 	}
 	return false
+}
+
+// publishingUsername is the deployment user name Azure gives a web app,
+// "$<site>", or a slot, "$<site>__<slot>", from the names in its ARM ID.
+func publishingUsername(typ, id string) string {
+	var site, slot string
+	segs := strings.Split(strings.Trim(id, "/"), "/")
+	for i := 0; i+1 < len(segs); i++ {
+		switch {
+		case strings.EqualFold(segs[i], "sites"):
+			site = segs[i+1]
+		case strings.EqualFold(segs[i], "slots"):
+			slot = segs[i+1]
+		}
+	}
+	switch {
+	case site == "":
+		return ""
+	case typ == "azure-native:web:WebApp" && slot == "":
+		return "$" + site
+	case typ == "azure-native:web:WebAppSlot" && slot != "":
+		return "$" + site + "__" + slot
+	}
+	return ""
 }
 
 // resourceSelf reads the resource's name from its ID, through the metadata
