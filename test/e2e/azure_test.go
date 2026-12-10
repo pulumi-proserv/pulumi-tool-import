@@ -155,7 +155,7 @@ func TestAzurermBridgedImport(t *testing.T) {
 
 	out, err = runToolAllowFail(t, ctx, binPath, repoRoot, env, "patch-state", "tf",
 		"--digest", digestPath,
-		"--fields", filepath.Join(repoRoot, "data"),
+		// No --fields: the azure field data is built into the binary.
 		"--config-dir", digestTFDir,
 		"--project-dir", pulumiDir,
 		"--stack", stackName,
