@@ -38,6 +38,10 @@ func (CFNSource) Kind() string { return "cfn" }
 type bridgedOptions struct {
 	importIDOverride *importid.Formats // --formats override
 	fixedCatalog     *catalog.Catalog  // TranslateImportIDsWith; bypasses version selection
+	// cfnProvider is resolve cfn's --provider ("classic" or "native"). When
+	// set, Open needs no version: CloudFormation IDs come from the stack
+	// digest, not the catalog.
+	cfnProvider string
 }
 
 // newRegistry is the registry every command dispatches through.
@@ -59,6 +63,9 @@ func newBridgedStrategy(pkgName string, opts bridgedOptions) providers.Strategy 
 func (s *bridgedStrategy) Package() string { return s.pkg }
 
 func (s *bridgedStrategy) Open(_ context.Context, req providers.OpenRequest) (providers.Provider, error) {
+	if s.opts.cfnProvider != "" {
+		return &bridgedProvider{cfnProvider: s.opts.cfnProvider}, nil
+	}
 	if s.opts.fixedCatalog != nil {
 		return &bridgedProvider{catalog: s.opts.fixedCatalog}, nil
 	}
@@ -78,8 +85,9 @@ func (s *bridgedStrategy) Open(_ context.Context, req providers.OpenRequest) (pr
 }
 
 type bridgedProvider struct {
-	catalog *catalog.Catalog
-	warning string
+	catalog     *catalog.Catalog
+	warning     string
+	cfnProvider string
 }
 
 func (p *bridgedProvider) ImportIDs() providers.ImportIDResolver         { return p }
@@ -96,6 +104,12 @@ type errImportIDNote struct{ msg string }
 func (e errImportIDNote) Error() string { return e.msg }
 
 func (p *bridgedProvider) ImportID(_ context.Context, m providers.Match) (providers.ImportID, bool, error) {
+	if cfn, ok := m.Source.(CFNImportSource); ok {
+		return cfnImportIDChain(m.Type, p.cfnProvider, cfn)
+	}
+	if p.catalog == nil {
+		return providers.ImportID{}, false, nil
+	}
 	src, ok := m.Source.(TFSource)
 	if !ok || src.Resource == nil {
 		return providers.ImportID{}, false, nil
