@@ -1,0 +1,10 @@
+{
+  "resources": [
+    {"type": "aws:s3/bucket:Bucket", "name": "matched-bucket", "id": "matched"},
+    {"type": "aws:ec2/route:Route", "name": "default", "id": "r-opaque"},
+    {"type": "aws:ec2/route:Route", "name": "default-v6", "id": "r-opaque", "version": "6.83.4"},
+    {"type": "aws:lambda/permission:Permission", "name": "invoke", "id": "my-fn-id"},
+    {"type": "random:index/randomString:RandomString", "name": "suffix", "id": "abcd"},
+    {"type": "example:index:Component", "name": "comp", "component": true}
+  ]
+}

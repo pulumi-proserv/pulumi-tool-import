@@ -1,0 +1,16 @@
+{
+  "providers": {"registry.opentofu.org/hashicorp/aws": "aws@v7.30.0"},
+  "rootResources": [
+    {"mode": "managed", "terraformAddress": "aws_s3_bucket.matched_bucket", "importId": "matched",
+     "translatedUrn": "urn:pulumi:dev::proj::aws:s3/bucket:Bucket::matched-bucket",
+     "attributes": {"bucket": "matched", "force_destroy": true}},
+    {"mode": "managed", "terraformAddress": "aws_secretsmanager_secret.my_secret", "importId": "arn:aws:secretsmanager:us-east-1:123456789012:secret:my-secret",
+     "translatedUrn": "urn:pulumi:dev::proj::aws:secretsmanager/secret:Secret::my-secret",
+     "attributes": {"name": "my-secret", "recovery_window_in_days": 0}},
+    {"mode": "managed", "terraformAddress": "aws_route.default", "importId": "r-opaque",
+     "attributes": {"route_table_id": "rtb-1", "destination_cidr_block": "0.0.0.0/0"}},
+    {"mode": "managed", "terraformAddress": "aws_lambda_permission.invoke", "importId": "my-fn-id",
+     "attributes": {"function_name": "my-function", "statement_id": "AllowInvoke"}},
+    {"mode": "managed", "terraformAddress": "random_string.suffix", "importId": "abcd", "attributes": {"length": 4}}
+  ]
+}
