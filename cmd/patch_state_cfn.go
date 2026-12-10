@@ -91,7 +91,7 @@ Unlike patch-state tf, this command has no direct-stack mode. --project-dir and
 				region = digest.Region
 			}
 
-			fieldsFile, err := pkg.LoadFieldsFile(fieldsPath)
+			fieldsFile, err := pkg.LoadFieldData(fieldsPath)
 			if err != nil {
 				return err
 			}
@@ -222,7 +222,7 @@ Unlike patch-state tf, this command has no direct-stack mode. --project-dir and
 
 	cmd.Flags().StringVar(&statePath, "state", "", "Exported stack state (from pulumi stack export)")
 	cmd.Flags().StringVar(&digestPath, "digest", "", "CFN digest (cfn-digest.json, from `digest cfn`)")
-	cmd.Flags().StringVar(&fieldsPath, "fields", "", "Curated fields file (aws-import-diff-fields.json)")
+	cmd.Flags().StringVar(&fieldsPath, "fields", "", "Curated fields file, or a directory of <package>-import-diff-fields.json files (such as data/)")
 	cmd.Flags().StringVarP(&outPath, "out", "o", "", "Output path for patched state")
 	cmd.Flags().StringVar(&region, "region", "", "AWS region (for Lambda code download)")
 	cmd.Flags().StringVar(&artifactsDir, "artifacts-dir", "", "Directory to write downloaded Lambda code zips (also used to resolve asset paths)")

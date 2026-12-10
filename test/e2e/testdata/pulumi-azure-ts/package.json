@@ -1,0 +1,12 @@
+{
+    "name": "tool-import-azure-e2e",
+    "main": "index.ts",
+    "devDependencies": {
+        "@types/node": "^22",
+        "typescript": "^5.0.0"
+    },
+    "dependencies": {
+        "@pulumi/pulumi": "^3.0.0",
+        "@pulumi/azure": "6.40.2"
+    }
+}

@@ -25,11 +25,11 @@ E2E_PARALLEL ?= 6
 # suite across jobs. Empty runs everything.
 E2E_RUN ?=
 E2E_SKIP ?=
-CATALOG_MODULES := importids/catalog importids/aws/v6 importids/aws/v7
+CATALOG_MODULES := importids/catalog importids/aws/v6 importids/aws/v7 importids/azure/v6
 AWS_CATALOG_MAJORS ?= 6 7
 
 .PHONY: all build test test-e2e test-e2e-remote lint lint-e2e fmt fmt-check vet vet-e2e tidy check clean \
-	update-import-id-formats import-id-formats-check test-catalogs vet-catalogs lint-catalogs lint-module \
+	update-import-id-formats import-id-formats-check update-azure-import-id-formats update-azure-import-diff-fields test-catalogs vet-catalogs lint-catalogs lint-module \
 	verify-archive-policy verify-archive-policy-mutations
 
 all: build
@@ -153,6 +153,24 @@ import-id-formats-check:
 	@for major in $(AWS_CATALOG_MAJORS); do \
 	    $(GO) run ./internal/tools/importidscrape --source importids/aws/v$$major/source.json \
 	        --out importids/aws/v$$major/formats.json --check || exit $$?; done
+
+# azurerm tables are generated from a local checkout at the source pin:
+#   git clone --depth 1 --branch v4.81.0 https://github.com/hashicorp/terraform-provider-azurerm <dir>
+#   make update-azure-import-id-formats AZURERM_CHECKOUT=<dir>
+update-azure-import-id-formats:
+	@test -n "$(AZURERM_CHECKOUT)" || { echo "set AZURERM_CHECKOUT"; exit 1; }
+	$(GO) run ./internal/tools/azurermimportids --source importids/azure/v6/source.json \
+	    --out importids/azure/v6/formats.json --checkout $(AZURERM_CHECKOUT)
+
+# The azure field data also needs pulumi-azure at the pinned tag, for its
+# bridge-metadata.json and schema.json:
+#   git clone --depth 1 --branch v6.40.2 https://github.com/pulumi/pulumi-azure <dir>
+#   make update-azure-import-diff-fields AZURERM_CHECKOUT=<dir> PULUMI_AZURE_CHECKOUT=<dir>
+update-azure-import-diff-fields:
+	@test -n "$(AZURERM_CHECKOUT)" -a -n "$(PULUMI_AZURE_CHECKOUT)" || { echo "set AZURERM_CHECKOUT and PULUMI_AZURE_CHECKOUT"; exit 1; }
+	$(GO) run ./internal/tools/azurermfields --source importids/azure/v6/source.json \
+	    --checkout $(AZURERM_CHECKOUT) --pulumi-azure $(PULUMI_AZURE_CHECKOUT) \
+	    --out data/azure-import-diff-fields.json --excluded docs/azure-import-diff-fields-excluded.json
 
 check: fmt-check vet lint import-id-formats-check
 

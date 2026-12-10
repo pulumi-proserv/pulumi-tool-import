@@ -122,6 +122,10 @@ ZIP bytes must match the imported Lambda codeSha256 when it is available.
   pulumi stack import --stack my-org/myproject/dev --file patched-state.json
   pulumi preview --stack my-org/myproject/dev
 
+--fields also takes a directory: "--fields data" loads every
+<package>-import-diff-fields.json in it (aws, azure), each limited to its
+own package's types.
+
 Stack mode (--project-dir and --stack, omit --state): exports the
 live stack, patches it, and imports the result straight back into that
 stack — it mutates a live stack. Add --out to also write the state to a
@@ -299,7 +303,7 @@ diffs may remain. Inspect the final preview before declaring migration complete.
 				return fmt.Errorf("reading baseline preview: %w", err)
 			}
 
-			fieldsFile, err := pkg.LoadFieldsFile(fieldsPath)
+			fieldsFile, err := pkg.LoadFieldData(fieldsPath)
 			if err != nil {
 				return err
 			}
@@ -484,7 +488,7 @@ diffs may remain. Inspect the final preview before declaring migration complete.
 
 	cmd.Flags().StringVar(&statePath, "state", "", "Exported stack state (from pulumi stack export)")
 	cmd.Flags().StringVar(&digestPath, "digest", "", "TF digest (tf-digest.json)")
-	cmd.Flags().StringVar(&fieldsPath, "fields", "", "Curated fields file (aws-import-diff-fields.json)")
+	cmd.Flags().StringVar(&fieldsPath, "fields", "", "Curated fields file, or a directory of <package>-import-diff-fields.json files (such as data/)")
 	cmd.Flags().StringVar(&mappingFile, "mapping-file", "", "Path to YAML mapping file")
 	cmd.Flags().StringVarP(&outPath, "out", "o", "", "Output path for patched state (required in file mode; in stack mode, also writes the state here after verification passes)")
 	cmd.Flags().StringVar(&projectDir, "project-dir", "", "Pulumi project directory. Selects stack mode "+

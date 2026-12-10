@@ -178,6 +178,10 @@ func FillImportFile(digest *ModuleMap, importFile *ImportFile, moduleMappings, r
 		if entry.ID != "<PLACEHOLDER>" {
 			continue // already filled
 		}
+		if tfType := leafType(extractTypeFromURN(tfRes.TranslatedURN)); tfType != "" && tfType != entry.Type {
+			result.Warnings = append(result.Warnings,
+				fmt.Sprintf("resource mapping pairs %q (%s) with %q of type %s", tfAddr, tfType, pulumiName, entry.Type))
+		}
 		state.assign(entry, tfRes)
 	}
 
@@ -410,6 +414,30 @@ func matchChildren(tfResources []ModuleResource, importEntries []*ImportEntry, s
 	return warnings
 }
 
+// sharedStateIDOfType returns the one resource among those sharing a state ID
+// whose translated Pulumi type is pulumiType, or nil if none or several are.
+func sharedStateIDOfType(shared []*ModuleResource, pulumiType string) *ModuleResource {
+	var match *ModuleResource
+	for _, r := range shared {
+		if leafType(extractTypeFromURN(r.TranslatedURN)) != pulumiType {
+			continue
+		}
+		if match != nil {
+			return nil
+		}
+		match = r
+	}
+	return match
+}
+
+// leafType drops a URN type's parent qualification ("Comp$aws:x:Y" -> "aws:x:Y").
+func leafType(urnType string) string {
+	if i := strings.LastIndex(urnType, "$"); i >= 0 {
+		return urnType[i+1:]
+	}
+	return urnType
+}
+
 // extractTypeFromURN extracts the Pulumi type token from a URN string.
 // URN format: urn:pulumi:stack::project::type::name
 // If the string is not a valid URN (e.g., a raw TF address fallback), it returns "".
@@ -517,17 +545,19 @@ func translateImportIDsWithRegistry(importFile *ImportFile, digest *ModuleMap, r
 	// nothing else. Whichever resource happened to be indexed last would
 	// otherwise compose a confident, unverifiable import ID, so record the
 	// collisions and leave those entries alone.
+	// The entry's Pulumi type still separates resources of different types
+	// (an azurerm subnet and its NSG association share the subnet's ID).
 	tfByID := map[string]*ModuleResource{}
-	ambiguous := map[string][]string{}
+	ambiguous := map[string][]*ModuleResource{}
 	index := func(r *ModuleResource) {
 		if r.Mode != "managed" || r.ImportID == "" {
 			return
 		}
 		if prev, seen := tfByID[r.ImportID]; seen {
 			if len(ambiguous[r.ImportID]) == 0 {
-				ambiguous[r.ImportID] = []string{prev.TerraformAddress}
+				ambiguous[r.ImportID] = []*ModuleResource{prev}
 			}
-			ambiguous[r.ImportID] = append(ambiguous[r.ImportID], r.TerraformAddress)
+			ambiguous[r.ImportID] = append(ambiguous[r.ImportID], r)
 			return
 		}
 		tfByID[r.ImportID] = r
@@ -562,6 +592,12 @@ func translateImportIDsWithRegistry(importFile *ImportFile, digest *ModuleMap, r
 		err      error
 	}
 	openedProviders := map[openKey]opened{}
+	label := func(entry *ImportEntry) string {
+		if l, ok := reg.Lookup(entry.Type).(interface{ Label() string }); ok {
+			return l.Label()
+		}
+		return reg.Lookup(entry.Type).Package()
+	}
 	openImportIDResolver := func(entry *ImportEntry) (providers.ImportIDResolver, error) {
 		strategy := reg.Lookup(entry.Type)
 		key := openKey{strategy.Package(), entry.Version}
@@ -589,23 +625,29 @@ func translateImportIDsWithRegistry(importFile *ImportFile, digest *ModuleMap, r
 		res.Unverified++
 		resolver, err := openImportIDResolver(entry)
 		if err != nil {
-			note("AWS import IDs not composed: " + err.Error())
+			note(label(entry) + " import IDs not composed: " + err.Error())
 			continue
 		}
 		if resolver == nil {
 			continue
 		}
-		if addrs := ambiguous[entry.ID]; len(addrs) > 0 {
-			if !noted[entry.ID] {
-				noted[entry.ID] = true
-				sorted := append([]string(nil), addrs...)
-				sort.Strings(sorted)
-				res.Notes = append(res.Notes, fmt.Sprintf("%s: share state ID %q; import ID left unresolved — set it by hand",
-					strings.Join(sorted, ", "), entry.ID))
-			}
-			continue
-		}
 		tf := tfByID[entry.ID]
+		if shared := ambiguous[entry.ID]; len(shared) > 0 {
+			tf = sharedStateIDOfType(shared, entry.Type)
+			if tf == nil {
+				if !noted[entry.ID] {
+					noted[entry.ID] = true
+					addrs := make([]string, 0, len(shared))
+					for _, r := range shared {
+						addrs = append(addrs, r.TerraformAddress)
+					}
+					sort.Strings(addrs)
+					res.Notes = append(res.Notes, fmt.Sprintf("%s: share state ID %q; import ID left unresolved — set it by hand",
+						strings.Join(addrs, ", "), entry.ID))
+				}
+				continue
+			}
+		}
 		if tf == nil {
 			continue
 		}

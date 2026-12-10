@@ -256,7 +256,7 @@ func TestArchiveScenarioA5UnavailableDownloadLeavesInputUntouched(t *testing.T) 
 	hash := sha256.Sum256([]byte("deployed"))
 	archiveLambdaServer(t, []byte("unavailable"), base64.StdEncoding.EncodeToString(hash[:]), http.StatusForbidden)
 	inputs := map[string]interface{}{}
-	_, err := patchResourceFields([]patchFieldDescriptor{{PulumiName: "code", TFName: "filename", AssetType: "FileArchive"}}, inputs, map[string]interface{}{},
+	_, err := patchResourceFields([]patchFieldDescriptor{{PulumiName: "code", TFName: "filename", AssetType: "FileArchive", LambdaCodeDownload: true}}, inputs, map[string]interface{}{},
 		&ModuleResource{Attributes: map[string]interface{}{"filename": "missing.zip", "function_name": "fn"}}, nil, dir)
 	require.ErrorContains(t, err, "HTTP 403")
 	assert.Empty(t, inputs)

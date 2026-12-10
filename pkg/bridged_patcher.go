@@ -140,6 +140,7 @@ func (p bridgedPatcher) Compare(_ context.Context, req providers.CompareRequest)
 			AssetKind:               meta.AssetKind,
 			ArchiveFormat:           meta.ArchiveFormat,
 			HashField:               meta.HashField,
+			LambdaCodeDownload:      providerPackage(m.Type) == "aws",
 		})
 	}
 

@@ -123,6 +123,9 @@ type patchFieldDescriptor struct {
 	AssetKind               *int
 	ArchiveFormat           *int
 	HashField               string
+	// LambdaCodeDownload lets a missing FileArchive fall back to the
+	// deployed Lambda code. Only aws types set it.
+	LambdaCodeDownload bool
 }
 
 // tfToPulumiField maps TF snake_case attribute names to Pulumi camelCase field names
@@ -593,7 +596,7 @@ func patchResourceFields(
 				absPath, _ = filepath.Abs(absPath)
 				archivePath = absPath
 				sentinel, err := buildAssetSentinel(absPath, fd.AssetType)
-				if err != nil && fd.AssetType == "FileArchive" && digResource != nil {
+				if err != nil && fd.AssetType == "FileArchive" && fd.LambdaCodeDownload && digResource != nil {
 					if fnName, ok := digResource.Attributes["function_name"].(string); ok && fnName != "" {
 						fnArn, _ := digResource.Attributes["arn"].(string)
 						fmt.Fprintf(os.Stderr, "  Downloading Lambda code for %s (%s)...\n", pulumiField, fnName)

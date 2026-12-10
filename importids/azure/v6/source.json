@@ -1,0 +1,7 @@
+{
+  "provider": "hashicorp/azurerm",
+  "pulumiVersion": "v6.40.2",
+  "upstreamVersion": "v4.81.0",
+  "upstreamRevision": "5782a75422c68a0d0804ac16d97dcaf3df5ee2fa",
+  "helpers": {}
+}

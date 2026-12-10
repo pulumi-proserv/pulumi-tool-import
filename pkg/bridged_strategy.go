@@ -46,20 +46,33 @@ type bridgedOptions struct {
 	patch *bridgedPatchOptions
 }
 
-// newRegistry is the registry every command dispatches through.
+// newRegistry is the registry every command dispatches through: one bridged
+// strategy per Terraform provider with an import-ID catalog.
 func newRegistry(opts bridgedOptions) *providers.Registry {
-	return providers.NewRegistry(newBridgedStrategy("aws", opts))
+	strategies := make([]providers.Strategy, 0, len(importid.Families))
+	for _, family := range importid.Families {
+		strategies = append(strategies, newBridgedStrategy(family.Package, opts))
+	}
+	return providers.NewRegistry(strategies...)
 }
 
 type bridgedStrategy struct {
-	pkg  string
-	opts bridgedOptions
+	pkg    string
+	family *importid.Family // nil for a package without a catalog
+	opts   bridgedOptions
 }
 
 // newBridgedStrategy serves a Terraform-bridged Pulumi package. Import IDs
-// come from the importids catalog for the Pulumi major.
+// come from the importids catalog for the Pulumi major, when the package has
+// one.
 func newBridgedStrategy(pkgName string, opts bridgedOptions) providers.Strategy {
-	return &bridgedStrategy{pkg: pkgName, opts: opts}
+	s := &bridgedStrategy{pkg: pkgName, opts: opts}
+	for i := range importid.Families {
+		if importid.Families[i].Package == pkgName {
+			s.family = &importid.Families[i]
+		}
+	}
+	return s
 }
 
 func (s *bridgedStrategy) Package() string { return s.pkg }
@@ -71,22 +84,41 @@ func (s *bridgedStrategy) Open(_ context.Context, req providers.OpenRequest) (pr
 	if s.opts.cfnProvider != "" {
 		return &bridgedProvider{cfnProvider: s.opts.cfnProvider}, nil
 	}
-	if s.opts.fixedCatalog != nil {
-		return &bridgedProvider{catalog: s.opts.fixedCatalog}, nil
+	if c := s.opts.fixedCatalog; c != nil {
+		if s.family != nil && c.Formats.Provider != s.family.TFProvider {
+			return &bridgedProvider{}, nil
+		}
+		return &bridgedProvider{catalog: c}, nil
+	}
+	if s.family == nil {
+		return &bridgedProvider{}, nil
 	}
 	version := req.Version
 	if version == "" {
 		var err error
-		version, err = importid.AWSVersion(req.Providers)
+		version, err = s.family.Version(req.Providers)
 		if err != nil {
 			return nil, err
 		}
 	}
-	c, err := importid.ForAWSVersion(version, s.opts.importIDOverride)
+	// An override table belongs to one Terraform provider.
+	override := s.opts.importIDOverride
+	if override != nil && override.Provider != s.family.TFProvider {
+		override = nil
+	}
+	c, err := s.family.ForVersion(version, override)
 	if err != nil {
 		return nil, err
 	}
-	return &bridgedProvider{catalog: c, warning: importid.VersionWarning(version, c)}, nil
+	return &bridgedProvider{catalog: c, warning: s.family.VersionWarning(version, c)}, nil
+}
+
+// Label names the provider in messages, such as "AWS import IDs not composed".
+func (s *bridgedStrategy) Label() string {
+	if s.family != nil {
+		return s.family.Label
+	}
+	return s.pkg
 }
 
 type bridgedProvider struct {

@@ -91,3 +91,48 @@ func TestTranslate_NonAWSUntouched(t *testing.T) {
 	assert.Empty(t, result.Notes)
 	assert.Zero(t, result.Translated)
 }
+
+func azurermSubnetDigest(providers map[string]string) *ModuleMap {
+	id := "/subscriptions/0000/resourceGroups/rg/providers/Microsoft.Network/virtualNetworks/vnet/subnets/snet"
+	return &ModuleMap{
+		Providers: providers,
+		RootResources: []ModuleResource{{Mode: "managed", TerraformAddress: "azurerm_subnet.s", ImportID: id,
+			Attributes: map[string]interface{}{"id": id, "name": "snet"}}},
+	}
+}
+
+func TestBridgedImportID_AzureUsesAzurermCatalog(t *testing.T) {
+	t.Parallel()
+	reg := newRegistry(bridgedOptions{})
+	assert.Equal(t, "azure", reg.Lookup("azure:network/subnet:Subnet").Package())
+
+	id := "/subscriptions/0000/resourceGroups/rg/providers/Microsoft.Network/virtualNetworks/vnet/subnets/snet"
+	file := &ImportFile{Resources: []ImportEntry{{Type: "azure:network/subnet:Subnet", Name: "s", ID: id}}}
+	result := translateImportIDsWithRegistry(file,
+		azurermSubnetDigest(map[string]string{"registry.opentofu.org/hashicorp/azurerm": "azure@v6.40.2"}), reg)
+
+	assert.Empty(t, result.Notes)
+	assert.Equal(t, 0, result.Unverified, "the azurerm catalog verifies a {id} pass-through")
+	assert.Equal(t, id, file.Resources[0].ID)
+}
+
+func TestBridgedImportID_AzureMissingPinNoted(t *testing.T) {
+	t.Parallel()
+	id := "/subscriptions/0000/resourceGroups/rg/providers/Microsoft.Network/virtualNetworks/vnet/subnets/snet"
+	file := &ImportFile{Resources: []ImportEntry{{Type: "azure:network/subnet:Subnet", Name: "s", ID: id}}}
+	result := translateImportIDsWithRegistry(file, azurermSubnetDigest(nil), newRegistry(bridgedOptions{}))
+
+	require.Len(t, result.Notes, 1)
+	assert.True(t, strings.HasPrefix(result.Notes[0], "Azure import IDs not composed: "), result.Notes[0])
+	assert.Contains(t, result.Notes[0], "supported majors: 6")
+	assert.Equal(t, id, file.Resources[0].ID)
+}
+
+func TestBridgedImportID_AzureUnsupportedMajor(t *testing.T) {
+	t.Parallel()
+	file := &ImportFile{Resources: []ImportEntry{{Type: "azure:network/subnet:Subnet", Name: "s", ID: "x", Version: "5.89.0"}}}
+	result := translateImportIDsWithRegistry(file, azurermSubnetDigest(nil), newRegistry(bridgedOptions{}))
+
+	require.Len(t, result.Notes, 1)
+	assert.Contains(t, result.Notes[0], "unsupported Pulumi Azure major 5 (supported: 6)")
+}
