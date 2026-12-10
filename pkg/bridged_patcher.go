@@ -59,7 +59,10 @@ func newBridgedPatchOptions(fields *FieldsFile, configSecrets map[string]string,
 // bridged package, so packages without their own strategy fall back to the
 // bridged patcher rather than Unsupported.
 func newPatchRegistry(opts *bridgedPatchOptions) *providers.Registry {
-	bridged := bridgedOptions{patch: opts}
+	return newPatchRegistryWith(bridgedOptions{patch: opts})
+}
+
+func newPatchRegistryWith(bridged bridgedOptions) *providers.Registry {
 	return newRegistry(bridged).WithFallback(newBridgedStrategy("", bridged))
 }
 
@@ -69,7 +72,10 @@ type bridgedCorrectionsState struct {
 	Inputs, Outputs map[string]interface{}
 }
 
-type bridgedPatcher struct{ opts *bridgedPatchOptions }
+type bridgedPatcher struct {
+	opts    *bridgedPatchOptions
+	version string // the resource's provider version, when the engine knows it
+}
 
 func (p bridgedPatcher) Compare(_ context.Context, req providers.CompareRequest) (providers.Corrections, error) {
 	o := p.opts
@@ -81,11 +87,15 @@ func (p bridgedPatcher) Compare(_ context.Context, req providers.CompareRequest)
 
 	var digResource *ModuleResource
 	tfNames := false
+	var fromProgram map[string]bool
+	var programNotes []string
 	switch src := m.Source.(type) {
 	case TFSource:
 		digResource, tfNames = src.Resource, true
 	case CFNSource:
 		digResource = src.Resource
+	case providers.ImportFileSource:
+		digResource, fromProgram, programNotes = programRecord(src.Inputs, notReadFields)
 	}
 
 	archiveRequested := m.Type == "aws:lambda/function:Function" && notReadFields["code"].Asset == "FileArchive"
@@ -113,7 +123,10 @@ func (p bridgedPatcher) Compare(_ context.Context, req providers.CompareRequest)
 	suppressFalsy := false
 	if o.Fields.FalsyDefaultSuppression != nil {
 		if minVersion, ok := o.Fields.FalsyDefaultSuppression[providerPackage(m.Type)]; ok {
-			provVersion := lookupProviderVersion(m.ProviderRef, o.ProviderVersions)
+			provVersion := p.version
+			if provVersion == "" {
+				provVersion = lookupProviderVersion(m.ProviderRef, o.ProviderVersions)
+			}
 			if provVersion != "" && semverAtLeast(provVersion, minVersion) {
 				suppressFalsy = true
 			}
@@ -122,6 +135,14 @@ func (p bridgedPatcher) Compare(_ context.Context, req providers.CompareRequest)
 
 	var fields []patchFieldDescriptor
 	for pulumiField, meta := range notReadFields {
+		if fromProgram != nil && meta.Asset != "" {
+			// preview --json does not carry an asset's contents; leave it to
+			// the program.
+			continue
+		}
+		if _, unknown := digResource.attribute(pulumiField).(unknownProgramValue); unknown {
+			continue
+		}
 		suppressDefault := suppressFalsy && meta.Default != nil && isFalsyDefault(meta.Default)
 		if suppressDefault {
 			c.Tally.SkippedFalsySuppressed++
@@ -160,10 +181,15 @@ func (p bridgedPatcher) Compare(_ context.Context, req providers.CompareRequest)
 	c.State = bridgedCorrectionsState{Inputs: inputs, Outputs: outputs}
 	for key, value := range inputs {
 		if old, had := req.Inputs[key]; !had || !equalValues(old, value) {
-			c.Adds = append(c.Adds, providers.FieldChange{Path: key, Value: value, Reason: "not_read", Evidence: "fields-file"})
+			evidence := "fields-file"
+			if fromProgram[key] {
+				evidence = "program"
+			}
+			c.Adds = append(c.Adds, providers.FieldChange{Path: key, Value: value, Reason: "not_read", Evidence: evidence})
 		}
 	}
 	sort.Slice(c.Adds, func(i, j int) bool { return c.Adds[i].Path < c.Adds[j].Path })
+	c.Notes = append(c.Notes, programNotes...)
 	return c, nil
 }
 
@@ -182,4 +208,61 @@ func copyOrEmpty(m map[string]interface{}) map[string]interface{} {
 		return map[string]interface{}{}
 	}
 	return deepCopyJSONValue(m).(map[string]interface{})
+}
+
+// unknownProgramValue marks a program input preview could not resolve. The
+// field is left out of the patch entirely, so neither the unknown sentinel
+// nor a schema default lands in state.
+type unknownProgramValue struct{}
+
+// programRecord turns the program's preview inputs into the value record
+// the bridged patch reads for an import-file source. Only fields Read never
+// returns are taken: the cloud is the source for everything else. A secret
+// (preview --json always redacts it as "[secret]") becomes the sensitive
+// marker, so it is counted and reported, never written. fromProgram names
+// the fields whose value can come from the program.
+func programRecord(program map[string]interface{}, notRead map[string]notReadFieldMeta,
+) (*ModuleResource, map[string]bool, []string) {
+	attrs := map[string]interface{}{}
+	fromProgram := map[string]bool{}
+	var notes []string
+	for _, field := range sortedNotReadFields(notRead) {
+		value, ok := program[field]
+		if !ok || value == nil {
+			continue
+		}
+		if s, isString := value.(string); isString {
+			switch s {
+			case secretPlaceholder:
+				attrs[field] = "(sensitive)"
+				notes = append(notes, field+": Read never returns it and the program's value is secret, "+
+					"which preview --json redacts; left unset, so preview shows the program setting it")
+				continue
+			case unknownPlaceholder:
+				attrs[field] = unknownProgramValue{}
+				continue
+			}
+		}
+		attrs[field] = value
+		fromProgram[field] = true
+	}
+	return &ModuleResource{Attributes: attrs}, fromProgram, notes
+}
+
+func sortedNotReadFields(m map[string]notReadFieldMeta) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// attribute is nil-safe: a Terraform or CloudFormation match can lack a
+// digest record.
+func (r *ModuleResource) attribute(name string) interface{} {
+	if r == nil {
+		return nil
+	}
+	return r.Attributes[name]
 }
