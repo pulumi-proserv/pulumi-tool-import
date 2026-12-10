@@ -1,0 +1,144 @@
+// Copyright 2016-2026, Pulumi Corporation.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package pkg
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/pulumi-proserv/pulumi-tool-import/importids/catalog"
+	"github.com/pulumi-proserv/pulumi-tool-import/internal/tfaddr"
+	"github.com/pulumi-proserv/pulumi-tool-import/pkg/importid"
+	"github.com/pulumi-proserv/pulumi-tool-import/pkg/providers"
+)
+
+// TFSource is the Terraform digest's record for a matched resource.
+type TFSource struct{ Resource *ModuleResource }
+
+func (TFSource) Kind() string { return "tf" }
+
+// CFNSource is the CloudFormation digest's record for a matched resource.
+type CFNSource struct{ Resource *ModuleResource }
+
+func (CFNSource) Kind() string { return "cfn" }
+
+type bridgedOptions struct {
+	importIDOverride *importid.Formats // --formats override
+	fixedCatalog     *catalog.Catalog  // TranslateImportIDsWith; bypasses version selection
+}
+
+// newRegistry is the registry every command dispatches through.
+func newRegistry(opts bridgedOptions) *providers.Registry {
+	return providers.NewRegistry(newBridgedStrategy("aws", opts))
+}
+
+type bridgedStrategy struct {
+	pkg  string
+	opts bridgedOptions
+}
+
+// newBridgedStrategy serves a Terraform-bridged Pulumi package. Import IDs
+// come from the importids catalog for the Pulumi major.
+func newBridgedStrategy(pkgName string, opts bridgedOptions) providers.Strategy {
+	return &bridgedStrategy{pkg: pkgName, opts: opts}
+}
+
+func (s *bridgedStrategy) Package() string { return s.pkg }
+
+func (s *bridgedStrategy) Open(_ context.Context, req providers.OpenRequest) (providers.Provider, error) {
+	if s.opts.fixedCatalog != nil {
+		return &bridgedProvider{catalog: s.opts.fixedCatalog}, nil
+	}
+	version := req.Version
+	if version == "" {
+		var err error
+		version, err = importid.AWSVersion(req.Providers)
+		if err != nil {
+			return nil, err
+		}
+	}
+	c, err := importid.ForAWSVersion(version, s.opts.importIDOverride)
+	if err != nil {
+		return nil, err
+	}
+	return &bridgedProvider{catalog: c, warning: importid.VersionWarning(version, c)}, nil
+}
+
+type bridgedProvider struct {
+	catalog *catalog.Catalog
+	warning string
+}
+
+func (p *bridgedProvider) ImportIDs() providers.ImportIDResolver         { return p }
+func (p *bridgedProvider) Importability() providers.ImportabilityChecker { return nil }
+func (p *bridgedProvider) Patcher() providers.StatePatcher               { return nil }
+
+// OpenWarning is reported once per opened provider, before any entry is
+// composed, matching where the catalog-age warning appeared before.
+func (p *bridgedProvider) OpenWarning() string { return p.warning }
+
+// errImportIDNote is an import-ID failure reported verbatim as a note.
+type errImportIDNote struct{ msg string }
+
+func (e errImportIDNote) Error() string { return e.msg }
+
+func (p *bridgedProvider) ImportID(_ context.Context, m providers.Match) (providers.ImportID, bool, error) {
+	src, ok := m.Source.(TFSource)
+	if !ok || src.Resource == nil {
+		return providers.ImportID{}, false, nil
+	}
+	tf := src.Resource
+	typ := tfaddr.ResourceType(tf.TerraformAddress)
+	format, ok := p.catalog.Formats.Types[typ]
+	if !ok {
+		return providers.ImportID{}, false, nil
+	}
+	switch {
+	case format.Template != "":
+		id, err := importid.Expand(format.Template, tf.Attributes, tf.ImportID)
+		if err != nil {
+			return providers.ImportID{}, false, errImportIDNote{fmt.Sprintf("%s: cannot compose import ID %q: %v",
+				tf.TerraformAddress, format.Template, err)}
+		}
+		return providers.ImportID{ID: id, Evidence: "catalog:" + typ}, true, nil
+	case p.catalog.Composers[typ] != nil:
+		id, ok := p.catalog.Composers[typ](tf.Attributes, tf.ImportID)
+		if !ok {
+			return providers.ImportID{}, false, errImportIDNote{fmt.Sprintf("%s: cannot compose import ID from state attributes; documented form: %s",
+				tf.TerraformAddress, format.Docs)}
+		}
+		return providers.ImportID{ID: id, Evidence: "custom:" + typ}, true, nil
+	default:
+		// A docs-only entry is a review candidate — the docs show a
+		// composite example and no import test was found — not evidence
+		// that this resource's state ID is wrong. Warning about every one
+		// of them buries the notes that were proven by a test.
+		if !format.DocsOnly() {
+			return providers.ImportID{}, false, errImportIDNote{fmt.Sprintf("%s: import ID must be composed by hand; documented form: %s",
+				tf.TerraformAddress, format.Docs)}
+		}
+		return providers.ImportID{}, false, nil
+	}
+}
+
+// importIDNote returns the note text for a resolver error.
+func importIDNote(err error) string {
+	var n errImportIDNote
+	if errors.As(err, &n) {
+		return n.msg
+	}
+	return err.Error()
+}
