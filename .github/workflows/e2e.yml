@@ -27,11 +27,11 @@ env:
 # cancel a run mid-apply — that orphans AWS resources; a superseded run
 # finishes and tears itself down.
 #
-# Runs from different refs execute concurrently against the same account.
-# That is safe because every AWS-unique name in the fixture carries the run
-# ID (see test/e2e/testdata/tf/main.tf, var.run_id), but the account's
-# default quotas — 5 VPCs and 5 VPN gateways per region — cap it at roughly
-# four simultaneous runs, fewer if an orphan is sitting in the account.
+# Runs from different refs, and the parts of one run, execute concurrently
+# against the same account. That is safe because every AWS-unique name in the
+# fixture carries the run ID and shard (see test/e2e/testdata/tf/main.tf,
+# var.run_id). The fixture uses no VPC or VPN gateway, so their low
+# per-region quotas no longer limit how many can run at once.
 concurrency:
   group: aws-e2e-${{ github.ref }}
   cancel-in-progress: false
@@ -65,8 +65,12 @@ jobs:
             echo "code=false" >> "$GITHUB_OUTPUT"
           fi
 
+  # The suite runs as several jobs. Each numbered part runs one shard of
+  # TestNonImportableStateInjection against its own copy of the AWS fixture
+  # (see injectionSubtests in test/e2e/e2e_test.go); "other" runs everything
+  # else under the e2e tag. The "AWS e2e" job below reports them as one check.
   e2e:
-    name: AWS e2e
+    name: AWS e2e (${{ matrix.part }})
     needs: changes
     # Credentials are minted for this job; never run PR-authored code from a
     # fork with them (fork PRs also cannot get id-token: write).
@@ -75,6 +79,13 @@ jobs:
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 55
+    strategy:
+      # Never cancel a sibling mid-apply: that orphans AWS resources.
+      fail-fast: false
+      matrix:
+        # The numbered parts must match e2eShards in test/e2e/e2e_test.go;
+        # the test fails if they do not.
+        part: ["1", "2", "3", "4", "other"]
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -182,7 +193,7 @@ jobs:
           echo "::add-mask::$arn"
 
       - name: Verify remote-state credentials
-        if: vars.REMOTE_STATE_E2E != 'off'
+        if: matrix.part == 'other' && vars.REMOTE_STATE_E2E != 'off'
         env:
           REMOTE_STATE_E2E_SKIP: ${{ vars.REMOTE_STATE_E2E_SKIP }}
         run: |
@@ -221,7 +232,17 @@ jobs:
           # Repository variable; "off" skips the Terraform Cloud, Pulumi Cloud, and Scalr tests.
           REMOTE_STATE_E2E: ${{ vars.REMOTE_STATE_E2E }}
           REMOTE_STATE_E2E_SKIP: ${{ vars.REMOTE_STATE_E2E_SKIP }}
-        run: make test-e2e
+          PART: ${{ matrix.part }}
+          JOB_TOTAL: ${{ strategy.job-total }}
+        run: |
+          if [ "$PART" = other ]; then
+            # The mocked-AWS test runs in the Test workflow.
+            make test-e2e E2E_SKIP='TestNonImportableStateInjection|TestComposedImportIDsAgainstMockedAWS'
+          else
+            # Every matrix entry but "other" is a shard.
+            export E2E_SHARD="$PART" E2E_SHARD_TOTAL=$((JOB_TOTAL - 1))
+            make test-e2e E2E_RUN=TestNonImportableStateInjection
+          fi
 
       # A failed or cancelled run can leave real AWS resources behind with
       # their Terraform state in the runner's tempdir. Preserve the state,
@@ -230,7 +251,7 @@ jobs:
         if: always() && steps.e2e.outcome != 'success' && steps.e2e.outcome != 'skipped'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-tf-fixtures
+          name: e2e-tf-fixtures-${{ matrix.part }}
           path: /tmp/pulumi-tool-import-e2e-tf-*
           if-no-files-found: ignore
 
@@ -242,3 +263,26 @@ jobs:
             echo "destroying fixtures in $d"
             tofu -chdir="$d" destroy -auto-approve || true
           done
+
+  # The required check, and the one the Release workflow looks for on a
+  # tagged commit. It passes when every part passed, or when the parts were
+  # skipped (Markdown-only or fork PRs), as the single job used to.
+  result:
+    name: AWS e2e
+    needs: [changes, e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check every part
+        env:
+          RESULT: ${{ needs.e2e.result }}
+          CHANGES: ${{ needs.changes.result }}
+        run: |
+          if [ "$CHANGES" != success ]; then
+            echo "::error::change detection did not succeed ($CHANGES)"
+            exit 1
+          fi
+          case "$RESULT" in
+            success|skipped) echo "AWS e2e parts: $RESULT" ;;
+            *) echo "::error::an AWS e2e part did not pass ($RESULT)"; exit 1 ;;
+          esac

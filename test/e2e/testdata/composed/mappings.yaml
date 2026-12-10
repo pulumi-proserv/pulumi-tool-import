@@ -1,0 +1,16 @@
+# Pairs every Terraform resource in testdata/composed/tf with its entry in the
+# import skeleton generated from testdata/composed/pulumi-ts.
+resources:
+  "aws_vpc.main": "main"
+  "aws_route_table.rt": "rt"
+  "aws_internet_gateway.igw": "igw"
+  "aws_route.igw_route": "igw_route"
+  "aws_security_group.sg": "sg"
+  "aws_security_group_rule.sgrule": "sgrule"
+  "aws_subnet.subnet": "subnet"
+  "aws_route_table_association.assoc": "assoc"
+  "aws_kinesis_stream.stream": "stream"
+  "aws_cloudwatch_log_group.lg": "lg"
+  "aws_cloudwatch_log_stream.ls": "ls"
+  "aws_iam_role.role": "role"
+  "aws_iam_role_policy_attachment.rpa": "rpa"

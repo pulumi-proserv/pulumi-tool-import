@@ -126,8 +126,6 @@ github.com/aws/aws-sdk-go-v2/service/internal/s3shared v1.19.32 h1:jWXtZdCnhXa9s
 github.com/aws/aws-sdk-go-v2/service/internal/s3shared v1.19.32/go.mod h1:9JS1UpfVvyD/ZPX8GsKb/Pq8scEM+7GP5fqh9SwH7po=
 github.com/aws/aws-sdk-go-v2/service/iot v1.80.1 h1:Yp9pgZ7tMmRqxWBzl0/BVFGPXzGOe5BB8oACHzX+B2g=
 github.com/aws/aws-sdk-go-v2/service/iot v1.80.1/go.mod h1:JEVO9UPLZIPEviCMcmzW7+AhoFxFXh0MoFNoC9ZrFxk=
-github.com/aws/aws-sdk-go-v2/service/kinesis v1.54.0 h1:Y6uaK3qfKnDwpo81qEHGJK2CIeZa9mT0a6OVVa2oW6E=
-github.com/aws/aws-sdk-go-v2/service/kinesis v1.54.0/go.mod h1:REbx7m7CD9WvxMY2Oy/EoOFb+gbSqO0EoZBZ5yKucME=
 github.com/aws/aws-sdk-go-v2/service/kms v1.55.0 h1:uB8ymkVosyourmGXCZHyWhJ4wuKA4xq3ii2dVMPtBZY=
 github.com/aws/aws-sdk-go-v2/service/kms v1.55.0/go.mod h1:rK4RITSY/qJw3qVJ7p19fceOWuvrisqqOChFkX05n5I=
 github.com/aws/aws-sdk-go-v2/service/lambda v1.104.1 h1:5hDVbKi9kocpTnH0/xFJbT3rz7hRNv+fNjJIJDMQCSQ=

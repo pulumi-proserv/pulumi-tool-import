@@ -36,42 +36,40 @@ locals {
   }
 }
 
-# The topology mirrors the v0.2.0 end-to-end run: a VPC with three route
-# tables, a VPN gateway whose route propagation onto each table is a resource
-# type Terraform cannot import, and an IAM group membership which likewise
-# cannot be imported. It also carries six resources (igw/route,
-# sg/sgrule, subnet/assoc, stream, lg/ls, rpa) added solely to prove that
-# "resolve tf"'s COMPOSED import IDs -- not just passthrough ones -- actually
-# import; see the comment block above them.
+# Every resource here creates in seconds and none needs a VPC, so the suite
+# can run as several jobs, each with its own copy of this fixture, without
+# hitting the account's per-region VPC and VPN gateway quotas. Composed import
+# IDs are covered against a mocked AWS API instead (test/e2e/composed).
 
-resource "aws_vpc" "main" {
-  cidr_block           = "10.42.0.0/16"
-  enable_dns_hostnames = true
-  tags                 = local.tags
+# Three IoT policies, each attached to the certificate below. They give the
+# fixture a count-indexed non-importable type, pa[0..2], whose entries differ
+# only in a reference to another resource.
+resource "aws_iot_policy" "pp" {
+  count = 3
+  name  = "${local.name}-pp-${count.index}"
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["iot:Connect"]
+      Resource = ["*"]
+    }]
+  })
 }
 
-resource "aws_route_table" "rt" {
+# aws_iot_policy_attachment declares no importer, and its Read sets no
+# attributes (it only clears the ID if the attachment is gone), so refresh
+# writes back exactly what was injected. Both fields are force-new: wrong
+# injected values surface as a replace, which is what the preview checks
+# catch. This stands in for aws_vpn_gateway_route_propagation, which behaves
+# the same way but needs a VPC and a VPN gateway.
+resource "aws_iot_policy_attachment" "pa" {
   count  = 3
-  vpc_id = aws_vpc.main.id
-  tags   = merge(local.tags, { Name = "${local.name}-rt-${count.index}" })
+  policy = aws_iot_policy.pp[count.index].name
+  target = aws_iot_certificate.cert.arn
 }
 
-resource "aws_vpn_gateway" "vgw" {
-  vpc_id          = aws_vpc.main.id
-  amazon_side_asn = 64512
-  tags            = local.tags
-}
-
-# aws_vpn_gateway_route_propagation declares no importer: "pulumi import"
-# fails with a misleading "resource does not exist" even though the IDs are
-# correct. These are the resources the injection path must write into state.
-resource "aws_vpn_gateway_route_propagation" "prop" {
-  count          = 3
-  vpn_gateway_id = aws_vpn_gateway.vgw.id
-  route_table_id = aws_route_table.rt[count.index].id
-}
-
-# aws_iam_group_membership is the second non-importable type in this fixture.
+# aws_iam_group_membership is another non-importable type in this fixture.
 # It replaced an aws_vpn_connection_route, whose parent VPN connection took
 # six minutes to create and billed by the hour; the group and user create in
 # seconds and cost nothing.
@@ -161,8 +159,8 @@ resource "aws_lambda_permission" "vpclattice" {
   source_arn    = aws_vpclattice_target_group.tg.arn
 }
 
-# aws_vpclattice_target_group is importable (declares Importer) and attaches
-# to the fixture's existing VPC, adding no new dependency category.
+# aws_vpclattice_target_group is importable (declares Importer). A LAMBDA
+# target group takes no VPC.
 #
 # type = "LAMBDA" rather than "IP": an original version of this fixture used
 # an IP-type target group with a made-up address ("10.42.0.10") and nothing
@@ -317,92 +315,9 @@ output "kms_key_id" {
   value = aws_kms_key.secrets.key_id
 }
 
-output "vpc_id" {
-  value = aws_vpc.main.id
-}
-
 # See modules/certs: a module exists here so the migration has a
 # module -> Pulumi component mapping to resolve, which is the shape real
 # migrations take.
 module "certs" {
   source = "./modules/certs"
-}
-
-# ---------------------------------------------------------------------------
-# Composed import IDs. Six resources, one per composition category in
-# pkg/importid, added to prove "resolve tf" doesn't just translate the
-# passthrough case -- it composes a Pulumi import ID out of several
-# Terraform attributes, and that composed ID actually imports:
-#   - aws_route: one-of-three destination attributes joined onto the route
-#     table ID (TFCustom).
-#   - aws_security_group_rule: a list attribute (cidr_blocks) joined into the
-#     ID (TFCustom).
-#   - aws_route_table_association: a conditional choice between two possible
-#     target attributes (TFCustom).
-#   - aws_kinesis_stream: the state ID is the ARN, but the composer must
-#     import by name instead (TFCustom alias).
-#   - aws_cloudwatch_log_stream: a scraped two-field template
-#     ({log_group_name}:{id}).
-#   - aws_iam_role_policy_attachment: a scraped two-field template
-#     ({role}/{policy_arn}).
-# ---------------------------------------------------------------------------
-
-resource "aws_internet_gateway" "igw" {
-  vpc_id = aws_vpc.main.id
-  tags   = local.tags
-}
-
-resource "aws_route" "igw_route" {
-  route_table_id         = aws_route_table.rt[0].id
-  destination_cidr_block = "0.0.0.0/0"
-  gateway_id             = aws_internet_gateway.igw.id
-}
-
-resource "aws_security_group" "sg" {
-  name   = "${local.name}-sg"
-  vpc_id = aws_vpc.main.id
-  tags   = local.tags
-}
-
-resource "aws_security_group_rule" "sgrule" {
-  type              = "ingress"
-  security_group_id = aws_security_group.sg.id
-  from_port         = 443
-  to_port           = 443
-  protocol          = "tcp"
-  cidr_blocks       = ["10.0.0.0/8", "10.1.0.0/16"]
-}
-
-resource "aws_subnet" "subnet" {
-  vpc_id     = aws_vpc.main.id
-  cidr_block = "10.42.1.0/24"
-  tags       = local.tags
-}
-
-resource "aws_route_table_association" "assoc" {
-  subnet_id      = aws_subnet.subnet.id
-  route_table_id = aws_route_table.rt[0].id
-}
-
-resource "aws_kinesis_stream" "stream" {
-  name             = "${local.name}-stream"
-  shard_count      = 1
-  retention_period = 24
-  tags             = local.tags
-}
-
-resource "aws_cloudwatch_log_group" "lg" {
-  name              = "/${local.name}/lg"
-  retention_in_days = 1
-  tags              = local.tags
-}
-
-resource "aws_cloudwatch_log_stream" "ls" {
-  name           = "${local.name}-ls"
-  log_group_name = aws_cloudwatch_log_group.lg.name
-}
-
-resource "aws_iam_role_policy_attachment" "rpa" {
-  role       = aws_iam_role.lambda.name
-  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
 }

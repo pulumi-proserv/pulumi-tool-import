@@ -200,10 +200,6 @@ func TestCopyDir(t *testing.T) {
 const fixtureStateJSON = `{
   "version": 4,
   "resources": [
-    {"mode":"managed","type":"aws_vpc","name":"main",
-     "instances":[{"attributes":{"id":"vpc-0abc"}}]},
-    {"mode":"managed","type":"aws_vpn_gateway","name":"vgw",
-     "instances":[{"attributes":{"id":"vgw-0abc"}}]},
     {"mode":"managed","type":"aws_iam_group","name":"group",
      "instances":[{"attributes":{"id":"tool-import-e2e-group","name":"tool-import-e2e-group"}}]},
     {"mode":"managed","type":"aws_iam_user","name":"user",
@@ -273,8 +269,6 @@ func TestLoadFixtureResourceIDsReadsEveryCheckedResource(t *testing.T) {
 		got   string
 		want  string
 	}{
-		{"vpcID", ids.vpcID, "vpc-0abc"},
-		{"vpnGatewayID", ids.vpnGatewayID, "vgw-0abc"},
 		{"iamGroupName", ids.iamGroupName, "tool-import-e2e-group"},
 		{"iamUserName", ids.iamUserName, "tool-import-e2e-user"},
 		{"iotCertificateID", ids.iotCertificateID, "cert-west"},
@@ -297,7 +291,7 @@ func TestLoadFixtureResourceIDsMissingStateIsNotAnError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("loadFixtureResourceIDs() on a missing state file error = %v, want nil", err)
 	}
-	if ids.vpcID != "" || len(ids.eachIoTCertificateIDs) != 0 {
+	if ids.iamRoleName != "" || len(ids.eachIoTCertificateIDs) != 0 {
 		t.Errorf("loadFixtureResourceIDs() on a missing state file = %+v, want zero value", ids)
 	}
 }
@@ -313,7 +307,6 @@ func TestIsNotFoundErrRecognisesEveryServicesGoneCode(t *testing.T) {
 		{"iam NoSuchEntity", &iamtypes.NoSuchEntityException{}, true},
 		{"lambda ResourceNotFound", &lambdatypes.ResourceNotFoundException{}, true},
 		{"iot ResourceNotFound", &iottypes.ResourceNotFoundException{}, true},
-		{"ec2 vpn gateway", &smithy.GenericAPIError{Code: "InvalidVpnGatewayID.NotFound"}, true},
 		{"wrapped", fmt.Errorf("verifying role: %w", &iamtypes.NoSuchEntityException{}), true},
 
 		{"access denied", &smithy.GenericAPIError{Code: "AccessDenied"}, false},
@@ -321,7 +314,7 @@ func TestIsNotFoundErrRecognisesEveryServicesGoneCode(t *testing.T) {
 		{"nil", nil, false},
 		{"not an API error", errors.New("dial tcp: no such host"), false},
 
-		{"code named only in the message", errors.New("peer returned InvalidVpnGatewayID.NotFound"), false},
+		{"code named only in the message", errors.New("peer returned NoSuchEntity"), false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := isNotFoundErr(tt.err); got != tt.want {
@@ -335,7 +328,7 @@ func TestIsNotFoundErrCoversEveryCheckedService(t *testing.T) {
 	t.Parallel()
 
 	for _, code := range []string{
-		"InvalidVpnGatewayID.NotFound", "ResourceNotFoundException", "NoSuchEntity",
+		"ResourceNotFoundException", "NoSuchEntity",
 	} {
 		if !goneErrorCodes[code] {
 			t.Errorf("goneErrorCodes is missing %q — the check using it will "+
@@ -348,40 +341,27 @@ func TestEveryFixtureResourceIsAccountedForByTheOrphanSweep(t *testing.T) {
 	t.Parallel()
 
 	checkedByID := map[string]bool{
-		"aws_vpc.main":                       true,
-		"aws_vpn_gateway.vgw":                true,
-		"aws_iam_group.group":                true,
-		"aws_iam_user.user":                  true,
-		"aws_iot_certificate.cert":           true,
-		"aws_iot_certificate.east":           true,
-		"aws_iot_certificate.each":           true,
-		"aws_iot_certificate.inmodule":       true,
-		"aws_vpclattice_target_group.tg":     true,
-		"aws_lambda_function.target":         true,
-		"aws_iam_role.lambda":                true,
-		"aws_kinesis_stream.stream":          true,
-		"aws_cloudwatch_log_group.lg":        true,
-		"aws_iam_role_policy_attachment.rpa": true,
+		"aws_iam_group.group":            true,
+		"aws_iam_user.user":              true,
+		"aws_iot_certificate.cert":       true,
+		"aws_iot_certificate.east":       true,
+		"aws_iot_certificate.each":       true,
+		"aws_iot_certificate.inmodule":   true,
+		"aws_vpclattice_target_group.tg": true,
+		"aws_lambda_function.target":     true,
+		"aws_iam_role.lambda":            true,
 	}
 
 	exempt := map[string]string{
-		"aws_route_table.rt":                            "inside the VPC; the tag scan reports the VPC, and a route table cannot outlive it",
 		"aws_iam_group_membership.membership":           "an association between two resources both checked by name",
-		"aws_vpn_gateway_route_propagation.prop":        "an association between two resources both checked by ID",
 		"aws_iot_policy.policy":                         "free, and orphaning one is invisible to billing",
+		"aws_iot_policy.pp":                             "free, and orphaning one is invisible to billing",
 		"aws_iot_policy_attachment.policy_attach":       "an attachment between two resources both checked by ID",
+		"aws_iot_policy_attachment.pa":                  "an attachment of a free policy to a certificate checked by ID",
 		"aws_lambda_permission.vpclattice":              "a policy statement on the Lambda, which is checked by ID",
 		"aws_vpclattice_target_group_attachment.attach": "an attachment to the target group, which is checked by ID",
 		"aws_kms_key.secrets":                           "KMS keys cannot be deleted on demand; they enter a 7-day pending-deletion window, so 'gone' is not observable",
 		"aws_kms_alias.secrets":                         "deleted with its key, which is itself unobservable per above",
-
-		"aws_internet_gateway.igw":          "attached to the VPC; the tag scan reports the VPC, and an IGW cannot outlive it",
-		"aws_route.igw_route":               "a route on a route table inside the VPC, checked via the VPC tag scan",
-		"aws_security_group.sg":             "inside the VPC; the tag scan reports the VPC, and a security group cannot outlive it",
-		"aws_security_group_rule.sgrule":    "a rule on the security group, which is covered by the VPC tag scan",
-		"aws_subnet.subnet":                 "inside the VPC; the tag scan reports the VPC, and a subnet cannot outlive it",
-		"aws_route_table_association.assoc": "an association between a subnet and a route table, both inside the VPC and covered by the VPC tag scan",
-		"aws_cloudwatch_log_stream.ls":      "a child of the log group, which is checked by name",
 	}
 
 	declRe := regexp.MustCompile(`(?m)^resource "([^"]+)" "([^"]+)"`)
