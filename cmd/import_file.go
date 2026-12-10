@@ -112,7 +112,7 @@ func newPatchStateImportFileCmd() *cobra.Command {
 	var dryRun, withoutAzurerm bool
 	cmd := &cobra.Command{
 		Use:   "import-file",
-		Short: "Correct azure-native imported state against the program's inputs",
+		Short: "Correct imported state against the program's inputs",
 		Long: `Compare each imported azure-native resource with the program's checked
 inputs from "pulumi preview --json" and correct its stored inputs:
 
@@ -131,6 +131,12 @@ inputs from "pulumi preview --json" and correct its stored inputs:
 Outputs are never changed. Component resources get the program inputs that
 import does not record. The field data, spec classes and azurerm data are
 built in.
+
+Terraform-bridged packages (pulumi-azure, aws) get the fields their Read
+never returns, from the built-in field data: the program's value when it
+sets one, otherwise the schema default. preview --json redacts secrets, so
+a secret such as a password is reported and left unset; the program still
+sends it. Fields Read does return always keep the cloud's value.
 
   pulumi stack export > state.json
   pulumi preview --json > preview.json
@@ -153,7 +159,8 @@ built in.
 			if withoutAzurerm {
 				s.Azurerm = nil
 			}
-			out, result, err := pkg.PatchStateFromPreview(stateData, preview, pkg.NewImportFileRegistry(s))
+			out, result, err := pkg.PatchStateFromPreview(stateData, preview,
+				pkg.NewImportFilePatchRegistry(s, pkg.BuiltinFieldData()))
 			if err != nil {
 				return err
 			}
