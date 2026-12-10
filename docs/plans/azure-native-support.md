@@ -304,9 +304,8 @@ already exists, before Azure Native adds a new kind of strategy.
    - The `FieldData` loader is not generalised yet. The bridged strategy
      reads the existing fields file. A generic loader lands with the first
      second fields file (Phase 1b).
-   - Found but not fixed: root-level digest matching in
-     `BuildDigestNameMap` depends on map order when two state resources
-     share a type.
+   - Root-level digest matching in `BuildDigestNameMap` depended on map
+     order when two state resources shared a type. Fixed in #151.
 1b. **Add azurerm → `azure` (bridged).**
    - Parameterise the bridged strategy by Terraform provider.
    - Add the azurerm ID catalog and `data/azure-import-diff-fields.json`.
