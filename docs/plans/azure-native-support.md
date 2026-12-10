@@ -275,16 +275,37 @@ already exists, before Azure Native adds a new kind of strategy.
 
 ## Phases
 
-0. **Lock in today's behaviour.** Record golden snapshots for `resolve`,
-   `patch-state` (tf and cfn) and `import_filler` on existing testdata.
-1. **Add the seam, AWS only, with no behaviour change.**
-   1. Create `pkg/providers` with the registry and the Unsupported strategy.
-   2. Move `ImportIDResolver` into the bridged strategy.
-   3. Move `ImportabilityChecker`.
-   4. Split `PatchState` into the engine plus the bridged `Compare` and `WriteState`.
-   5. Generalise the `FieldData` loader.
+0. **Lock in today's behaviour.** Done. Golden snapshots cover
+   `patch-state` (tf and cfn), import-ID translation and `resolve cfn`.
+1. **Add the seam, AWS only, with no behaviour change.** Done, on branch
+   `feature/provider-strategies` (PRs #144–#150).
+   - `pkg/providers` holds the interfaces, the registry and the
+     Unsupported strategy.
+   - Import IDs go through the bridged strategy, and `resolve cfn` goes
+     through the `aws` and `aws-native` strategies.
+   - `patch-state` goes through the shared engine and the bridged
+     `Compare` and `WriteState`.
 
-   Each step is one PR that must pass the Phase 0 snapshots.
+   Decisions made during implementation:
+   - `FieldChange.Path` is a dotted string. This keeps `pkg/providers` free
+     of SDK imports.
+   - `Importability` is declared but not wired up. Bridged importability is
+     decided while digesting Terraform state, from the Terraform type,
+     before any Pulumi type exists. It moves when Azure Native needs it.
+   - For import IDs, unsupported packages stay silent: the state ID is
+     kept. The "not supported" message comes with Phase 1b.
+   - `patch-state` falls back to the bridged patcher for packages without
+     their own strategy, because a custom fields file can name types from
+     any bridged package. Packages with no field data still count in
+     `NoFields`. Azure Native will need its own strategy registered ahead
+     of this fallback.
+   - CloudFormation's global `--provider classic|native` flag keeps its
+     meaning. Choosing the destination per entry is follow-up work.
+   - The `FieldData` loader is not generalised yet. The bridged strategy
+     reads the existing fields file. A generic loader lands with the first
+     second fields file (Phase 1b).
+   - Root-level digest matching in `BuildDigestNameMap` depended on map
+     order when two state resources shared a type. Fixed in #151.
 1b. **Add azurerm → `azure` (bridged).**
    - Parameterise the bridged strategy by Terraform provider.
    - Add the azurerm ID catalog and `data/azure-import-diff-fields.json`.

@@ -9,7 +9,9 @@ native [`pulumi import`](https://www.pulumi.com/docs/iac/adopting-pulumi/import/
 workflow — analyzing the source, computing the import IDs Pulumi needs, and
 patching imported state so `pulumi preview` comes back clean.
 
-It works from two sources, onto the same bridged Pulumi providers (AWS first):
+It works from two sources. Each resource is handled by a strategy for its
+destination Pulumi provider. Today that is the bridged `aws` provider, plus
+`aws-native` import IDs for CloudFormation stacks:
 
 - **Terraform / OpenTofu** — reads state + HCL configuration
 - **AWS CDK / CloudFormation** — reads a deployed CloudFormation stack
