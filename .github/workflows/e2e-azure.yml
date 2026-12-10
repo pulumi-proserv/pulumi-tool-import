@@ -10,7 +10,8 @@ on:
   pull_request:
     paths:
       - 'importids/azure/**'
-      - 'data/azure-*'
+      - 'pkg/zz_azure_fields.go'
+      - 'pkg/builtin_fields.go'
       - 'pkg/bridged_strategy*.go'
       - 'pkg/importid/**'
       - 'pkg/providers/**'
