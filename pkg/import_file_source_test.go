@@ -41,9 +41,7 @@ func azureNativeTestStrategy(t *testing.T) *azurenative.Strategy {
 	require.NoError(t, err)
 	m, err := azurenative.Parse(data)
 	require.NoError(t, err)
-	fields, err := azurenative.LoadFieldData("../data/azure-native-import-diff-fields.json")
-	require.NoError(t, err)
-	return &azurenative.Strategy{Loader: fixtureLoader{m}, Fields: fields, SubscriptionID: "sub"}
+	return &azurenative.Strategy{Loader: fixtureLoader{m}, Fields: azurenative.BuiltinFieldData(), SubscriptionID: "sub"}
 }
 
 const anStack = "urn:pulumi:dev::app::"
@@ -221,15 +219,14 @@ func TestPatchStateFromPreview_AzureNative(t *testing.T) {
 	assert.Equal(t, "tags", report.Differences[0].Path)
 }
 
-func TestNewAzureNativeStrategy_LoadsSpecFields(t *testing.T) {
+func TestNewAzureNativeStrategy_UsesBuiltinData(t *testing.T) {
 	t.Parallel()
-	s, err := NewAzureNativeStrategy("../data/azure-native-import-diff-fields.json",
-		"../data/azure-native-spec-fields.json", "")
+	s, err := NewAzureNativeStrategy("", "")
 	require.NoError(t, err)
-	require.NotNil(t, s.Fields)
-	require.NotNil(t, s.Spec)
+	assert.Same(t, azurenative.BuiltinFieldData(), s.Fields)
 	assert.Contains(t, s.Spec.Resources, "azure-native:web:WebApp")
+	assert.Contains(t, s.Azurerm.Resources, "azure-native:web:WebApp")
 
-	_, err = NewAzureNativeStrategy("", "testdata/does-not-exist.json", "")
-	assert.Error(t, err)
+	_, err = NewAzureNativeStrategy("testdata/does-not-exist.json", "")
+	assert.Error(t, err, "an override that cannot be read is an error, not a silent fallback")
 }

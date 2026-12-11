@@ -18,7 +18,6 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"testing"
 
 	"github.com/pulumi-proserv/pulumi-tool-import/pkg/providers"
@@ -148,8 +147,7 @@ func TestBridgedCompare_LambdaDownloadOnlyForAWS(t *testing.T) {
 
 func TestBridgedCompare_AzureFieldsFromDigest(t *testing.T) {
 	t.Parallel()
-	ff, err := LoadFieldData(FieldDataPath(filepath.Join("..", "data"), "azure"))
-	require.NoError(t, err)
+	ff := BuiltinFieldsFor("azure")
 	patcher := openBridgedPatcher(t, newBridgedPatchOptions(ff, nil, "", ArchiveOptions{}, nil))
 	req := providers.CompareRequest{
 		Match: providers.Match{URN: "urn:pulumi:dev::proj::azure:mssql/database:Database::db", Name: "db",

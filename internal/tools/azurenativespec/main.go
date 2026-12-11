@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Command azurenativespec generates data/azure-native-spec-fields.json: for
+// Command azurenativespec generates pkg/azurenative/zz_spec_fields.go: for
 // each azure-native resource type, the body properties of the PUT operation
 // at the API version and ARM path the provider's metadata records, classified
 // from the Azure REST API specs as read_only (readOnly, or x-ms-mutability
@@ -24,8 +24,6 @@
 package main
 
 import (
-	"bytes"
-	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
@@ -35,6 +33,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/pulumi-proserv/pulumi-tool-import/internal/fielddata"
 	"github.com/pulumi-proserv/pulumi-tool-import/pkg/azurenative"
 )
 
@@ -61,18 +60,18 @@ func main() {
 	work := flag.String("work", "", "directory for the --specs-ref clone")
 	revision := flag.String("revision", "", "revision to record for --specs (default: its git HEAD)")
 	types := flag.String("types", strings.Join(defaultTypes, ","), "comma-separated resource types")
-	out := flag.String("out", "", "file to write")
-	check := flag.Bool("check", false, "compare with --out instead of writing it")
+	root := flag.String("root", ".", "repository root; writes pkg/azurenative/zz_spec_fields.go under it")
+	check := flag.Bool("check", false, "compare with the generated file instead of writing it")
 	flag.Parse()
-	if err := run(*version, *metadataPath, *specs, *specsRef, *work, *revision, *types, *out, *check); err != nil {
+	if err := run(*version, *metadataPath, *specs, *specsRef, *work, *revision, *types, *root, *check); err != nil {
 		fmt.Fprintln(os.Stderr, "azurenativespec:", err)
 		os.Exit(1)
 	}
 }
 
-func run(version, metadataPath, specs, specsRef, work, revision, typeList, out string, check bool) error {
-	if version == "" || out == "" {
-		return fmt.Errorf("--version and --out are required")
+func run(version, metadataPath, specs, specsRef, work, revision, typeList, root string, check bool) error {
+	if version == "" {
+		return fmt.Errorf("--version is required")
 	}
 	if (specs == "") == (specsRef == "") {
 		return fmt.Errorf("give exactly one of --specs and --specs-ref")
@@ -118,25 +117,10 @@ func run(version, metadataPath, specs, specsRef, work, revision, typeList, out s
 	}
 	result.ProviderVersion = version
 	result.Specs = azurenative.SpecSource{Repo: specsRepo, Revision: revision}
-	data, err := json.MarshalIndent(result, "", "  ")
-	if err != nil {
-		return err
-	}
-	data = append(data, '\n')
 	for typ, why := range result.Unresolved {
 		fmt.Fprintf(os.Stderr, "azurenativespec: %s unresolved: %s\n", typ, why)
 	}
-	if check {
-		current, err := os.ReadFile(out)
-		if err != nil {
-			return err
-		}
-		if !bytes.Equal(current, data) {
-			return fmt.Errorf("%s is out of date; rerun without --check", out)
-		}
-		return nil
-	}
-	return os.WriteFile(out, data, 0o600)
+	return fielddata.Kinds["azure-native-spec"].Write(root, result, check)
 }
 
 var namespaceRE = regexp.MustCompile(`(?i)/providers/Microsoft\.([A-Za-z]+)/`)

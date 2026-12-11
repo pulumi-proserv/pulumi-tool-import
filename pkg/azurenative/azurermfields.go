@@ -29,14 +29,17 @@ const ReasonNotImportedByAzurerm = "not_imported_by_azurerm"
 // internal/tools/azurermevidence: for each type, the input paths azurerm
 // knows but its import would not keep as inputs.
 type AzurermFields struct {
-	Provider        string `json:"provider"`
-	ProviderVersion string `json:"providerVersion"`
-	Azurerm         struct {
-		Version  string `json:"version"`
-		Revision string `json:"revision"`
-	} `json:"azurerm"`
-	PulumiAzure string                         `json:"pulumiAzure"`
-	Resources   map[string]*AzurermFieldsEntry `json:"resources"`
+	Provider        string                         `json:"provider"`
+	ProviderVersion string                         `json:"providerVersion"`
+	Azurerm         AzurermSource                  `json:"azurerm"`
+	PulumiAzure     string                         `json:"pulumiAzure"`
+	Resources       map[string]*AzurermFieldsEntry `json:"resources"`
+}
+
+// AzurermSource is the azurerm release the data was generated from.
+type AzurermSource struct {
+	Version  string `json:"version"`
+	Revision string `json:"revision"`
 }
 
 // AzurermFieldsEntry is one type's data.
@@ -55,6 +58,11 @@ func LoadAzurermFields(path string) (*AzurermFields, error) {
 	if err != nil {
 		return nil, err
 	}
+	return ParseAzurermFields(data)
+}
+
+// ParseAzurermFields parses and validates azurerm fields.
+func ParseAzurermFields(data []byte) (*AzurermFields, error) {
 	var f AzurermFields
 	if err := json.Unmarshal(data, &f); err != nil {
 		return nil, fmt.Errorf("parsing azurerm fields: %w", err)

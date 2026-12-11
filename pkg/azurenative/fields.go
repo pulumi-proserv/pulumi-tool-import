@@ -45,6 +45,9 @@ type FieldData struct {
 	Provider    string                           `json:"provider"`
 	APIVersions map[string]string                `json:"apiVersions"`
 	Fields      map[string]map[string]FieldEntry `json:"fields"`
+	// EvidenceSources describes each evidence name entries cite, for
+	// reviewers.
+	EvidenceSources map[string]string `json:"evidence,omitempty"`
 	// Versions is the retired provider-version range; it is rejected.
 	Versions string `json:"versions,omitempty"`
 }

@@ -23,7 +23,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/pulumi-proserv/pulumi-tool-import/pkg"
-	"github.com/pulumi-proserv/pulumi-tool-import/pkg/azurenative"
 )
 
 func readPreview(path string) (*pkg.PreviewDigest, error) {
@@ -70,7 +69,7 @@ azure-native plugin for --azure-native-version and cached.
 			if err != nil {
 				return err
 			}
-			s, err := pkg.NewAzureNativeStrategy(fieldsPath, "", subscriptionDefault(subscription))
+			s, err := pkg.NewAzureNativeStrategy(fieldsPath, subscriptionDefault(subscription))
 			if err != nil {
 				return err
 			}
@@ -100,7 +99,7 @@ azure-native plugin for --azure-native-version and cached.
 	cmd.Flags().StringVar(&previewPath, "preview-json", "", "\"pulumi preview --json\" output for the same program")
 	cmd.Flags().StringVar(&version, "azure-native-version", "", "azure-native version for entries without one")
 	cmd.Flags().StringVar(&subscription, "subscription", "", "Subscription ID (default $ARM_SUBSCRIPTION_ID)")
-	cmd.Flags().StringVar(&fieldsPath, "fields", "", "Optional azure-native-import-diff-fields.json")
+	cmd.Flags().StringVar(&fieldsPath, "fields", "", fieldsOverrideHelp)
 	cmd.Flags().StringVarP(&outPath, "out", "o", "", "Output path for the filled import file")
 	for _, f := range []string{"import-file", "preview-json", "out"} {
 		_ = cmd.MarkFlagRequired(f)
@@ -109,8 +108,8 @@ azure-native plugin for --azure-native-version and cached.
 }
 
 func newPatchStateImportFileCmd() *cobra.Command {
-	var statePath, previewPath, fieldsPath, specFieldsPath, azurermFieldsPath, outPath, reportPath string
-	var dryRun bool
+	var statePath, previewPath, fieldsPath, outPath, reportPath string
+	var dryRun, withoutAzurerm bool
 	cmd := &cobra.Command{
 		Use:   "import-file",
 		Short: "Correct azure-native imported state against the program's inputs",
@@ -121,8 +120,8 @@ inputs from "pulumi preview --json" and correct its stored inputs:
           live output, or what field data says Azure's absence means
   drop    import-only fields the provider re-reads (maintainSubResourceIfUnset),
           field data marks omit_safe, or the REST API spec marks read-only;
-          with --azurerm-fields, also import-only fields nothing else
-          classifies that a pulumi-azure import would not record
+          then import-only fields nothing else classifies that a
+          pulumi-azure import would not record
   report  every other import-only field, every map (tags) the program would
           replace, and fields the spec marks create-only; these stay in
           state for preview to show. Where one program change clears a
@@ -130,14 +129,13 @@ inputs from "pulumi preview --json" and correct its stored inputs:
           again under "Program changes".
 
 Outputs are never changed. Component resources get the program inputs that
-import does not record.
+import does not record. The field data, spec classes and azurerm data are
+built in.
 
   pulumi stack export > state.json
   pulumi preview --json > preview.json
   pulumi-tool-import patch-state import-file --state state.json \
-    --preview-json preview.json --fields data/azure-native-import-diff-fields.json \
-    --spec-fields data/azure-native-spec-fields.json \
-    --azurerm-fields data/azure-native-azurerm-fields.json -o patched.json
+    --preview-json preview.json -o patched.json
   pulumi stack import --file patched.json && pulumi preview`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			stateData, err := os.ReadFile(statePath)
@@ -148,14 +146,12 @@ import does not record.
 			if err != nil {
 				return err
 			}
-			s, err := pkg.NewAzureNativeStrategy(fieldsPath, specFieldsPath, "")
+			s, err := pkg.NewAzureNativeStrategy(fieldsPath, "")
 			if err != nil {
 				return err
 			}
-			if azurermFieldsPath != "" {
-				if s.Azurerm, err = azurenative.LoadAzurermFields(azurermFieldsPath); err != nil {
-					return err
-				}
+			if withoutAzurerm {
+				s.Azurerm = nil
 			}
 			out, result, err := pkg.PatchStateFromPreview(stateData, preview, pkg.NewImportFileRegistry(s))
 			if err != nil {
@@ -182,12 +178,12 @@ import does not record.
 	}
 	cmd.Flags().StringVar(&statePath, "state", "", "\"pulumi stack export\" output after import")
 	cmd.Flags().StringVar(&previewPath, "preview-json", "", "\"pulumi preview --json\" output against that state")
-	cmd.Flags().StringVar(&fieldsPath, "fields", "", "Optional azure-native-import-diff-fields.json")
-	cmd.Flags().StringVar(&specFieldsPath, "spec-fields", "",
-		"Optional azure-native-spec-fields.json (REST API spec classes, used where the API version matches)")
-	cmd.Flags().StringVar(&azurermFieldsPath, "azurerm-fields", "",
-		"Optional azure-native-azurerm-fields.json: drop import-only fields nothing else classifies that a "+
-			"pulumi-azure import would not record (used where the API version matches)")
+	cmd.Flags().StringVar(&fieldsPath, "fields", "", fieldsOverrideHelp)
+	// The write test omits every field patch-state cannot explain; it turns
+	// the azurerm drops off so those fields are tested too.
+	cmd.Flags().BoolVar(&withoutAzurerm, "without-azurerm-evidence", false,
+		"Do not drop fields because a pulumi-azure import would not record them")
+	_ = cmd.Flags().MarkHidden("without-azurerm-evidence")
 	cmd.Flags().StringVarP(&outPath, "out", "o", "", "Output path for the patched state")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "Print the report without writing state")
 	cmd.Flags().StringVar(&reportPath, "report-json", "",

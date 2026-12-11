@@ -17,7 +17,7 @@
 // how its Update writes, and scores that against write-test ground truth.
 //
 // By default it writes that measurement (Phase 7a) to docs/azurerm-evidence.
-// With --data-out it instead generates data/azure-native-azurerm-fields.json,
+// With --generate it instead writes pkg/azurenative/zz_azurerm_fields.go,
 // finding the azurerm resources for each type by ARM path; see
 // docs/azure-native-azurerm-fields.md.
 package main
@@ -38,25 +38,23 @@ import (
 func main() {
 	checkout := flag.String("azurerm", "", "azurerm checkout (v4.81.0)")
 	version := flag.String("azure-native-version", "3.27.0", "azure-native version whose metadata to load")
-	fieldData := flag.String("field-data", "data/azure-native-import-diff-fields.json", "write-test field data")
+	fieldData := flag.String("field-data", "", "write-test field data JSON (default: the built-in data)")
 	reportPath := flag.String("report", "", "patch-state import-file --report-json output for the validation fixture")
 	pulumiAzure := flag.String("pulumi-azure", "", "pulumi-azure checkout (v6.40.2); its schema.json and bridge-metadata.json name the inputs")
 	out := flag.String("out", "docs/azurerm-evidence", "output directory")
-	dataOut := flag.String("data-out", "", "generate this azure-native azurerm fields file instead of the measurement")
+	gen := flag.Bool("generate", false, "generate pkg/azurenative/zz_azurerm_fields.go instead of the measurement")
+	root := flag.String("root", ".", "with --generate: repository root")
 	source := flag.String("source", "importids/azure/v6/source.json", "azurerm and pulumi-azure version pins, checked against the checkouts")
-	typeList := flag.String("types", "", "comma-separated azure-native types to generate")
-	typesFrom := flag.String("types-from", "", "generate the types of this azure-native spec fields file")
-	check := flag.Bool("check", false, "with --data-out: compare instead of writing")
+	typeList := flag.String("types", "", "with --generate: comma-separated azure-native types (default: those the built-in spec classes cover)")
+	check := flag.Bool("check", false, "with --generate: compare instead of writing")
 	flag.Parse()
 	var err error
-	if *dataOut != "" {
-		natives := strings.Split(*typeList, ",")
-		if *typesFrom != "" {
-			natives, err = specTypes(*typesFrom)
+	if *gen {
+		natives := specTypes()
+		if *typeList != "" {
+			natives = strings.Split(*typeList, ",")
 		}
-		if err == nil {
-			err = runGenerate(*source, *checkout, *pulumiAzure, *version, natives, *dataOut, *check)
-		}
+		err = runGenerate(*source, *checkout, *pulumiAzure, *version, natives, *root, *check)
 	} else {
 		err = run(*checkout, *pulumiAzure, *version, *fieldData, *reportPath, *out)
 	}

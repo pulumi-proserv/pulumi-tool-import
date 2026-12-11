@@ -1,6 +1,6 @@
 # AWS Import Diff Fields Reference
 
-Background documentation for `aws-import-diff-fields.json`. The JSON file contains only the fields consumed by `patch-state` (`default`, `asset`, `assetKind`, `archiveFormat`, `hashField`). This document describes the categories, root causes, and verification guidance for each field.
+Background documentation for the built-in AWS field data, [`pkg/aws_fields_data.go`](../pkg/aws_fields_data.go). It is curated by hand: edit the Go file directly, and keep each entry to the values `patch-state` reads (`Default`, `Asset`, `AssetKind`, `ArchiveFormat`, `HashField`), with the evidence in `Comment`. This document describes the categories, root causes, and verification guidance for each field.
 
 ## References
 

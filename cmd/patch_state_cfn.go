@@ -44,13 +44,13 @@ func newPatchStateCfnCmd() *cobra.Command {
 from a CloudFormation stack digest (digest cfn) that the cloud API import
 doesn't return.
 
-Uses a curated fields file (--fields) that lists which fields per resource type
-are not returned by the cloud API on import and need patching. For each matching
-resource, if the state input is nil:
+Uses the built-in field data (or a fields file given with --fields), which
+lists which fields per resource type are not returned by the cloud API on
+import and need patching. For each matching resource, if the state input is nil:
   1. Use the digest's per-resource attribute value if available
-  2. Fall back to the default from the fields file
+  2. Fall back to the default from the field data
 
-For aws:lambda/function:Function resources whose fields file entry declares a
+For aws:lambda/function:Function resources whose field data entry declares a
 "code" asset, the deployed Lambda code zip is downloaded from AWS into
 --artifacts-dir and referenced as a local FileArchive so preview is clean
 without embedding CDK's build artifacts.
@@ -63,7 +63,6 @@ Example:
   pulumi plugin run import -- patch-state cfn \
     --state state.json \
     --digest cfn-digest.json \
-    --fields data/aws-import-diff-fields.json \
     --project-dir . --stack my-org/myproject/dev \
     --region us-east-1 \
     --artifacts-dir ./artifacts \
@@ -225,7 +224,7 @@ Unlike patch-state tf, this command has no direct-stack mode. --project-dir and
 
 	cmd.Flags().StringVar(&statePath, "state", "", "Exported stack state (from pulumi stack export)")
 	cmd.Flags().StringVar(&digestPath, "digest", "", "CFN digest (cfn-digest.json, from `digest cfn`)")
-	cmd.Flags().StringVar(&fieldsPath, "fields", "", "Curated fields file, or a directory of <package>-import-diff-fields.json files (such as data/)")
+	cmd.Flags().StringVar(&fieldsPath, "fields", "", fieldsOverrideHelp)
 	cmd.Flags().StringVarP(&outPath, "out", "o", "", "Output path for patched state")
 	cmd.Flags().StringVar(&region, "region", "", "AWS region (for Lambda code download)")
 	cmd.Flags().StringVar(&artifactsDir, "artifacts-dir", "", "Directory to write downloaded Lambda code zips (also used to resolve asset paths)")
@@ -234,7 +233,6 @@ Unlike patch-state tf, this command has no direct-stack mode. --project-dir and
 
 	cmd.MarkFlagRequired("state")
 	cmd.MarkFlagRequired("digest")
-	cmd.MarkFlagRequired("fields")
 	cmd.MarkFlagRequired("artifacts-dir")
 	cmd.MarkFlagRequired("out")
 
