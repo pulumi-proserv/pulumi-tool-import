@@ -20,8 +20,50 @@ permissions:
   contents: read
 
 jobs:
+  # Building for the three release targets took ~5.5 minutes of this
+  # workflow's ~7 while the tests took under a minute, so each target builds
+  # in its own job, in parallel with the tests.
+  cross-compile:
+    name: Cross-compile (${{ matrix.goos }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        goos: [darwin, linux, windows]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: 'go.mod'
+          # setup-go's key is shared by every workflow, and the first job to
+          # save it (a small lint job) fixes its contents, so the build cache
+          # it restores is almost empty. Each job keeps its own instead.
+          cache: false
+
+      - name: Cache Go build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          # run_id makes each run save a fresh entry, and restore-keys picks
+          # up the newest one, so the cache follows the code.
+          key: cross-${{ matrix.goos }}-go-${{ hashFiles('go.sum') }}-${{ github.run_id }}
+          restore-keys: |
+            cross-${{ matrix.goos }}-go-${{ hashFiles('go.sum') }}-
+            cross-${{ matrix.goos }}-go-
+
+      - name: Build
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: amd64
+        run: go build ./...
+
   test:
-    name: Run Go Tests
+    name: Go tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -34,15 +76,21 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version-file: 'go.mod'
+          cache: false
+
+      - name: Cache Go build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: test-go-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.run_id }}
+          restore-keys: |
+            test-go-${{ runner.os }}-${{ hashFiles('go.sum') }}-
+            test-go-${{ runner.os }}-
 
       - name: Download dependencies
         run: go mod download
-
-      - name: Cross-compile release targets
-        run: |
-          for os in darwin linux windows; do
-            GOOS=$os GOARCH=amd64 go build ./...
-          done
 
       - name: Set up OpenTofu
         uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
@@ -91,6 +139,22 @@ jobs:
 
       - name: Test provider catalog modules independently
         run: make test-catalogs
+
+  # The required check. Branch protection names "Run Go Tests", so this job
+  # keeps that name and passes only when the tests and every cross-compile do.
+  result:
+    name: Run Go Tests
+    if: always()
+    needs: [cross-compile, test]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check results
+        env:
+          CROSS: ${{ needs.cross-compile.result }}
+          TEST: ${{ needs.test.result }}
+        run: |
+          echo "cross-compile: $CROSS, tests: $TEST"
+          [ "$CROSS" = success ] && [ "$TEST" = success ]
 
   # Composed import IDs are a property of the ID format and the provider, not
   # of AWS, so this runs against a local moto server with fake credentials.
