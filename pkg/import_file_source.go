@@ -281,6 +281,15 @@ func NewImportFileRegistry(an *azurenative.Strategy) *providers.Registry {
 	return newRegistry(bridgedOptions{azureNative: an})
 }
 
+// NewImportFilePatchRegistry is the import-file registry for patch-state:
+// azure-native as in NewImportFileRegistry, and bridged packages patched
+// from the given field data, with the program's inputs as the values of
+// fields Read never returns.
+func NewImportFilePatchRegistry(an *azurenative.Strategy, fields *FieldsFile) *providers.Registry {
+	return newPatchRegistryWith(bridgedOptions{azureNative: an,
+		patch: newBridgedPatchOptions(fields, nil, "", ArchiveOptions{}, nil)})
+}
+
 // NewAzureNativeStrategy builds the azure-native strategy with the default
 // metadata loader and the compiled-in field data, spec classes and azurerm
 // data. fieldsPath, when set, loads write-test field data in place of the

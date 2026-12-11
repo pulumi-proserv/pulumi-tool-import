@@ -490,7 +490,7 @@ resolve sensitive values redacted from the digest.
 data without rebuilding; `go run ./internal/tools/fielddata export --kind aws`
 prints the built-in data as a starting point.
 
-## `patch-state import-file` (azure-native)
+## `patch-state import-file` (azure-native and bridged)
 
 Azure Native import copies the whole GET response into inputs, so the
 imported inputs differ from what the program sets. This command compares each
@@ -530,6 +530,25 @@ explicit provider that `pulumi import` created rather than one upped
 beforehand (see `resolve import-file`). The
 provider version comes from the state's provider resource, from
 `inputs.version` or a `default_3_27_0`-style name.
+
+Terraform-bridged resources (pulumi-azure, aws) in the same state get the
+fields their provider's Read never returns, as listed in the built-in field
+data, such as a SQL server's `administratorLoginPasswordWoVersion`. The
+value is the program's when it sets one, otherwise the schema default.
+`pulumi preview --json` always prints secrets as `[secret]`, so a secret
+such as `administratorLoginPassword` is reported and left unset, and the
+program still sends it. Values preview could not resolve are skipped.
+Every field Read does return keeps the cloud's value.
+
+pulumi-azure web apps and slots get the access-restriction default action
+Azure enforces when it returns none. Read stores that null as `""`, and the
+schema default is `Allow`. Azure enforces `Allow` while the site has no
+access rules and `Deny` once it has one: it appends a catch-all rule that
+azurerm drops from state. A write test confirmed this from outside, with 200
+vs 403. patch-state writes the enforced action into state. A `Deny` is
+reported, because pulumi-azure's default would open the site; declare `Deny`
+in the program to keep it closed. When scm uses the main site's rules, its
+default action is left as imported and reported.
 
 ```bash
 pulumi stack export > state.json
