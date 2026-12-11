@@ -1,0 +1,192 @@
+name: Azure E2E
+
+# TestAzurermBridgedImport creates real Azure infrastructure, including an
+# Azure SQL server, and takes about 11 minutes. It is kept out of the
+# required "AWS e2e" check: it runs on pull requests that touch the Azure
+# code paths, nightly to catch regressions from shared code, and on demand.
+# Not a required check: a path-filtered workflow that never starts would
+# leave a required check pending forever.
+on:
+  pull_request:
+    paths:
+      - 'importids/azure/**'
+      - 'pkg/zz_azure_fields.go'
+      - 'pkg/builtin_fields.go'
+      - 'pkg/bridged_strategy*.go'
+      - 'pkg/importid/**'
+      - 'pkg/providers/**'
+      - 'pkg/providermap/**'
+      - 'test/e2e/azure*.go'
+      - 'test/e2e/testdata/azurerm/**'
+      - 'test/e2e/testdata/pulumi-azure-ts/**'
+      - '.github/workflows/e2e-azure.yml'
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  TF_REGISTRY_DISCOVERY_RETRY: 5
+  TF_REGISTRY_CLIENT_TIMEOUT: 30
+  # The ESC environment that supplies ARM_* OIDC credentials for the team-ce
+  # subscription. Opened by this workflow only, so the AWS e2e job never
+  # receives Azure credentials.
+  AZURE_ESC_ENV: team-ce/azure/team-ce
+
+# Never cancel a run mid-apply: that orphans Azure resources. Runs from
+# different refs may overlap; every resource name carries the run ID.
+concurrency:
+  group: azure-e2e-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  azure-e2e:
+    name: Azure e2e
+    # Credentials are minted for this job; never run PR-authored code from a
+    # fork with them (fork PRs also cannot get id-token: write).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    # The ESC OIDC token lives an hour and the test's t.Cleanup destroy needs
+    # it, so the job, and the Go timeout inside it, stay well under that.
+    timeout-minutes: 50
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Pulumi
+        uses: pulumi/actions@8e5e406f4007fca908480587cb9893c07090f58d # v7.0.0
+        with:
+          pulumi-version: 3.259.0
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: 'go.mod'
+          cache: false
+
+      - name: Cache Go build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: e2e-azure-go-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.run_id }}
+          restore-keys: |
+            e2e-azure-go-${{ runner.os }}-${{ hashFiles('go.sum') }}-
+            e2e-azure-go-${{ runner.os }}-
+            e2e-go-${{ runner.os }}-
+
+      - name: Download dependencies
+        run: go mod download
+
+      - name: Set up OpenTofu
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: 1.11.5
+
+      # Namespaced away from test.yml's cache, as in the AWS e2e workflow:
+      # this job runs the cached provider binaries with live credentials.
+      - name: Cache provider downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.pulumi/plugins
+            ~/.pulumi/dynamic_tf_plugins
+            ~/.pulumi/mapping-cache
+            ~/.terraform.d/plugin-cache
+          key: e2e-azure-providers-${{ runner.os }}-${{ hashFiles('go.sum', 'pkg/providermap/**', '**/.terraform.lock.hcl') }}
+          restore-keys: |
+            e2e-azure-providers-${{ runner.os }}-
+
+      - name: Enable the Terraform plugin cache
+        run: |
+          echo "TF_PLUGIN_CACHE_DIR=$HOME/.terraform.d/plugin-cache" >> "$GITHUB_ENV"
+          mkdir -p "$HOME/.terraform.d/plugin-cache"
+
+      - name: Authenticate with Pulumi Cloud via OIDC
+        uses: pulumi/auth-actions@159c3e431aab767d4519b96f3f784d7d3d725622 # v2
+        with:
+          organization: team-ce
+          requested-token-type: urn:pulumi:token-type:access_token:organization
+
+      # Opened once and exported, so one masked credential set is used
+      # throughout (see the AWS e2e workflow). Only ARM_* variables are taken.
+      - name: Load Azure credentials from ESC (masked)
+        run: |
+          set -o pipefail
+          pulumi env open "$AZURE_ESC_ENV" --format json |
+            jq -r '(.environmentVariables // {}) | to_entries[] | select(.key | startswith("ARM_")) | "\(.key)\t\(.value)"' |
+            while IFS=$'\t' read -r k v; do
+            if [ -n "${!k:-}" ]; then
+              echo "::error::ESC environment defines $k, which the job already sets"
+              exit 1
+            fi
+            case "$k" in
+              ARM_SUBSCRIPTION_ID|ARM_TENANT_ID|ARM_CLIENT_ID|*TOKEN*|*SECRET*) echo "::add-mask::$v" ;;
+            esac
+            echo "$k=$v" >> "$GITHUB_ENV"
+          done
+
+      # The test t.Skips without credentials and go test exits 0, which would
+      # leave this check green while testing nothing. Fail here instead.
+      - name: Verify Azure credentials
+        run: |
+          for v in ARM_SUBSCRIPTION_ID ARM_TENANT_ID ARM_CLIENT_ID ARM_OIDC_TOKEN; do
+            if [ -z "${!v:-}" ]; then
+              echo "::error::$v is empty; $AZURE_ESC_ENV did not supply it"
+              exit 1
+            fi
+          done
+          az login --service-principal --username "$ARM_CLIENT_ID" --tenant "$ARM_TENANT_ID" \
+            --federated-token "$ARM_OIDC_TOKEN" --output none
+          az account set --subscription "$ARM_SUBSCRIPTION_ID"
+          az group list --query 'length(@)' --output none
+
+      - name: Run Azure e2e test
+        id: e2e
+        env:
+          # Under timeout-minutes, so the Go timeout prints the recovery path
+          # and t.Cleanup's destroy runs before the job is killed.
+          E2E_TIMEOUT: 35m
+        run: make test-e2e E2E_RUN=TestAzurermBridgedImport
+
+      - name: Upload leaked fixture state
+        if: always() && steps.e2e.outcome != 'success' && steps.e2e.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-azure-tf-fixture
+          path: /tmp/pulumi-tool-import-azure-e2e-tf-*
+          if-no-files-found: ignore
+
+      # A failed or cancelled run can leave billable resources (the SQL server)
+      # behind. Opens the ESC environment again for a fresh OIDC token, since
+      # the one loaded above may have expired, then destroys best-effort and
+      # deletes the run's resource group as a backstop. The test names it
+      # pti-e2e-<run ID>, and in CI the run ID is gh<run>-<attempt>.
+      - name: Emergency teardown of leaked fixtures
+        if: always() && steps.e2e.outcome != 'success' && steps.e2e.outcome != 'skipped'
+        env:
+          RUN_ID: gh${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          pulumi env run "$AZURE_ESC_ENV" -- bash -c '
+            shopt -s nullglob
+            for d in /tmp/pulumi-tool-import-azure-e2e-tf-*/tf; do
+              echo "destroying fixture in $d"
+              TF_VAR_run_id="$RUN_ID" tofu -chdir="$d" destroy -auto-approve -input=false || true
+            done
+            az login --service-principal --username "$ARM_CLIENT_ID" --tenant "$ARM_TENANT_ID" \
+              --federated-token "$ARM_OIDC_TOKEN" --output none
+            az account set --subscription "$ARM_SUBSCRIPTION_ID"
+            for rg in $(az group list --query "[?tags.run_id==\`$RUN_ID\`].name" --output tsv); do
+              echo "deleting resource group $rg"
+              az group delete --name "$rg" --yes || true
+            done
+            left=$(az group list --query "[?tags.run_id==\`$RUN_ID\`].name" --output tsv)
+            if [ -n "$left" ]; then
+              echo "::error::resource groups for run $RUN_ID remain: $left. Delete them by hand."
+              exit 1
+            fi
+          '
