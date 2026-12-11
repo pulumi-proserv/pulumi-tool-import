@@ -18,11 +18,13 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/blang/semver"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // This is an integration test that actually downloads and installs a provider.
@@ -176,4 +178,29 @@ func mustParseVersion(t *testing.T, v string) semver.Version {
 		t.Fatalf("failed to parse version %q: %v", v, err)
 	}
 	return ver
+}
+
+// Another process may be installing the plugin: Pulumi writes the binary
+// while a "<dir>.partial" marker exists. Running it then fails with "text
+// file busy", so a plugin with the marker is not installed yet.
+func TestGetInstalledProviderPath_PartialInstallIsNotInstalled(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("PULUMI_HOME", home)
+	dir := filepath.Join(home, "plugins", "resource-aws-v6.83.2")
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	bin := "pulumi-resource-aws"
+	if runtime.GOOS == "windows" {
+		bin += ".exe"
+	}
+	require.NoError(t, os.WriteFile(filepath.Join(dir, bin), []byte("half"), 0o755))
+	require.NoError(t, os.WriteFile(dir+".partial", nil, 0o644))
+
+	_, err := GetInstalledProviderPath(context.Background(), "aws", "6.83.2")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "not found")
+
+	require.NoError(t, os.Remove(dir+".partial"))
+	p, err := GetInstalledProviderPath(context.Background(), "aws", "6.83.2")
+	require.NoError(t, err)
+	assert.Equal(t, filepath.Join(dir, bin), p)
 }

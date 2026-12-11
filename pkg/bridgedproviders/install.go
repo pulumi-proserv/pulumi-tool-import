@@ -110,6 +110,10 @@ func InstallProvider(ctx context.Context, opts InstallProviderOptions) (*Install
 	}, nil
 }
 
+// EnsureProviderInstalled returns the installed provider, installing it
+// first if needed. pathlock serializes callers in this process; across
+// processes sharing PULUMI_HOME, Pulumi's plugin lock and ".partial"
+// marker do (see GetInstalledProviderPath).
 func EnsureProviderInstalled(ctx context.Context, opts InstallProviderOptions) (*InstallProviderResult, error) {
 	defer pathlock.Acquire("pulumi-plugin:" + opts.Name)()
 
@@ -185,6 +189,14 @@ func GetInstalledProviderPath(ctx context.Context, name string, version string) 
 			return "", fmt.Errorf("provider %s v%s not found", name, version)
 		}
 		return "", fmt.Errorf("failed to check provider binary: %w", err)
+	}
+
+	// Pulumi keeps "<plugin dir>.partial" while it writes the plugin, so
+	// another process may still be writing the binary. Report it as not
+	// installed: installing then waits on Pulumi's own plugin lock, while
+	// running it now fails with "text file busy".
+	if _, err := os.Stat(filepath.Dir(binaryPath) + ".partial"); err == nil {
+		return "", fmt.Errorf("provider %s v%s not found (another process is installing it)", name, version)
 	}
 
 	return binaryPath, nil
