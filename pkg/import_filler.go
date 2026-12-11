@@ -511,6 +511,9 @@ type TranslateResult struct {
 	// template or composer. A matched state ID alone is not proof of importability.
 	Unverified int
 	Notes      []string
+	// Unsupported has one line per entry whose provider does not compose
+	// import IDs from Terraform state; those IDs are left as they are.
+	Unsupported []string `json:",omitempty"`
 }
 
 // TranslateImportIDs selects catalogs from destination pins and reports unresolved IDs.
@@ -623,6 +626,12 @@ func translateImportIDsWithRegistry(importFile *ImportFile, digest *ModuleMap, r
 			continue
 		}
 		res.Unverified++
+		if s := reg.Lookup(entry.Type); !providers.Accepts(s, providers.SourceTF) {
+			res.Unsupported = append(res.Unsupported, fmt.Sprintf(
+				"%s %s: %s import IDs are not composed %s; the ID is left as is",
+				entry.Type, entry.Name, s.Package(), providers.DescribeSource(providers.SourceTF)))
+			continue
+		}
 		resolver, err := openImportIDResolver(entry)
 		if err != nil {
 			note(label(entry) + " import IDs not composed: " + err.Error())

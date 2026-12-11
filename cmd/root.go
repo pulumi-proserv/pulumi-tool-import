@@ -27,10 +27,12 @@ var rootCmd = &cobra.Command{
 	Long: `pulumi-tool-import assists migrating existing infrastructure into Pulumi
 via the "pulumi import" workflow.
 
-It digests source IaC (Terraform/OpenTofu state or a deployed CloudFormation
-stack), resolves the import IDs Pulumi needs, and patches imported state to a
-clean preview — through a strategy per destination Pulumi provider (today the
-bridged aws provider, plus aws-native import IDs for CloudFormation).
+It digests source IaC (Terraform/OpenTofu state, a deployed CloudFormation
+stack, or a "pulumi preview --import-file" skeleton), resolves the import IDs
+Pulumi needs, and patches imported state to a clean preview — through a
+strategy per destination Pulumi package: the bridged aws and azure (azurerm)
+providers, aws-native import IDs for CloudFormation, and azure-native from an
+import file.
 
 Typical pipeline:
 

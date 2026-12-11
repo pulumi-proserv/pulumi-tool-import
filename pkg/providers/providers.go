@@ -21,6 +21,54 @@ import "context"
 // Strategies type-assert the kinds they understand.
 type SourceRecord interface{ Kind() string }
 
+// ImportFileSource is an entry of a Pulumi import file, with the program's
+// checked inputs for that resource when a preview supplied them. Native
+// providers such as azure-native compose import IDs from these inputs.
+type ImportFileSource struct {
+	ID     string                 // the entry's import ID; "" when not yet known
+	Inputs map[string]interface{} // the program's inputs; nil without a preview
+	// InputDeps maps an input to the entries in the same import file that
+	// the preview says it depends on (propertyDependencies).
+	InputDeps map[string][]*Match
+}
+
+func (ImportFileSource) Kind() string { return SourceImportFile }
+
+// Source kinds, as SourceRecord.Kind returns them.
+const (
+	SourceTF         = "tf"
+	SourceCFN        = "cfn"
+	SourceCFNImport  = "cfn-import"
+	SourceImportFile = "import-file"
+)
+
+// SourceAware is implemented by strategies that understand only some
+// sources. A strategy without it accepts every source.
+type SourceAware interface {
+	Accepts(kind string) bool
+}
+
+// Accepts reports whether s works from the given source kind.
+func Accepts(s Strategy, kind string) bool {
+	if a, ok := s.(SourceAware); ok {
+		return a.Accepts(kind)
+	}
+	return true
+}
+
+// DescribeSource names a source kind for messages: "from Terraform state".
+func DescribeSource(kind string) string {
+	switch kind {
+	case SourceTF:
+		return "from Terraform state"
+	case SourceCFN, SourceCFNImport:
+		return "from CloudFormation"
+	case SourceImportFile:
+		return "from an import file"
+	}
+	return "from " + kind
+}
+
 // Match pairs a Pulumi resource with what the source knows about it.
 type Match struct {
 	URN, Name, Type string // Type is the Pulumi type token
@@ -95,6 +143,9 @@ type Difference struct {
 	Path              string
 	Imported, Program interface{}
 	Why               string
+	// Fix is the program change that clears the difference by matching what
+	// Azure holds, when one is known; "" otherwise.
+	Fix string `json:",omitempty"`
 }
 
 // Tally carries the counters patch-state reports.

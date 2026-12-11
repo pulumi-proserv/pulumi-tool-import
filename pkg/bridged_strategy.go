@@ -21,6 +21,7 @@ import (
 
 	"github.com/pulumi-proserv/pulumi-tool-import/importids/catalog"
 	"github.com/pulumi-proserv/pulumi-tool-import/internal/tfaddr"
+	"github.com/pulumi-proserv/pulumi-tool-import/pkg/azurenative"
 	"github.com/pulumi-proserv/pulumi-tool-import/pkg/importid"
 	"github.com/pulumi-proserv/pulumi-tool-import/pkg/providers"
 )
@@ -28,12 +29,12 @@ import (
 // TFSource is the Terraform digest's record for a matched resource.
 type TFSource struct{ Resource *ModuleResource }
 
-func (TFSource) Kind() string { return "tf" }
+func (TFSource) Kind() string { return providers.SourceTF }
 
 // CFNSource is the CloudFormation digest's record for a matched resource.
 type CFNSource struct{ Resource *ModuleResource }
 
-func (CFNSource) Kind() string { return "cfn" }
+func (CFNSource) Kind() string { return providers.SourceCFN }
 
 type bridgedOptions struct {
 	importIDOverride *importid.Formats // --formats override
@@ -44,15 +45,26 @@ type bridgedOptions struct {
 	cfnProvider string
 	// patch configures patch-state. When set, Open needs no version.
 	patch *bridgedPatchOptions
+	// azureNative is the azure-native strategy; nil registers one with the
+	// default metadata loader, which reads nothing until Open.
+	azureNative *azurenative.Strategy
 }
 
 // newRegistry is the registry every command dispatches through: one bridged
-// strategy per Terraform provider with an import-ID catalog.
+// strategy per Terraform provider with an import-ID catalog, aws-native and
+// azure-native. Other packages get providers.Unsupported. Each strategy
+// declares the sources it works from, and callers report a pairing it does
+// not accept instead of opening it.
 func newRegistry(opts bridgedOptions) *providers.Registry {
-	strategies := make([]providers.Strategy, 0, len(importid.Families))
+	strategies := make([]providers.Strategy, 0, len(importid.Families)+2)
 	for _, family := range importid.Families {
 		strategies = append(strategies, newBridgedStrategy(family.Package, opts))
 	}
+	an := opts.azureNative
+	if an == nil {
+		an = &azurenative.Strategy{Loader: azurenative.NewLoader()}
+	}
+	strategies = append(strategies, newAWSNativeStrategy(opts), an)
 	return providers.NewRegistry(strategies...)
 }
 
@@ -76,6 +88,11 @@ func newBridgedStrategy(pkgName string, opts bridgedOptions) providers.Strategy 
 }
 
 func (s *bridgedStrategy) Package() string { return s.pkg }
+
+// Accepts: bridged packages work from Terraform and CloudFormation sources.
+func (s *bridgedStrategy) Accepts(kind string) bool {
+	return kind == providers.SourceTF || kind == providers.SourceCFN || kind == providers.SourceCFNImport
+}
 
 func (s *bridgedStrategy) Open(_ context.Context, req providers.OpenRequest) (providers.Provider, error) {
 	if s.opts.patch != nil {

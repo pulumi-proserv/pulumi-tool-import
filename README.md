@@ -9,18 +9,28 @@ native [`pulumi import`](https://www.pulumi.com/docs/iac/adopting-pulumi/import/
 workflow — analyzing the source, computing the import IDs Pulumi needs, and
 patching imported state so `pulumi preview` comes back clean.
 
-It works from two sources. Each resource is handled by a strategy for its
-destination Pulumi provider. Today that is the bridged `aws` provider, plus
-`aws-native` import IDs for CloudFormation stacks:
+It works from three sources. Each resource is handled by a strategy for its
+destination Pulumi package: the bridged `aws` and `azure` (azurerm)
+providers, `aws-native` import IDs for CloudFormation stacks, and
+`azure-native` from an import file. Other packages get a one-line
+"not supported" message instead of another provider's rules. The
+[support matrix](docs/support-matrix.md) lists what each step does per
+package and source.
 
 - **Terraform / OpenTofu** — reads state + HCL configuration
 - **AWS CDK / CloudFormation** — reads a deployed CloudFormation stack
+- **Import file** — a `pulumi preview --import-file` skeleton plus
+  `pulumi preview --json` of the same program, for `azure-native`
 
 The commands form a pipeline:
 
 ```
 digest (tf|cfn)  →  resolve (tf|cfn)  →  import  →  patch-state  →  zero-diff preview
+                    resolve import-file                    patch-state import-file
 ```
+
+The import-file source skips `digest`: the program and its preview supply
+what the other sources take from a digest.
 
 - **`digest`** — analyze the source (Terraform state/HCL, or a deployed
   CloudFormation stack) into an agent-safe JSON sidecar; auto-discovers secrets,
@@ -272,7 +282,9 @@ are applied first. Composite/derived import IDs (e.g. Lambda Permission
 `FunctionName/StatementId`, Route53 records, security-group rules) are composed
 from the digest's attributes via a shared resolver core.
 
-**Import-ID catalogs.** `resolve tf` selects a catalog by the **Pulumi AWS
+**Import-ID catalogs.** `resolve tf` selects a catalog per bridged package:
+`aws` (below) and `azure`, whose `importids/azure/v6` catalog imports every
+azurerm type by its state `id`. For `aws`, it selects by the **Pulumi AWS
 provider major**, preferring an import entry's `version` and otherwise using
 the digest's resolved `aws@version` pin. The separate Go modules
 `importids/aws/v6` and `importids/aws/v7` each embed their generated table and
@@ -343,6 +355,43 @@ map of import-entry name → CFN logical ID), and `--provider`:
 Some CFN resource types have no import path at all in the provider (pure
 association/toggle resources). Those are surfaced rather than emitted as
 guaranteed-to-fail entries.
+
+## `resolve import-file` (azure-native)
+
+Fills missing `azure-native` IDs in a Pulumi import file. Each ID is the
+type's ARM path template from the provider metadata, filled from the
+program's inputs (taken from a preview of the same program), the ID of an
+ARM ancestor in the file (a subnet's VNet, a slot's web app), the ID of an
+entry the input depends on in the preview (a component's subnet and its
+sibling VNet, whose name is still unknown) and the subscription. Provider
+entries carry inputs, not IDs, and are left alone. The metadata is extracted from the installed azure-native
+plugin for the exact version and cached; nothing is downloaded.
+
+Create the program's explicit providers before generating the import file,
+as with any migration. The import then refers to them through `nameTable`
+instead of creating them without their inputs:
+
+```bash
+pulumi preview --json > preview.json
+pulumi up --target "<provider URN>" --yes   # one --target per explicit provider
+pulumi preview --import-file import.json
+pulumi plugin run import -- resolve import-file \
+  --import-file import.json --preview-json preview.json \
+  --azure-native-version 3.27.0 --subscription "$ARM_SUBSCRIPTION_ID" \
+  -o imports-ready.json
+```
+
+An entry's own `version` wins over `--azure-native-version`.
+`--subscription` defaults to `$ARM_SUBSCRIPTION_ID`. Entries for other
+packages are reported as unsupported and left without an ID.
+
+## Unsupported resources and `--strict`
+
+Every `resolve` and `patch-state` subcommand prints an `UNSUPPORTED:` line
+for each resource whose package doesn't support that step for its source,
+leaves the resource as it is, and exits 0. With `--strict` it exits
+non-zero instead, before writing anything. See the
+[support matrix](docs/support-matrix.md).
 
 ## `import`
 
@@ -437,6 +486,64 @@ as local `FileArchive`s so preview is clean without embedding CDK build artifact
 
 Both can read secret config values from a stack (`--project-dir` + `--stack`) to
 resolve sensitive values redacted from the digest.
+
+`--fields` also takes a directory, such as `data/`, and loads every
+`<package>-import-diff-fields.json` in it: `aws`, and `azure` for azurerm
+migrations.
+
+## `patch-state import-file` (azure-native)
+
+Azure Native import copies the whole GET response into inputs, so the
+imported inputs differ from what the program sets. This command compares each
+imported resource with the program's checked inputs from
+`pulumi preview --json` and corrects its stored inputs:
+
+- **add**: a program value the import lacks that equals the schema
+  default, the live output, or what field data says Azure's absence means;
+- **drop**: an import-only field the provider re-reads
+  (`maintainSubResourceIfUnset`), that field data marks `omit_safe`, that
+  the REST API spec marks read-only (`--spec-fields`), or that holds exactly
+  what Azure derives from the resource's ARM ID: its `name`, its `type`, or
+  an array element's `id`, `name` and `type` when the element's ID is a
+  child of the resource's. A `name` that is the resource's own path input is
+  never dropped. Also dropped: a web app's catch-all access rule that Azure
+  appends to `ipSecurityRestrictions` or `scmIpSecurityRestrictions`
+  ("Deny all" or "Allow all", `Any`, priority 2147483647) when it matches
+  Azure's rule exactly, since an update that leaves it out keeps it;
+- **report**: every other import-only field, every map (`tags`) the
+  program would replace, and fields the spec marks create-only. These stay
+  in state for preview to show. When one program change would clear a
+  difference by matching Azure, the report prints it as `fix:` and lists
+  it again under "Program changes" at the end. That covers missing tag
+  keys, create-only values, and fields that field data says Azure changes
+  when omitted. Unverified fields and imported array elements get no fix,
+  because nothing shows they need one.
+
+Object arrays are compared element by element. Elements pair by `name`, else
+`id`, else position, and the report names them that way:
+`subnets[name=app].privateEndpointNetworkPolicies`,
+`serviceEndpoints[0].provisioningState`. Outputs are never changed.
+Components get the program inputs that import doesn't record. So does an
+explicit provider that `pulumi import` created rather than one upped
+beforehand (see `resolve import-file`). The
+provider version comes from the state's provider resource, from
+`inputs.version` or a `default_3_27_0`-style name.
+
+```bash
+pulumi stack export > state.json
+pulumi preview --json --show-sames > preview.json
+pulumi plugin run import -- patch-state import-file \
+  --state state.json --preview-json preview.json \
+  --fields /path/to/pulumi-tool-import/data/azure-native-import-diff-fields.json \
+  -o patched-state.json
+pulumi stack import --file patched-state.json
+pulumi preview --diff
+```
+
+Pass `--show-sames` to the preview: without it, `pulumi preview --json` leaves
+out unchanged resources, and they are not compared.
+
+`--dry-run` prints the report without writing state.
 
 ### Lambda archive reconciliation
 

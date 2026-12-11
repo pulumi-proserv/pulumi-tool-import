@@ -108,6 +108,12 @@ type PatchStateResult struct {
 	DigestMapped   int
 	DeltaValidated int // resources whose delta passed Recover validation
 	DeltaFailed    int // resources whose delta failed Recover (outputs reverted)
+	// Resources is the per-resource report, recorded by strategies that
+	// compare against the program (azure-native).
+	Resources []ResourceCorrections `json:",omitempty"`
+	// Unsupported has one line per resource whose provider has no state
+	// patching for this source; those resources are left as imported.
+	Unsupported []string `json:",omitempty"`
 }
 
 // patchFieldDescriptor describes a single field to consider for patching.
@@ -324,15 +330,36 @@ func buildProviderVersions(resourcesRaw []interface{}) map[string]string {
 		}
 		urn, _ := rMap["urn"].(string)
 		inputs, _ := rMap["inputs"].(map[string]interface{})
-		if inputs == nil {
-			continue
-		}
 		version, _ := inputs["version"].(string)
+		if version == "" {
+			version = defaultProviderVersion(urnName(urn))
+		}
 		if version != "" && urn != "" {
 			providerVersions[urn] = version
 		}
 	}
 	return providerVersions
+}
+
+// defaultProviderVersion reads the version from a default provider's name,
+// which the engine derives as "default_" plus the version with '.', '-' and
+// '+' replaced by '_': "default_3_27_0" → "3.27.0". Prerelease parts are
+// rejoined with '.', so "default_3_0_0_alpha_1" → "3.0.0-alpha.1".
+func defaultProviderVersion(name string) string {
+	parts := strings.Split(strings.TrimPrefix(name, "default_"), "_")
+	if !strings.HasPrefix(name, "default_") || len(parts) < 3 {
+		return ""
+	}
+	for _, p := range parts[:3] {
+		if _, err := strconv.Atoi(p); err != nil {
+			return ""
+		}
+	}
+	version := strings.Join(parts[:3], ".")
+	if len(parts) > 3 {
+		version += "-" + strings.Join(parts[3:], ".")
+	}
+	return version
 }
 
 // providerPackage extracts the provider package name from a Pulumi resource type token.
@@ -892,7 +919,7 @@ func PatchStateWithArchiveOptions(
 		}
 		return nil
 	}
-	if err := patchResources(context.Background(), resourcesRaw, newPatchRegistry(patchOpts), matchSource, result); err != nil {
+	if err := patchResources(context.Background(), resourcesRaw, newPatchRegistry(patchOpts), providers.SourceTF, matchSource, result); err != nil {
 		return nil, nil, err
 	}
 

@@ -311,6 +311,9 @@ diffs may remain. Inspect the final preview before declaring migration complete.
 			if err != nil {
 				return err
 			}
+			if err := checkUnsupported(cmd, os.Stderr, result.Unsupported); err != nil {
+				return err
+			}
 
 			var injectResult *pkg.InjectResult
 			if nonImportablePath != "" {

@@ -1,0 +1,55 @@
+# Support matrix
+
+pulumi-tool-import handles each resource with the strategy for its
+destination Pulumi package. A strategy works from some sources and not
+others. This page lists what each step does for each package and source.
+
+`digest` and `import` don't depend on the destination package. `digest tf`
+and `digest cfn` read the source. `import` runs `pulumi import` in batches for
+any package.
+
+## Import IDs (`resolve`)
+
+| Package | Terraform (`resolve tf`) | CloudFormation (`resolve cfn`) | Import file (`resolve import-file`) |
+|---|---|---|---|
+| `aws` | Catalog for the Pulumi major: `importids/aws/v6`, `importids/aws/v7` | Composed from the CloudFormation spec (`--provider classic`) | Unsupported |
+| `azure` (azurerm) | Catalog `importids/azure/v6`. Every type imports by its state `id`. There is no v7 catalog | Not applicable | Unsupported |
+| `aws-native` | Unsupported | Cloud Control IDs (`--provider native`) | Unsupported |
+| `azure-native` | Unsupported | Not applicable | The type's ARM path from the provider metadata, filled from program inputs, an ARM ancestor's ID and the subscription |
+| Any other package | The Terraform state ID is kept, silently. It is the import ID for most bridged providers | The digest's ID chain | Unsupported |
+
+## Whether a type can be imported
+
+| Package | How it is decided |
+|---|---|
+| Bridged (`aws`, `azure`, others) | `digest tf` asks the pinned Terraform provider for each type. Non-importable resources go to the `.non-importable.json` sidecar and are written into state by `patch-state tf --non-importable` |
+| CloudFormation sources | `digest cfn` flags association and toggle types that have no import path |
+| `azure-native` | The provider metadata: a HEAD read is unsupported, a POST read is unknown, and singleton and default-body types are importable, but deleting them only resets them. The strategy implements this, but no command reports it yet |
+
+## State patching (`patch-state`)
+
+| Package | Terraform (`patch-state tf`) | CloudFormation (`patch-state cfn`) | Import file (`patch-state import-file`) |
+|---|---|---|---|
+| `aws` | `data/aws-import-diff-fields.json`, asset sentinels, Lambda code, raw-state deltas. Stack or file mode | Same fields file, plus Lambda code download. File mode only | Unsupported |
+| `azure` (azurerm) | `data/azure-import-diff-fields.json`. It covers only the fixture's types so far | Not applicable | Unsupported |
+| `aws-native` | Unsupported | Unsupported | Unsupported |
+| `azure-native` | Unsupported | Not applicable | Compared with the program's checked inputs from `pulumi preview --json`, using `data/azure-native-import-diff-fields.json`. Inputs only |
+| Any other package | Patched only for types the fields file names. Otherwise counted as "No fields to patch" | Same as Terraform | Unsupported |
+
+## Unsupported resources and `--strict`
+
+When a resource's package doesn't support a step for its source, `resolve`
+and `patch-state` leave the resource as it is and print one line for it:
+
+```
+  UNSUPPORTED: azure-native:network:VirtualNetwork vnet: azure-native import IDs are not composed from Terraform state; the ID is left as is
+  UNSUPPORTED: urn:pulumi:dev::p::gcp:storage/bucket:Bucket::b: gcp state patching not supported; state left as imported
+```
+
+The command still exits 0. Pass `--strict` to any `resolve` or
+`patch-state` subcommand to make it exit non-zero instead, before it writes
+the import file or the state. `resolve cfn` accepts the flag but never
+reports a resource, because the digest's ID chain covers every package.
+
+Provider resources (`pulumi:providers:*`) are never patched, so they aren't
+reported.

@@ -17,11 +17,12 @@ modules depend on it, never on the root CLI or on one another.
 
 ## Selection and compatibility
 
-The CLI selects the destination Pulumi AWS major from an import entry's explicit
-`version`, or from the digest's resolved `aws@version` pin. Terraform/OpenTofu
+The CLI selects the destination Pulumi major per package (`aws`, `azure`)
+from an import entry's explicit `version`, or from the digest's resolved
+`aws@version` or `azure@version` pin. Terraform/OpenTofu
 registry spellings are equivalent. An unversioned/dynamic pin, conflicting pins,
 or an unsupported major produces a diagnostic and no automatic composition for
-affected AWS entries. Other providers are unaffected.
+affected entries of that package. Other packages are unaffected.
 
 Within each supported major the latest generated snapshot is used. The recorded
 Pulumi version is generation provenance, not a claim of exact coverage for every
@@ -53,6 +54,12 @@ tests with `ExpectError`, so they prove nothing about accepted forms. Types with
 no import step are absent and keep their state ID, unverified. Data-plane types
 such as `azurerm_key_vault_secret` store a data-plane URL as their ID and
 import by it, so they pass through as well.
+
+`azure-native` has no catalog here. Its import IDs are the ARM path
+templates in the provider's own metadata, read from the installed plugin
+for the exact version (`resolve import-file`). `aws-native` IDs come from
+CloudFormation (`resolve cfn --provider native`). The
+[support matrix](../docs/support-matrix.md) lists every package.
 
 See [`../docs/plans/azure-azurerm-versions.md`](../docs/plans/azure-azurerm-versions.md)
 for which azurerm major each `azure` major bridges. There is no v7 catalog
