@@ -174,9 +174,37 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version-file: 'go.mod'
+          # See the cross-compile job: setup-go's shared cache is almost empty.
+          cache: false
+
+      - name: Cache Go build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: composed-go-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.run_id }}
+          restore-keys: |
+            composed-go-${{ runner.os }}-${{ hashFiles('go.sum') }}-
+            composed-go-${{ runner.os }}-
 
       - name: Set up OpenTofu
         uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+
+      # The test job's provider cache: both run without real credentials,
+      # so they can share it. Restore only: the first job to save a key fixes
+      # its contents, and this job downloads far fewer providers.
+      - name: Restore provider downloads
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.pulumi/plugins
+            ~/.pulumi/dynamic_tf_plugins
+            ~/.pulumi/mapping-cache
+            ~/.terraform.d/plugin-cache
+          key: providers-${{ runner.os }}-${{ hashFiles('go.sum', 'pkg/providermap/**', '**/.terraform.lock.hcl') }}
+          restore-keys: |
+            providers-${{ runner.os }}-
 
       - name: Enable the Terraform plugin cache
         run: |
