@@ -11,7 +11,12 @@
 After import, many fields show diffs because the provider's Read doesn't return
 them — write-only fields and IaC-only defaults. `patch-state` fills them from the
 TF digest using the curated fields file (`data/aws-import-diff-fields.json` in the
-tool repository) plus stack-config secrets.
+tool repository) plus stack-config secrets. For azurerm workspaces, which land
+on the bridged `azure` package, pass `--fields data` to load every
+`<package>-import-diff-fields.json`, including `azure-import-diff-fields.json`.
+Native packages (`aws-native`, `azure-native`) are not patched from Terraform
+state; each such resource gets an `UNSUPPORTED:` line, and `--strict` turns
+those lines into an error.
 
 **Curated fields are required in both execution modes.** The old `--schema-driven` flag and the v1 fields
 format are gone; the file is now the flat v2 shape

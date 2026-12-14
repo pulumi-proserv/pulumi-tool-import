@@ -149,6 +149,9 @@ Examples:
 			for _, note := range translation.Notes {
 				fmt.Fprintf(os.Stderr, "  import ID: %s\n", note)
 			}
+			if err := checkUnsupported(cmd, os.Stderr, translation.Unsupported); err != nil {
+				return err
+			}
 
 			// Write output.
 			outData, err := json.MarshalIndent(&importFile, "", "    ")

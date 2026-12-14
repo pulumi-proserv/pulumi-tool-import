@@ -1,0 +1,80 @@
+name: pti-azure-native-write-web
+runtime: yaml
+description: >
+  App Service fixture for TestAzureNativeWrite, created the way the portal
+  does: a Windows plan, an app and a staging slot. Stack A creates it; stack
+  B imports it with this same program.
+config:
+  runId:
+    type: string
+  location:
+    type: string
+    default: eastus
+resources:
+  anp:
+    type: pulumi:providers:azure-native
+    options:
+      version: 3.27.0
+  rg:
+    type: azure-native:resources:ResourceGroup
+    properties:
+      resourceGroupName: pti-wt-web-${runId}
+      location: ${location}
+      tags:
+        run_id: ${runId}
+    options:
+      provider: ${anp}
+  plan:
+    type: azure-native:web:AppServicePlan
+    properties:
+      resourceGroupName: ${rg.name}
+      name: pti-wt-plan-${runId}
+      location: ${location}
+      kind: app
+      reserved: false
+      sku:
+        name: S1
+        tier: Standard
+        capacity: 1
+      tags:
+        run_id: ${runId}
+    options:
+      provider: ${anp}
+      parent: ${rg}
+  app:
+    type: azure-native:web:WebApp
+    properties:
+      resourceGroupName: ${rg.name}
+      name: pti-wt-app-${runId}
+      location: ${location}
+      kind: app
+      serverFarmId: ${plan.id}
+      httpsOnly: true
+      siteConfig:
+        netFrameworkVersion: v8.0
+        ftpsState: Disabled
+        minTlsVersion: "1.2"
+      tags:
+        run_id: ${runId}
+    options:
+      provider: ${anp}
+      parent: ${rg}
+  slot:
+    type: azure-native:web:WebAppSlot
+    properties:
+      resourceGroupName: ${rg.name}
+      name: ${app.name}
+      slot: staging
+      location: ${location}
+      kind: app
+      serverFarmId: ${plan.id}
+      httpsOnly: true
+      siteConfig:
+        netFrameworkVersion: v8.0
+        ftpsState: Disabled
+        minTlsVersion: "1.2"
+      tags:
+        run_id: ${runId}
+    options:
+      provider: ${anp}
+      parent: ${rg}

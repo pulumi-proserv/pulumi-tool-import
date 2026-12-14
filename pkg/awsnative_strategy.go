@@ -28,12 +28,11 @@ type CFNImportSource struct {
 	Get                                  func(importid.Role) string
 }
 
-func (CFNImportSource) Kind() string { return "cfn-import" }
+func (CFNImportSource) Kind() string { return providers.SourceCFNImport }
 
 // newCFNRegistry serves resolve cfn, whose entries land in aws or aws-native.
 func newCFNRegistry(cfnProvider string) *providers.Registry {
-	opts := bridgedOptions{cfnProvider: cfnProvider}
-	return providers.NewRegistry(newBridgedStrategy("aws", opts), newAWSNativeStrategy(opts))
+	return newRegistry(bridgedOptions{cfnProvider: cfnProvider})
 }
 
 // ResolveCFNImportID composes the import ID for a CloudFormation-sourced
@@ -44,7 +43,12 @@ func ResolveCFNImportID(entryType, cfnProvider string, src CFNImportSource) (str
 
 func resolveCFNImportIDWith(reg *providers.Registry, cfnProvider, entryType string, src CFNImportSource) (string, error) {
 	ctx := context.Background()
-	provider, err := reg.Lookup(entryType).Open(ctx, providers.OpenRequest{})
+	strategy := reg.Lookup(entryType)
+	if !providers.Accepts(strategy, providers.SourceCFNImport) {
+		id, _, err := cfnImportIDChain(entryType, cfnProvider, src)
+		return id.ID, err
+	}
+	provider, err := strategy.Open(ctx, providers.OpenRequest{})
 	if err != nil {
 		return "", err
 	}
@@ -68,6 +72,9 @@ func newAWSNativeStrategy(opts bridgedOptions) providers.Strategy {
 }
 
 func (s *awsNativeStrategy) Package() string { return "aws-native" }
+
+// Accepts: aws-native composes CloudFormation-sourced import IDs only.
+func (s *awsNativeStrategy) Accepts(kind string) bool { return kind == providers.SourceCFNImport }
 
 func (s *awsNativeStrategy) Open(context.Context, providers.OpenRequest) (providers.Provider, error) {
 	return &awsNativeProvider{cfnProvider: s.opts.cfnProvider}, nil

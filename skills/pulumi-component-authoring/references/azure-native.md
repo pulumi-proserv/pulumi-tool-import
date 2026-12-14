@@ -231,3 +231,15 @@ same Pulumi organization.
 rm org-a/dev` deletes the file that `org-b/dev` also uses, silently dropping
 its config and its ESC environment. After removing a same-named stack, check
 `pulumi config env ls` and `pulumi config` before the next `up`.
+
+## Adopting existing resources
+
+To bring existing Azure resources under an `azure-native` component, write
+the component, generate an import skeleton with
+`pulumi preview --import-file import.json`, and run pulumi-tool-import:
+`resolve import-file` fills each ARM ID from the program's inputs and the
+provider metadata, and after `pulumi import`, `patch-state import-file`
+corrects the imported inputs against the program so the preview shows only
+real differences. Import copies the whole GET response into inputs; without
+this step the preview shows false updates and replacements (subnet
+`privateEndpointNetworkPolicies`, for example).

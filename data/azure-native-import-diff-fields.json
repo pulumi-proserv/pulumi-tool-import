@@ -1,0 +1,1286 @@
+{
+  "provider": "azure-native",
+  "apiVersions": {
+    "azure-native:network:PrivateEndpoint": "2024-05-01",
+    "azure-native:network:Subnet": "2024-05-01",
+    "azure-native:network:VirtualNetwork": "2024-05-01",
+    "azure-native:storage:StorageAccount": "2024-01-01",
+    "azure-native:web:AppServicePlan": "2025-05-01",
+    "azure-native:web:WebApp": "2025-05-01",
+    "azure-native:web:WebAppSlot": "2025-05-01"
+  },
+  "evidence": {
+    "write-test": "pulumi-proserv/pulumi-tool-import#140: pti-omit-rg (azure-native 3.27.0). Imported, then up with the field omitted; GET responses before and after compared.",
+    "import-test": "pulumi-proserv/pulumi-tool-import#128: import of a portal-built App Service and network slice (azure-native 3.27.0). Adding the field to imported state cleared the preview diff.",
+    "write-test-harness": "test/e2e/azure_native_write_test.go in a test subscription (azure-native 3.27.0): runs local-46de8fdd (web, network), local-4c290b71 and local-61d3471a (web-vnet). Fixtures created, imported into a second stack, updated with the field omitted; refreshed state before and after compared."
+  },
+  "fields": {
+    "azure-native:network:PrivateEndpoint": {
+      "customDnsConfigs": {
+        "category": "omit_safe",
+        "evidence": "write-test"
+      },
+      "customNetworkInterfaceName": {
+        "category": "omit_safe",
+        "evidence": "write-test"
+      },
+      "privateLinkServiceConnections[].privateLinkServiceConnectionState": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          {
+            "actionsRequired": "None",
+            "description": "Auto-Approved",
+            "status": "Approved"
+          }
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare; compared on status, since Azure writes free text into description",
+        "match": [
+          "status"
+        ]
+      }
+    },
+    "azure-native:network:Subnet": {
+      "privateEndpointNetworkPolicies": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          "Disabled"
+        ],
+        "note": "local-46de8fdd: unchanged after omission; equals the schema default"
+      },
+      "privateLinkServiceNetworkPolicies": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          "Enabled"
+        ],
+        "note": "local-46de8fdd: unchanged after omission; equals the schema default"
+      },
+      "serviceEndpoints[].locations": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          [
+            "eastus",
+            "westus",
+            "westus3"
+          ]
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      }
+    },
+    "azure-native:network:VirtualNetwork": {
+      "enableDdosProtection": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; equals the schema default"
+      },
+      "encryption": {
+        "category": "omit_changes",
+        "evidence": "write-test-harness",
+        "note": "local-4c290b71: {\"enabled\":false,\"enforcement\":\"AllowUnencrypted\"} before, absent after omission"
+      },
+      "privateEndpointVNetPolicies": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          "Disabled"
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      }
+    },
+    "azure-native:storage:StorageAccount": {
+      "accessTier": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          "Hot"
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "allowCrossTenantReplication": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "enableHttpsTrafficOnly": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          true
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "encryption": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          {
+            "keySource": "Microsoft.Storage",
+            "services": {
+              "blob": {
+                "enabled": true,
+                "keyType": "Account",
+                "lastEnabledTime": "2026-12-08T20:50:43.0245430Z"
+              },
+              "file": {
+                "enabled": true,
+                "keyType": "Account",
+                "lastEnabledTime": "2026-12-08T20:50:43.0245430Z"
+              }
+            }
+          }
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "networkRuleSet": {
+        "category": "omit_changes",
+        "evidence": "write-test-harness",
+        "note": "local-46de8fdd: {\"bypass\":\"None\",\"defaultAction\":\"Allow\",\"ipRules\":[],\"virtualNetworkRules\":[]} before, {\"bypass\":\"AzureServices\",\"defaultAction\":\"Allow\",\"ipRules\":[],\"virtualNetworkRules\":[]} after omission"
+      }
+    },
+    "azure-native:web:AppServicePlan": {
+      "asyncScalingEnabled": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "elasticScaleEnabled": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "isCustomMode": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "isSpot": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "maximumElasticWorkerCount": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          1
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "perSiteScaling": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "sku.family": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          "Pv3",
+          "S"
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare; local-4c290b71: unchanged after omission; no schema default to compare"
+      },
+      "sku.size": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          "P0v3",
+          "S1"
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare; local-4c290b71: unchanged after omission; no schema default to compare"
+      },
+      "targetWorkerCount": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          0
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "targetWorkerSizeId": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          0
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "zoneRedundant": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      }
+    },
+    "azure-native:web:WebApp": {
+      "autoGeneratedDomainNameLabelScope": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          "TenantReuse"
+        ],
+        "note": "local-4c290b71: unchanged after omission; no schema default to compare"
+      },
+      "clientAffinityEnabled": {
+        "category": "omit_safe",
+        "evidence": "write-test-harness",
+        "note": "local-46de8fdd: unchanged after omission; true is not the schema default"
+      },
+      "clientAffinityProxyEnabled": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "clientCertEnabled": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "clientCertMode": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          "Required"
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "containerSize": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          0
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "customDomainVerificationId": {
+        "category": "omit_safe",
+        "evidence": "write-test-harness",
+        "note": "local-46de8fdd: unchanged after omission. Azure generates the value, so it has no default to reset to; a kept value shows it is not reset."
+      },
+      "dailyMemoryTimeQuota": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          0
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "enabled": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          true
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "endToEndEncryptionEnabled": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "hostNameSslStates": {
+        "category": "omit_safe",
+        "evidence": "write-test-harness",
+        "note": "local-46de8fdd: unchanged after omission. Azure derives the host names from the site name, so there is no default to reset to; a kept value shows it is not reset."
+      },
+      "hostNamesDisabled": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "ipMode": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          "IPv4"
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "keyVaultReferenceIdentity": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          "SystemAssigned"
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "outboundVnetRouting": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          {
+            "allTraffic": false,
+            "applicationTraffic": false,
+            "backupRestoreTraffic": false,
+            "contentShareTraffic": false,
+            "imagePullTraffic": false
+          },
+          {
+            "allTraffic": false,
+            "applicationTraffic": true,
+            "backupRestoreTraffic": false,
+            "contentShareTraffic": false,
+            "imagePullTraffic": false
+          }
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare; local-4c290b71: unchanged after omission; no schema default to compare"
+      },
+      "outboundVnetRouting.allTraffic": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-61d3471a: unchanged after omission; no schema default to compare"
+      },
+      "outboundVnetRouting.backupRestoreTraffic": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-61d3471a: unchanged after omission; no schema default to compare"
+      },
+      "outboundVnetRouting.contentShareTraffic": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-61d3471a: unchanged after omission; no schema default to compare"
+      },
+      "outboundVnetRouting.imagePullTraffic": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-61d3471a: unchanged after omission; no schema default to compare"
+      },
+      "publicNetworkAccess": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          "Enabled"
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "redundancyMode": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          "None"
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "scmSiteAlsoStopped": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; equals the schema default"
+      },
+      "siteConfig.acrUseManagedIdentityCreds": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.alwaysOn": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.appCommandLine": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          ""
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.autoHealEnabled": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.defaultDocuments": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          [
+            "Default.htm",
+            "Default.html",
+            "Default.asp",
+            "index.htm",
+            "index.html",
+            "iisstart.htm",
+            "default.aspx",
+            "index.php",
+            "hostingstart.html"
+          ]
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.detailedErrorLoggingEnabled": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.elasticWebAppScaleLimit": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          0
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.functionsRuntimeScaleMonitoringEnabled": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.http20Enabled": {
+        "category": "omit_safe",
+        "evidence": "write-test",
+        "note": "live false (spec default true); unchanged after omission"
+      },
+      "siteConfig.http20ProxyFlag": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          0
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.httpLoggingEnabled": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.ipSecurityRestrictions": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          [
+            {
+              "action": "Allow",
+              "description": "Allow all access",
+              "ipAddress": "Any",
+              "name": "Allow all",
+              "priority": 2147483647
+            }
+          ]
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.linuxFxVersion": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          ""
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.loadBalancing": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          "LeastRequests"
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.localMySqlEnabled": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; equals the schema default"
+      },
+      "siteConfig.logsDirectorySizeLimit": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          35
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.managedPipelineMode": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          "Integrated"
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.managedServiceIdentityId": {
+        "category": "omit_safe",
+        "evidence": "write-test-harness",
+        "note": "local-4c290b71: unchanged after omission; no schema default to compare. Azure assigns the value with the managed identity, so there is no default to reset to; a kept value shows it is not reset."
+      },
+      "siteConfig.minimumElasticInstanceCount": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          0,
+          1
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare; local-4c290b71: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.netFrameworkVersion": {
+        "category": "omit_safe",
+        "evidence": "write-test",
+        "note": "live v4.0 (not the spec default); unchanged after omission"
+      },
+      "siteConfig.nodeVersion": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          ""
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.numberOfWorkers": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          1
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.phpVersion": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          "",
+          "5.6"
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare; local-4c290b71: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.powerShellVersion": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          ""
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.preWarmedInstanceCount": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          0
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.publicNetworkAccess": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          "Enabled"
+        ],
+        "note": "local-4c290b71: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.pythonVersion": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          ""
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.remoteDebuggingEnabled": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.remoteDebuggingVersion": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          "VS2022"
+        ],
+        "note": "local-4c290b71: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.requestTracingEnabled": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.scmIpSecurityRestrictions": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          [
+            {
+              "action": "Allow",
+              "description": "Allow all access",
+              "ipAddress": "Any",
+              "name": "Allow all",
+              "priority": 2147483647
+            }
+          ]
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.scmIpSecurityRestrictionsUseMain": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.scmMinTlsVersion": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          "1.2"
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.scmType": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          "None"
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.use32BitWorkerProcess": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          true
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.virtualApplications": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          [
+            {
+              "physicalPath": "site\\wwwroot",
+              "preloadEnabled": false,
+              "virtualPath": "/"
+            }
+          ],
+          [
+            {
+              "physicalPath": "site\\wwwroot",
+              "preloadEnabled": true,
+              "virtualPath": "/"
+            }
+          ]
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare; local-4c290b71: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.vnetPrivatePortsCount": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          0
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.vnetRouteAllEnabled": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false,
+          true
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare; local-4c290b71: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.webSocketsEnabled": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "storageAccountRequired": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "tags": {
+        "category": "omit_changes",
+        "evidence": "write-test",
+        "note": "the portal's hidden-link tag was removed; tags are sent as a whole map"
+      }
+    },
+    "azure-native:web:WebAppSlot": {
+      "autoGeneratedDomainNameLabelScope": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          "TenantReuse"
+        ],
+        "note": "local-4c290b71: unchanged after omission; no schema default to compare"
+      },
+      "clientAffinityEnabled": {
+        "category": "omit_safe",
+        "evidence": "write-test-harness",
+        "note": "local-46de8fdd: unchanged after omission; true is not the schema default"
+      },
+      "clientAffinityProxyEnabled": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "clientCertEnabled": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "clientCertMode": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          "Required"
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "containerSize": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          0
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "customDomainVerificationId": {
+        "category": "omit_safe",
+        "evidence": "write-test-harness",
+        "note": "local-46de8fdd: unchanged after omission. Azure generates the value, so it has no default to reset to; a kept value shows it is not reset."
+      },
+      "dailyMemoryTimeQuota": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          0
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "enabled": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          true
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "endToEndEncryptionEnabled": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "hostNameSslStates": {
+        "category": "omit_safe",
+        "evidence": "write-test-harness",
+        "note": "local-46de8fdd: unchanged after omission. Azure derives the host names from the site name, so there is no default to reset to; a kept value shows it is not reset."
+      },
+      "hostNamesDisabled": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "httpsOnly": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-4c290b71: unchanged after omission; no schema default to compare"
+      },
+      "identity.type": {
+        "category": "absent_means",
+        "value": "None",
+        "evidence": "import-test",
+        "note": "GET omits identity when it is None"
+      },
+      "ipMode": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          "IPv4"
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "keyVaultReferenceIdentity": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          "SystemAssigned"
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "outboundVnetRouting": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          {
+            "allTraffic": false,
+            "applicationTraffic": false,
+            "backupRestoreTraffic": false,
+            "contentShareTraffic": false,
+            "imagePullTraffic": false
+          },
+          {
+            "allTraffic": false,
+            "applicationTraffic": true,
+            "backupRestoreTraffic": false,
+            "contentShareTraffic": false,
+            "imagePullTraffic": false
+          }
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare; local-4c290b71: unchanged after omission; no schema default to compare"
+      },
+      "publicNetworkAccess": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          "Enabled"
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "redundancyMode": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          "None"
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "scmSiteAlsoStopped": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; equals the schema default"
+      },
+      "siteConfig.acrUseManagedIdentityCreds": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.alwaysOn": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.appCommandLine": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          ""
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.autoHealEnabled": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.defaultDocuments": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          [
+            "Default.htm",
+            "Default.html",
+            "Default.asp",
+            "index.htm",
+            "index.html",
+            "iisstart.htm",
+            "default.aspx",
+            "index.php",
+            "hostingstart.html"
+          ]
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.detailedErrorLoggingEnabled": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.elasticWebAppScaleLimit": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          0
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.functionsRuntimeScaleMonitoringEnabled": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.http20Enabled": {
+        "category": "omit_safe",
+        "evidence": "write-test",
+        "note": "slot: 61 import-only fields omitted, 0 changed in Azure"
+      },
+      "siteConfig.http20ProxyFlag": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          0
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.httpLoggingEnabled": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.ipSecurityRestrictions": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          [
+            {
+              "action": "Allow",
+              "description": "Allow all access",
+              "ipAddress": "Any",
+              "name": "Allow all",
+              "priority": 2147483647
+            }
+          ]
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.linuxFxVersion": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          ""
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.loadBalancing": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          "LeastRequests"
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.localMySqlEnabled": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; equals the schema default"
+      },
+      "siteConfig.logsDirectorySizeLimit": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          35
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.managedPipelineMode": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          "Integrated"
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.minimumElasticInstanceCount": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          0,
+          1
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare; local-4c290b71: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.netFrameworkVersion": {
+        "category": "omit_safe",
+        "evidence": "write-test",
+        "note": "slot: 61 import-only fields omitted, 0 changed in Azure"
+      },
+      "siteConfig.nodeVersion": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          ""
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.numberOfWorkers": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          1
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.phpVersion": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          "5.6"
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.powerShellVersion": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          ""
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.preWarmedInstanceCount": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          0
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.publicNetworkAccess": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          "Enabled"
+        ],
+        "note": "local-4c290b71: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.pythonVersion": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          ""
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.remoteDebuggingEnabled": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.remoteDebuggingVersion": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          "VS2022"
+        ],
+        "note": "local-4c290b71: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.requestTracingEnabled": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.scmIpSecurityRestrictions": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          [
+            {
+              "action": "Allow",
+              "description": "Allow all access",
+              "ipAddress": "Any",
+              "name": "Allow all",
+              "priority": 2147483647
+            }
+          ]
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.scmIpSecurityRestrictionsUseMain": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.scmMinTlsVersion": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          "1.2"
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.scmType": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          "None"
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.use32BitWorkerProcess": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          true
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.virtualApplications": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          [
+            {
+              "physicalPath": "site\\wwwroot",
+              "preloadEnabled": false,
+              "virtualPath": "/"
+            }
+          ]
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.vnetPrivatePortsCount": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          0
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.vnetRouteAllEnabled": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false,
+          true
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare; local-4c290b71: unchanged after omission; no schema default to compare"
+      },
+      "siteConfig.webSocketsEnabled": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      },
+      "storageAccountRequired": {
+        "category": "omit_keeps",
+        "evidence": "write-test-harness",
+        "values": [
+          false
+        ],
+        "note": "local-46de8fdd: unchanged after omission; no schema default to compare"
+      }
+    }
+  }
+}
