@@ -508,10 +508,7 @@ imported resource with the program's checked inputs from
   never dropped. Also dropped: a web app's catch-all access rule that Azure
   appends to `ipSecurityRestrictions` or `scmIpSecurityRestrictions`
   ("Deny all" or "Allow all", `Any`, priority 2147483647) when it matches
-  Azure's rule exactly, since an update that leaves it out keeps it.
-  Last, a field nothing else classifies is dropped when a pulumi-azure
-  import of the resource would not record it as an input (see
-  [docs/azure-native-azurerm-fields.md](./docs/azure-native-azurerm-fields.md));
+  Azure's rule exactly, since an update that leaves it out keeps it;
 - **report**: every other import-only field, every map (`tags`) the
   program would replace, and fields the spec marks create-only. These stay
   in state for preview to show. When one program change would clear a
@@ -519,7 +516,10 @@ imported resource with the program's checked inputs from
   it again under "Program changes" at the end. That covers missing tag
   keys, create-only values, and fields that field data says Azure changes
   when omitted. Unverified fields and imported array elements get no fix,
-  because nothing shows they need one. A map such as `tags` is sent whole,
+  because nothing shows they need one. An unverified field that a
+  pulumi-azure import would not record is labelled so in its reason (see
+  [docs/azure-native-azurerm-fields.md](./docs/azure-native-azurerm-fields.md)),
+  which makes it a good write-test candidate; it is not dropped. A map such as `tags` is sent whole,
   so an `up` deletes any key the program leaves out, for example the
   `hidden-link` tags the Azure portal adds. Declare those keys in the
   program. Keep `ignoreChanges` as a last resort for values the program
