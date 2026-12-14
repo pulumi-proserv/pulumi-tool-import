@@ -352,7 +352,7 @@ supports.
 
 Eliminating the diffs that survive import with `patch-state` (including falsy
 default suppression and how to tell that a field simply needs adding to the
-fields file): **`references/patch-state.md`**.
+field data): **`references/patch-state.md`**.
 Prefer `patch-state tf --project-dir . --stack "<org>/<project>/<stack>"`
 with the digest, fields, mappings, and config-directory flags from that reference.
 Omit `--state` to let the tool back up, patch, import, and verify directly; manual

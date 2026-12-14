@@ -177,7 +177,7 @@ targeted preview again to confirm zero diffs.
 | 8 | not_read, `sent_to_aws_on_update=true` | **Dangerous — real API calls** | Verify the deployed content matches the program value first, using `verify.aws_cli` from the field metadata |
 | 9 | Intentional new changes | Varies | Confirm the change is desired, not a migration artifact |
 
-**Verification procedure for `not_read` fields** — each entry in the fields file
+**Verification procedure for `not_read` fields** — each entry in the field data
 carries a `verify` object:
 
 1. `verify.check_tf_code` — confirm the value matches what the TF code sets (or
