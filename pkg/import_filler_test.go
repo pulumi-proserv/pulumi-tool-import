@@ -374,6 +374,33 @@ func TestFillImportFile_ResourceMappings(t *testing.T) {
 	assert.Equal(t, "other-bucket-id", importFile.Resources[1].ID)
 }
 
+// Pulumi renames colliding skeleton entries in registration order, so a
+// mapping can name an entry of another type ("sql" became the private DNS
+// zone, not the SQL server). The fill still follows the mapping, since a
+// provider major can rename a type, but the mismatch must be reported.
+func TestFillImportFile_ResourceMappingTypeMismatchWarns(t *testing.T) {
+	t.Parallel()
+
+	digest := &ModuleMap{
+		Modules: map[string]*ModuleMapEntry{},
+		RootResources: []ModuleResource{{
+			Mode:             "managed",
+			TranslatedURN:    "urn:pulumi:dev::proj::azure:mssql/server:Server::sql",
+			TerraformAddress: "azurerm_mssql_server.sql",
+			ImportID:         "/servers/s",
+		}},
+	}
+	importFile := &ImportFile{Resources: []ImportEntry{
+		{Type: "azure:privatedns/zone:Zone", Name: "sql", ID: "<PLACEHOLDER>"},
+	}}
+
+	result := FillImportFile(digest, importFile, nil, map[string]string{"azurerm_mssql_server.sql": "sql"})
+
+	require.Len(t, result.Warnings, 1)
+	assert.Equal(t, `resource mapping pairs "azurerm_mssql_server.sql" (azure:mssql/server:Server) `+
+		`with "sql" of type azure:privatedns/zone:Zone`, result.Warnings[0])
+}
+
 func TestFillImportFile_ResourceMappingsFromModule(t *testing.T) {
 	t.Parallel()
 
@@ -671,6 +698,36 @@ func TestTranslateImportIDsAmbiguousStateID(t *testing.T) {
 	assert.Equal(t, "g2:n2", importFile.Resources[1].ID)
 	require.Len(t, res.Notes, 1)
 	assert.Equal(t, `aws_other.b, aws_thing.a: share state ID "shared"; import ID left unresolved — set it by hand`, res.Notes[0])
+}
+
+// An azurerm subnet and its NSG association share the subnet's state ID, but
+// their Pulumi types differ, so the import entry's type picks out the one to
+// compose from.
+func TestTranslateImportIDsSharedStateIDDisambiguatedByType(t *testing.T) {
+	t.Parallel()
+	formats := &importid.Formats{Provider: "hashicorp/aws", Version: "v0", Types: map[string]importid.FormatEntry{
+		"aws_thing": {Template: "{group}:{name}", Evidence: "t"},
+		"aws_other": {Template: "{kind}/{name}", Evidence: "t"},
+	}}
+	digest := &ModuleMap{RootResources: []ModuleResource{
+		{Mode: "managed", ImportID: "shared", TerraformAddress: "aws_thing.a",
+			TranslatedURN: "urn:pulumi:s::p::aws:x/thing:Thing::a",
+			Attributes:    map[string]interface{}{"group": "g1", "name": "n1"}},
+		{Mode: "managed", ImportID: "shared", TerraformAddress: "aws_other.b",
+			TranslatedURN: "urn:pulumi:s::p::aws:x/other:Other::b",
+			Attributes:    map[string]interface{}{"kind": "k", "name": "n2"}},
+	}}
+	importFile := &ImportFile{Resources: []ImportEntry{
+		{Type: "aws:x/thing:Thing", Name: "a", ID: "shared"},
+		{Type: "aws:x/other:Other", Name: "b", ID: "shared"},
+	}}
+
+	res := TranslateImportIDsWith(importFile, digest, &catalog.Catalog{Formats: formats})
+
+	assert.Empty(t, res.Notes)
+	assert.Equal(t, "g1:n1", importFile.Resources[0].ID)
+	assert.Equal(t, "k/n2", importFile.Resources[1].ID)
+	assert.Equal(t, 0, res.Unverified)
 }
 
 // TestTranslateImportIDsOldSwitchParity pins the outcome for every Pulumi

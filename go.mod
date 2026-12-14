@@ -27,6 +27,7 @@ require (
 	github.com/opentracing/opentracing-go v1.2.0
 	github.com/pulumi-proserv/pulumi-tool-import/importids/aws/v6 v6.0.0
 	github.com/pulumi-proserv/pulumi-tool-import/importids/aws/v7 v7.0.0
+	github.com/pulumi-proserv/pulumi-tool-import/importids/azure/v6 v6.0.0
 	github.com/pulumi-proserv/pulumi-tool-import/importids/catalog v0.1.0
 	github.com/pulumi/opentofu v0.0.0-20260520131844-8a7d20a2ff2d
 	github.com/pulumi/pulumi-terraform-bridge/v3 v3.138.0
@@ -35,6 +36,7 @@ require (
 	github.com/spf13/cobra v1.10.2
 	github.com/stretchr/testify v1.12.1
 	github.com/zclconf/go-cty v1.19.0
+	golang.org/x/tools v0.53.0
 	google.golang.org/grpc v1.83.2
 	gopkg.in/yaml.v3 v3.0.1
 )
@@ -261,7 +263,7 @@ require (
 	golang.org/x/crypto v0.60.0 // indirect
 	golang.org/x/crypto/openpgp v0.1.0-deprecated // indirect
 	golang.org/x/exp v0.0.0-20260410095643-746e56fc9e2f // indirect
-	golang.org/x/mod v0.42.0 // indirect
+	golang.org/x/mod v0.43.0 // indirect
 	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/oauth2 v0.37.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
@@ -269,7 +271,6 @@ require (
 	golang.org/x/term v0.48.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
 	golang.org/x/time v0.15.0 // indirect
-	golang.org/x/tools v0.52.0 // indirect
 	google.golang.org/api v0.290.0 // indirect
 	google.golang.org/appengine v1.6.8 // indirect
 	google.golang.org/genproto v0.0.0-20260724162435-b2f20204f0df // indirect
@@ -290,3 +291,5 @@ replace github.com/pulumi-proserv/pulumi-tool-import/importids/catalog => ./impo
 replace github.com/pulumi-proserv/pulumi-tool-import/importids/aws/v6 => ./importids/aws/v6
 
 replace github.com/pulumi-proserv/pulumi-tool-import/importids/aws/v7 => ./importids/aws/v7
+
+replace github.com/pulumi-proserv/pulumi-tool-import/importids/azure/v6 => ./importids/azure/v6

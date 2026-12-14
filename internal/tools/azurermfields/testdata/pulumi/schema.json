@@ -1,0 +1,4 @@
+{"resources": {
+ "azure:demo/thing:Thing": {"inputProperties": {"passwordValue": {}, "createMode": {}, "licenseType": {}, "keepFlag": {}, "helperSet": {}, "secretWo": {}, "customData": {}}},
+ "azure:demo/app:App": {"inputProperties": {"zipDeployFile": {}, "appSetting": {}, "token": {}}}
+}}

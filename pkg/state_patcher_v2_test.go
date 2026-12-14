@@ -81,8 +81,7 @@ func TestPatchState_V2FieldsFile_AssetField(t *testing.T) {
 func TestPatchState_V2FieldsFile_LoadFromDisk(t *testing.T) {
 	t.Parallel()
 
-	ff, err := LoadFieldsFile("../data/aws-import-diff-fields.json")
-	require.NoError(t, err)
+	ff := BuiltinFieldsFor("aws")
 
 	// Verify a few known entries parsed correctly.
 	bucket := ff.Fields["aws:s3/bucket:Bucket"]

@@ -1,0 +1,1740 @@
+[
+  {
+    "type": "azure-native:network:PrivateDnsZoneGroup",
+    "path": "name",
+    "outcome": "not tested",
+    "label": "derived",
+    "source": "report",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:network:PrivateEndpoint",
+    "path": "customDnsConfigs",
+    "outcome": "no change",
+    "label": "omit_safe",
+    "source": "field-data",
+    "inValidation": false,
+    "azurermImport": "output-only",
+    "azurermAttrs": [
+      "azurerm_private_endpoint:custom_dns_configs",
+      "azurerm_private_endpoint:custom_dns_configs.fqdn",
+      "azurerm_private_endpoint:custom_dns_configs.ip_addresses"
+    ]
+  },
+  {
+    "type": "azure-native:network:PrivateEndpoint",
+    "path": "customNetworkInterfaceName",
+    "outcome": "no change",
+    "label": "omit_safe",
+    "source": "field-data",
+    "inValidation": false,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_private_endpoint:custom_network_interface_name"
+    ]
+  },
+  {
+    "type": "azure-native:network:PrivateEndpoint",
+    "path": "privateLinkServiceConnections[].id",
+    "outcome": "not tested",
+    "label": "derived",
+    "source": "report",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:network:PrivateEndpoint",
+    "path": "privateLinkServiceConnections[].privateLinkServiceConnectionState",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:network:Subnet",
+    "path": "delegations[].actions",
+    "outcome": "not tested",
+    "label": "read_only",
+    "source": "report",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_subnet:delegation.service_delegation.actions"
+    ]
+  },
+  {
+    "type": "azure-native:network:Subnet",
+    "path": "delegations[].id",
+    "outcome": "not tested",
+    "label": "derived",
+    "source": "report",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:network:Subnet",
+    "path": "delegations[].type",
+    "outcome": "not tested",
+    "label": "derived",
+    "source": "report",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:network:Subnet",
+    "path": "name",
+    "outcome": "not tested",
+    "label": "derived",
+    "source": "report",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:network:Subnet",
+    "path": "privateEndpointNetworkPolicies",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_subnet:private_endpoint_network_policies"
+    ]
+  },
+  {
+    "type": "azure-native:network:Subnet",
+    "path": "privateLinkServiceNetworkPolicies",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_subnet:private_link_service_network_policies_enabled"
+    ]
+  },
+  {
+    "type": "azure-native:network:Subnet",
+    "path": "serviceEndpoints[].locations",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:network:Subnet",
+    "path": "serviceEndpoints[].provisioningState",
+    "outcome": "not tested",
+    "label": "read_only",
+    "source": "report",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:network:Subnet",
+    "path": "type",
+    "outcome": "not tested",
+    "label": "derived",
+    "source": "report",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:network:VirtualNetwork",
+    "path": "enableDdosProtection",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_virtual_network:ddos_protection_plan.enable"
+    ]
+  },
+  {
+    "type": "azure-native:network:VirtualNetwork",
+    "path": "encryption",
+    "outcome": "changed Azure",
+    "label": "omit_changes",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_virtual_network:encryption",
+      "azurerm_virtual_network:encryption.enforcement"
+    ]
+  },
+  {
+    "type": "azure-native:network:VirtualNetwork",
+    "path": "privateEndpointVNetPolicies",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_virtual_network:private_endpoint_vnet_policies"
+    ]
+  },
+  {
+    "type": "azure-native:network:VirtualNetwork",
+    "path": "virtualNetworkPeerings",
+    "outcome": "not tested",
+    "label": "maintain-sub-resource",
+    "source": "report",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:AppServicePlan",
+    "path": "asyncScalingEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "unknown-to-azurerm"
+  },
+  {
+    "type": "azure-native:web:AppServicePlan",
+    "path": "elasticScaleEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_service_plan:premium_plan_auto_scale_enabled"
+    ]
+  },
+  {
+    "type": "azure-native:web:AppServicePlan",
+    "path": "hyperV",
+    "outcome": "not tested",
+    "label": "create_only",
+    "source": "report",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:AppServicePlan",
+    "path": "isCustomMode",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "unknown-to-azurerm"
+  },
+  {
+    "type": "azure-native:web:AppServicePlan",
+    "path": "isSpot",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:AppServicePlan",
+    "path": "isXenon",
+    "outcome": "not tested",
+    "label": "create_only",
+    "source": "report",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:AppServicePlan",
+    "path": "maximumElasticWorkerCount",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_service_plan:maximum_elastic_worker_count"
+    ]
+  },
+  {
+    "type": "azure-native:web:AppServicePlan",
+    "path": "perSiteScaling",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_service_plan:per_site_scaling_enabled"
+    ]
+  },
+  {
+    "type": "azure-native:web:AppServicePlan",
+    "path": "sku.family",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:AppServicePlan",
+    "path": "sku.size",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:AppServicePlan",
+    "path": "targetWorkerCount",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:AppServicePlan",
+    "path": "targetWorkerSizeId",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:AppServicePlan",
+    "path": "zoneRedundant",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_service_plan:zone_balancing_enabled"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "autoGeneratedDomainNameLabelScope",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "unknown-to-azurerm"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "clientAffinityEnabled",
+    "outcome": "no change",
+    "label": "omit_safe",
+    "source": "field-data",
+    "inValidation": false,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app:client_affinity_enabled",
+      "azurerm_linux_web_app:client_affinity_enabled"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "clientAffinityProxyEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "unknown-to-azurerm"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "clientCertEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app:client_certificate_enabled",
+      "azurerm_linux_web_app:client_certificate_enabled"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "clientCertMode",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app:client_certificate_mode",
+      "azurerm_linux_web_app:client_certificate_mode"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "containerSize",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "customDomainVerificationId",
+    "outcome": "no change",
+    "label": "omit_safe",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "output-only",
+    "azurermAttrs": [
+      "azurerm_windows_web_app:custom_domain_verification_id",
+      "azurerm_linux_web_app:custom_domain_verification_id"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "dailyMemoryTimeQuota",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "enabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app:enabled",
+      "azurerm_linux_web_app:enabled"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "endToEndEncryptionEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "hostNameSslStates",
+    "outcome": "no change",
+    "label": "omit_safe",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "hostNamesDisabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "ipMode",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "unknown-to-azurerm"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "keyVaultReferenceIdentity",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app:key_vault_reference_identity_id",
+      "azurerm_linux_web_app:key_vault_reference_identity_id"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "outboundVnetRouting",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "azurermImport": "unknown-to-azurerm"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "outboundVnetRouting.allTraffic",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "unknown-to-azurerm"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "outboundVnetRouting.backupRestoreTraffic",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "unknown-to-azurerm"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "outboundVnetRouting.contentShareTraffic",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "unknown-to-azurerm"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "outboundVnetRouting.imagePullTraffic",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "unknown-to-azurerm"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "publicNetworkAccess",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app:public_network_access_enabled",
+      "azurerm_linux_web_app:public_network_access_enabled"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "redundancyMode",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "reserved",
+    "outcome": "not tested",
+    "label": "create_only",
+    "source": "report",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "scmSiteAlsoStopped",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.acrUseManagedIdentityCreds",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app:site_config.container_registry_use_managed_identity",
+      "azurerm_linux_web_app:site_config.container_registry_use_managed_identity"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.alwaysOn",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app:site_config.always_on",
+      "azurerm_linux_web_app:site_config.always_on"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.appCommandLine",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app:site_config.app_command_line",
+      "azurerm_linux_web_app:site_config.app_command_line"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.autoHealEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.defaultDocuments",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app:site_config.default_documents",
+      "azurerm_linux_web_app:site_config.default_documents"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.detailedErrorLoggingEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "output-only",
+    "azurermAttrs": [
+      "azurerm_windows_web_app:site_config.detailed_error_logging_enabled",
+      "azurerm_linux_web_app:site_config.detailed_error_logging_enabled"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.elasticWebAppScaleLimit",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.functionsRuntimeScaleMonitoringEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.http20Enabled",
+    "outcome": "no change",
+    "label": "omit_safe",
+    "source": "field-data",
+    "inValidation": false,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app:site_config.http2_enabled",
+      "azurerm_linux_web_app:site_config.http2_enabled"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.http20ProxyFlag",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "unknown-to-azurerm"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.httpLoggingEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.ipSecurityRestrictions",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app:site_config.ip_restriction",
+      "azurerm_linux_web_app:site_config.ip_restriction"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.ipSecurityRestrictions[]",
+    "outcome": "not tested",
+    "label": "azure-implicit",
+    "source": "report",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app:site_config.ip_restriction",
+      "azurerm_linux_web_app:site_config.ip_restriction"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.linuxFxVersion",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "output-only",
+    "azurermAttrs": [
+      "azurerm_linux_web_app:site_config.linux_fx_version"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.loadBalancing",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app:site_config.load_balancing_mode",
+      "azurerm_linux_web_app:site_config.load_balancing_mode"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.localMySqlEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app:site_config.local_mysql_enabled",
+      "azurerm_linux_web_app:site_config.local_mysql_enabled"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.logsDirectorySizeLimit",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.managedPipelineMode",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app:site_config.managed_pipeline_mode",
+      "azurerm_linux_web_app:site_config.managed_pipeline_mode"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.managedServiceIdentityId",
+    "outcome": "no change",
+    "label": "omit_safe",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.minimumElasticInstanceCount",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.netFrameworkVersion",
+    "outcome": "no change",
+    "label": "omit_safe",
+    "source": "field-data",
+    "inValidation": false,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app:site_config.application_stack.dotnet_core_version",
+      "azurerm_windows_web_app:site_config.application_stack.dotnet_version"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.nodeVersion",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.numberOfWorkers",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app:site_config.worker_count",
+      "azurerm_linux_web_app:site_config.worker_count"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.phpVersion",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app:site_config.application_stack.php_version"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.powerShellVersion",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.preWarmedInstanceCount",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.publicNetworkAccess",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.pythonVersion",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.remoteDebuggingEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app:site_config.remote_debugging_enabled",
+      "azurerm_linux_web_app:site_config.remote_debugging_enabled"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.remoteDebuggingVersion",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app:site_config.remote_debugging_version",
+      "azurerm_linux_web_app:site_config.remote_debugging_version"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.requestTracingEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.scmIpSecurityRestrictions",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app:site_config.scm_ip_restriction",
+      "azurerm_linux_web_app:site_config.scm_ip_restriction"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.scmIpSecurityRestrictionsUseMain",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app:site_config.scm_use_main_ip_restriction",
+      "azurerm_linux_web_app:site_config.scm_use_main_ip_restriction"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.scmMinTlsVersion",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app:site_config.scm_minimum_tls_version",
+      "azurerm_linux_web_app:site_config.scm_minimum_tls_version"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.scmType",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "output-only",
+    "azurermAttrs": [
+      "azurerm_windows_web_app:site_config.scm_type",
+      "azurerm_linux_web_app:site_config.scm_type"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.use32BitWorkerProcess",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app:site_config.use_32_bit_worker",
+      "azurerm_linux_web_app:site_config.use_32_bit_worker"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.virtualApplications",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app:site_config.virtual_application",
+      "azurerm_windows_web_app:site_config.virtual_application.physical_path",
+      "azurerm_windows_web_app:site_config.virtual_application.preload",
+      "azurerm_windows_web_app:site_config.virtual_application.virtual_directory.physical_path",
+      "azurerm_windows_web_app:site_config.virtual_application.virtual_directory.virtual_path",
+      "azurerm_windows_web_app:site_config.virtual_application.virtual_path"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.vnetName",
+    "outcome": "not tested",
+    "label": "create_only",
+    "source": "report",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.vnetPrivatePortsCount",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.vnetRouteAllEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app:site_config.vnet_route_all_enabled",
+      "azurerm_linux_web_app:site_config.vnet_route_all_enabled"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "siteConfig.webSocketsEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app:site_config.websockets_enabled",
+      "azurerm_linux_web_app:site_config.websockets_enabled"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "storageAccountRequired",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebApp",
+    "path": "tags",
+    "outcome": "changed Azure",
+    "label": "omit_changes",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app:tags",
+      "azurerm_linux_web_app:tags"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "autoGeneratedDomainNameLabelScope",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "unknown-to-azurerm"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "clientAffinityEnabled",
+    "outcome": "no change",
+    "label": "omit_safe",
+    "source": "field-data",
+    "inValidation": false,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app_slot:client_affinity_enabled",
+      "azurerm_linux_web_app_slot:client_affinity_enabled"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "clientAffinityProxyEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "unknown-to-azurerm"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "clientCertEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app_slot:client_certificate_enabled",
+      "azurerm_linux_web_app_slot:client_certificate_enabled"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "clientCertMode",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app_slot:client_certificate_mode",
+      "azurerm_linux_web_app_slot:client_certificate_mode"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "containerSize",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "customDomainVerificationId",
+    "outcome": "no change",
+    "label": "omit_safe",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "output-only",
+    "azurermAttrs": [
+      "azurerm_windows_web_app_slot:custom_domain_verification_id",
+      "azurerm_linux_web_app_slot:custom_domain_verification_id"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "dailyMemoryTimeQuota",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "enabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app_slot:enabled",
+      "azurerm_linux_web_app_slot:enabled"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "endToEndEncryptionEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "hostNameSslStates",
+    "outcome": "no change",
+    "label": "omit_safe",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "hostNamesDisabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "httpsOnly",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app_slot:https_only",
+      "azurerm_linux_web_app_slot:https_only"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "ipMode",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "unknown-to-azurerm"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "keyVaultReferenceIdentity",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app_slot:key_vault_reference_identity_id",
+      "azurerm_linux_web_app_slot:key_vault_reference_identity_id"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "outboundVnetRouting",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "unknown-to-azurerm"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "publicNetworkAccess",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app_slot:public_network_access_enabled",
+      "azurerm_linux_web_app_slot:public_network_access_enabled"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "redundancyMode",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "reserved",
+    "outcome": "not tested",
+    "label": "create_only",
+    "source": "report",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "scmSiteAlsoStopped",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.acrUseManagedIdentityCreds",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app_slot:site_config.container_registry_use_managed_identity",
+      "azurerm_linux_web_app_slot:site_config.container_registry_use_managed_identity"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.alwaysOn",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app_slot:site_config.always_on",
+      "azurerm_linux_web_app_slot:site_config.always_on"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.appCommandLine",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app_slot:site_config.app_command_line",
+      "azurerm_linux_web_app_slot:site_config.app_command_line"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.autoHealEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.defaultDocuments",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app_slot:site_config.default_documents",
+      "azurerm_linux_web_app_slot:site_config.default_documents"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.detailedErrorLoggingEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "output-only",
+    "azurermAttrs": [
+      "azurerm_windows_web_app_slot:site_config.detailed_error_logging_enabled",
+      "azurerm_linux_web_app_slot:site_config.detailed_error_logging_enabled"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.elasticWebAppScaleLimit",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.functionsRuntimeScaleMonitoringEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.http20Enabled",
+    "outcome": "no change",
+    "label": "omit_safe",
+    "source": "field-data",
+    "inValidation": false,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app_slot:site_config.http2_enabled",
+      "azurerm_linux_web_app_slot:site_config.http2_enabled"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.http20ProxyFlag",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "unknown-to-azurerm"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.httpLoggingEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.ipSecurityRestrictions",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app_slot:site_config.ip_restriction",
+      "azurerm_linux_web_app_slot:site_config.ip_restriction"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.linuxFxVersion",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "output-only",
+    "azurermAttrs": [
+      "azurerm_linux_web_app_slot:site_config.linux_fx_version"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.loadBalancing",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app_slot:site_config.load_balancing_mode",
+      "azurerm_linux_web_app_slot:site_config.load_balancing_mode"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.localMySqlEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app_slot:site_config.local_mysql_enabled",
+      "azurerm_linux_web_app_slot:site_config.local_mysql_enabled"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.logsDirectorySizeLimit",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.managedPipelineMode",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app_slot:site_config.managed_pipeline_mode",
+      "azurerm_linux_web_app_slot:site_config.managed_pipeline_mode"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.minimumElasticInstanceCount",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.netFrameworkVersion",
+    "outcome": "no change",
+    "label": "omit_safe",
+    "source": "field-data",
+    "inValidation": false,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app_slot:site_config.application_stack.dotnet_core_version",
+      "azurerm_windows_web_app_slot:site_config.application_stack.dotnet_version"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.nodeVersion",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.numberOfWorkers",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app_slot:site_config.worker_count",
+      "azurerm_linux_web_app_slot:site_config.worker_count"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.phpVersion",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app_slot:site_config.application_stack.php_version"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.powerShellVersion",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.preWarmedInstanceCount",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.publicNetworkAccess",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.publishingUsername",
+    "outcome": "not tested",
+    "label": "unverified",
+    "source": "report",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.pythonVersion",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.remoteDebuggingEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app_slot:site_config.remote_debugging_enabled",
+      "azurerm_linux_web_app_slot:site_config.remote_debugging_enabled"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.remoteDebuggingVersion",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app_slot:site_config.remote_debugging_version",
+      "azurerm_linux_web_app_slot:site_config.remote_debugging_version"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.requestTracingEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.scmIpSecurityRestrictions",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app_slot:site_config.scm_ip_restriction",
+      "azurerm_linux_web_app_slot:site_config.scm_ip_restriction"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.scmIpSecurityRestrictionsUseMain",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app_slot:site_config.scm_use_main_ip_restriction",
+      "azurerm_linux_web_app_slot:site_config.scm_use_main_ip_restriction"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.scmMinTlsVersion",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app_slot:site_config.scm_minimum_tls_version",
+      "azurerm_linux_web_app_slot:site_config.scm_minimum_tls_version"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.scmType",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "output-only",
+    "azurermAttrs": [
+      "azurerm_windows_web_app_slot:site_config.scm_type",
+      "azurerm_linux_web_app_slot:site_config.scm_type"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.use32BitWorkerProcess",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": false,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app_slot:site_config.use_32_bit_worker",
+      "azurerm_linux_web_app_slot:site_config.use_32_bit_worker"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.virtualApplications",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app_slot:site_config.virtual_application",
+      "azurerm_windows_web_app_slot:site_config.virtual_application.physical_path",
+      "azurerm_windows_web_app_slot:site_config.virtual_application.preload",
+      "azurerm_windows_web_app_slot:site_config.virtual_application.virtual_directory.physical_path",
+      "azurerm_windows_web_app_slot:site_config.virtual_application.virtual_directory.virtual_path",
+      "azurerm_windows_web_app_slot:site_config.virtual_application.virtual_path"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.vnetName",
+    "outcome": "not tested",
+    "label": "create_only",
+    "source": "report",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.vnetPrivatePortsCount",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.vnetRouteAllEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app_slot:site_config.vnet_route_all_enabled",
+      "azurerm_linux_web_app_slot:site_config.vnet_route_all_enabled"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "siteConfig.webSocketsEnabled",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app_slot:site_config.websockets_enabled",
+      "azurerm_linux_web_app_slot:site_config.websockets_enabled"
+    ]
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "storageAccountRequired",
+    "outcome": "no change",
+    "label": "omit_keeps",
+    "source": "field-data",
+    "inValidation": true,
+    "azurermImport": "not-recorded"
+  },
+  {
+    "type": "azure-native:web:WebAppSlot",
+    "path": "tags",
+    "outcome": "changed Azure",
+    "label": "map replaced as whole",
+    "source": "report",
+    "inValidation": true,
+    "azurermImport": "in-state",
+    "azurermAttrs": [
+      "azurerm_windows_web_app_slot:tags",
+      "azurerm_linux_web_app_slot:tags"
+    ]
+  }
+]

@@ -1,0 +1,16 @@
+{
+  "swagger": "2.0",
+  "parameters": {
+    "ResourceGroupNameParameter": {"name": "resourceGroupName", "in": "path", "required": true, "type": "string"}
+  },
+  "definitions": {
+    "TrackedResource": {
+      "properties": {
+        "id": {"type": "string", "readOnly": true},
+        "name": {"type": "string", "readOnly": true},
+        "location": {"type": "string", "x-ms-mutability": ["read", "create"]},
+        "tags": {"type": "object", "additionalProperties": {"type": "string"}, "x-ms-mutability": ["read", "create", "update"]}
+      }
+    }
+  }
+}

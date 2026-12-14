@@ -5,17 +5,23 @@
 - [The pipeline](#the-pipeline)
 - [How it works](#how-it-works)
 - [Falsy default suppression](#falsy-default-suppression)
-- [Diagnosing "this field needs adding to the fields file"](#diagnosing-this-field-needs-adding-to-the-fields-file)
+- [Diagnosing "this field needs adding to the field data"](#diagnosing-this-field-needs-adding-to-the-field-data)
 - [Injecting non-importable resources](#injecting-non-importable-resources)
 
 After import, many fields show diffs because the provider's Read doesn't return
 them — write-only fields and IaC-only defaults. `patch-state` fills them from the
-TF digest using the curated fields file (`data/aws-import-diff-fields.json` in the
-tool repository) plus stack-config secrets.
+TF digest using the curated field data built into the tool, plus stack-config
+secrets. The built-in data covers `aws` and, for azurerm workspaces, which land
+on the bridged `azure` package, `azure`; no flag is needed. `--fields` only
+overrides it, to try new entries (see below).
+Native packages (`aws-native`, `azure-native`) are not patched from Terraform
+state; each such resource gets an `UNSUPPORTED:` line, and `--strict` turns
+those lines into an error.
 
-**Curated fields are required in both execution modes.** The old `--schema-driven` flag and the v1 fields
-format are gone; the file is now the flat v2 shape
-(`{provider, falsyDefaultSuppression, fields}`) keyed by full Pulumi type token.
+**Only curated fields are patched, in both execution modes.** The old
+`--schema-driven` flag and the v1 fields format are gone; the data is the flat
+v2 shape (`{provider, falsyDefaultSuppression, fields}`) keyed by full Pulumi
+type token.
 Schema-driven patching filled every nil schema-valid input, which *created*
 phantom diffs for fields the program doesn't set (`sourceHash` on S3 objects,
 explicit `tags` where the provider uses `defaultTags`). The curated file only
@@ -33,7 +39,6 @@ manual export or state import is required.
 pulumi env run <esc-env> -- \
   pulumi plugin run import -- patch-state tf \
     --digest .import/tf-digest.json \
-    --fields <tool-repo>/data/aws-import-diff-fields.json \
     --mapping-file <workspace>-mappings.yaml \
     --project-dir . \
     --stack "<org>/<project>/<stack>" \
@@ -56,7 +61,6 @@ pulumi stack export --stack "<org>/<project>/<stack>" --show-secrets > .import/s
 pulumi plugin run import -- patch-state tf \
   --state .import/state.json --out .import/patched.json \
   --digest .import/tf-digest.json \
-  --fields <tool-repo>/data/aws-import-diff-fields.json \
   --mapping-file <workspace>-mappings.yaml \
   --project-dir . --stack "<org>/<project>/<stack>" \
   --config-dir ../environments/<workspace>
@@ -129,7 +133,7 @@ matrix, provider-backed evidence and limitations.
 
 ## How it works
 
-For each resource in state whose type appears in the fields file:
+For each resource in state whose type appears in the field data:
 
 1. **Defaults applied to all instances** — fields with a non-falsy default (IAM
    Role `path: "/"`, Secret `recoveryWindowInDays: 30`) are applied to every
@@ -214,11 +218,11 @@ A high `Skipped falsy suppressed` on a modern provider is correct. If
 `falsyDefaultSuppression` entry is missing or the provider version wasn't
 resolved from state.
 
-## Diagnosing "this field needs adding to the fields file"
+## Diagnosing "this field needs adding to the field data"
 
 The most common reason `patch-state` leaves a diff is simply that the field — or
-the whole resource type — is not in the fields file. The tool only patches what
-the file lists.
+the whole resource type — is not in the field data. The tool only patches what
+the data lists.
 
 **Signature** — all of these together:
 
@@ -227,7 +231,7 @@ the file lists.
   sentinel in `outputs`).
 - The **digest has a real value** for the corresponding TF attribute, or the TF
   schema defines a default.
-- The field is **not** listed under that resource type in the fields file.
+- The field is **not** listed under that resource type in the field data.
 - The patch-state summary shows the resource under `No fields to patch`, or the
   type is absent from `fields` entirely.
 
@@ -257,14 +261,26 @@ Per-field metadata available: `default`, plus `asset` / `assetKind` /
 `archiveFormat` / `hashField` for `FileAsset`/`FileArchive` fields such as Lambda
 `code` and S3 `source`.
 
+**Try the entry without rebuilding the tool.** Export the built-in data, add the
+entry, and pass the file with `--fields`:
+
+```bash
+go run ./internal/tools/fielddata export --kind aws > .import/fields.json   # in the tool repo; --kind azure for azurerm
+# add the entry to .import/fields.json, then add --fields .import/fields.json to patch-state
+```
+
+Once it's verified, add the entry to the tool's built-in data
+(`pkg/aws_fields_data.go`, curated by hand; see `docs/aws-import-diff-fields.md`
+in the tool repo) so the next migration doesn't need the override.
+
 **A second resource import is usually unnecessary.** After adding field entries,
-rerun the direct-stack command above with the updated fields file and inspect the
+rerun the direct-stack command above with `--fields` and inspect the
 remaining preview differences. In file mode, take a fresh export rather than
 reusing stale state:
 
 ```bash
 pulumi stack export --stack "<org>/<project>/<stack>" --show-secrets > .import/state.json
-# ... patch-state with the updated fields file ...
+# ... patch-state with --fields .import/fields.json ...
 pulumi stack import --stack "<org>/<project>/<stack>" --file .import/patched.json
 pulumi preview --stack "<org>/<project>/<stack>"
 ```

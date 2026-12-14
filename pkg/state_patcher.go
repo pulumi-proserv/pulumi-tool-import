@@ -37,6 +37,7 @@ import (
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/lambda"
 	"github.com/pulumi-proserv/pulumi-tool-import/internal/tfaddr"
+	"github.com/pulumi-proserv/pulumi-tool-import/pkg/providers"
 	"github.com/pulumi/pulumi-terraform-bridge/v3/pkg/tfbridge"
 	"github.com/pulumi/pulumi/sdk/v3/go/common/resource"
 	pulumiarchive "github.com/pulumi/pulumi/sdk/v3/go/common/resource/archive"
@@ -46,6 +47,8 @@ import (
 // The JSON format is flat: { "fields": { "aws:s3/bucket:Bucket": { "forceDestroy": { "default": false } } } }
 // In Go tests, FieldCategory (which wraps NotRead) is still supported for convenience.
 type FieldsFile struct {
+	// Provider names the provider the data is for; it is informational.
+	Provider                string                   `json:"provider,omitempty"`
 	Fields                  map[string]FieldCategory `json:"fields"`
 	FalsyDefaultSuppression map[string]string        `json:"falsyDefaultSuppression,omitempty"`
 }
@@ -83,6 +86,8 @@ type FieldInfo struct {
 	AssetKind     *int        `json:"assetKind,omitempty"`     // bridge AssetTranslationKind (0=FileAsset, 2=FileArchive)
 	ArchiveFormat *int        `json:"archiveFormat,omitempty"` // resource.ArchiveFormat (3=ZIPArchive)
 	HashField     string      `json:"hashField,omitempty"`     // e.g. "source_code_hash"
+	// Comment is the evidence for the entry, for reviewers; it is not used.
+	Comment string `json:"_comment,omitempty"`
 }
 
 // noMatchNote is the one format for a NoMatchNotes line, shared by every
@@ -107,6 +112,12 @@ type PatchStateResult struct {
 	DigestMapped   int
 	DeltaValidated int // resources whose delta passed Recover validation
 	DeltaFailed    int // resources whose delta failed Recover (outputs reverted)
+	// Resources is the per-resource report, recorded by strategies that
+	// compare against the program (azure-native).
+	Resources []ResourceCorrections `json:",omitempty"`
+	// Unsupported has one line per resource whose provider has no state
+	// patching for this source; those resources are left as imported.
+	Unsupported []string `json:",omitempty"`
 }
 
 // patchFieldDescriptor describes a single field to consider for patching.
@@ -122,6 +133,9 @@ type patchFieldDescriptor struct {
 	AssetKind               *int
 	ArchiveFormat           *int
 	HashField               string
+	// LambdaCodeDownload lets a missing FileArchive fall back to the
+	// deployed Lambda code. Only aws types set it.
+	LambdaCodeDownload bool
 }
 
 // tfToPulumiField maps TF snake_case attribute names to Pulumi camelCase field names
@@ -293,7 +307,8 @@ func buildNotReadByType(fieldsFile *FieldsFile) *notReadIndex {
 		}
 		fields := make(map[string]notReadFieldMeta, len(cat.NotRead))
 		for pulumiField, info := range cat.NotRead {
-			fields[pulumiField] = notReadFieldMeta(info)
+			fields[pulumiField] = notReadFieldMeta{Default: info.Default, Asset: info.Asset, AssetKind: info.AssetKind,
+				ArchiveFormat: info.ArchiveFormat, HashField: info.HashField}
 		}
 		if shortPulumiType(key) == "" {
 			// Two-segment key: authored short, matched by suffix.
@@ -320,10 +335,10 @@ func buildProviderVersions(resourcesRaw []interface{}) map[string]string {
 		}
 		urn, _ := rMap["urn"].(string)
 		inputs, _ := rMap["inputs"].(map[string]interface{})
-		if inputs == nil {
-			continue
-		}
 		version, _ := inputs["version"].(string)
+		if version == "" {
+			version = defaultProviderVersion(urnName(urn))
+		}
 		if version != "" && urn != "" {
 			providerVersions[urn] = version
 		}
@@ -331,13 +346,31 @@ func buildProviderVersions(resourcesRaw []interface{}) map[string]string {
 	return providerVersions
 }
 
+// defaultProviderVersion reads the version from a default provider's name,
+// which the engine derives as "default_" plus the version with '.', '-' and
+// '+' replaced by '_': "default_3_27_0" → "3.27.0". Prerelease parts are
+// rejoined with '.', so "default_3_0_0_alpha_1" → "3.0.0-alpha.1".
+func defaultProviderVersion(name string) string {
+	parts := strings.Split(strings.TrimPrefix(name, "default_"), "_")
+	if !strings.HasPrefix(name, "default_") || len(parts) < 3 {
+		return ""
+	}
+	for _, p := range parts[:3] {
+		if _, err := strconv.Atoi(p); err != nil {
+			return ""
+		}
+	}
+	version := strings.Join(parts[:3], ".")
+	if len(parts) > 3 {
+		version += "-" + strings.Join(parts[3:], ".")
+	}
+	return version
+}
+
 // providerPackage extracts the provider package name from a Pulumi resource type token.
 // "aws:s3/bucket:Bucket" → "aws"
 func providerPackage(resourceType string) string {
-	if idx := strings.IndexByte(resourceType, ':'); idx > 0 {
-		return resourceType[:idx]
-	}
-	return ""
+	return providers.PackageOf(resourceType)
 }
 
 // lookupProviderVersion extracts the provider version for a resource.
@@ -595,7 +628,7 @@ func patchResourceFields(
 				absPath, _ = filepath.Abs(absPath)
 				archivePath = absPath
 				sentinel, err := buildAssetSentinel(absPath, fd.AssetType)
-				if err != nil && fd.AssetType == "FileArchive" && digResource != nil {
+				if err != nil && fd.AssetType == "FileArchive" && fd.LambdaCodeDownload && digResource != nil {
 					if fnName, ok := digResource.Attributes["function_name"].(string); ok && fnName != "" {
 						fnArn, _ := digResource.Attributes["arn"].(string)
 						fmt.Fprintf(os.Stderr, "  Downloading Lambda code for %s (%s)...\n", pulumiField, fnName)
@@ -850,8 +883,6 @@ func PatchStateWithArchiveOptions(
 	// Build field sets keyed by both full and short type.
 	// The fields file uses full type keys (aws:secretsmanager/secret:Secret),
 	// but we match state resources by short type (secret:Secret) for convenience.
-	notReadByType := buildNotReadByType(fieldsFile)
-
 	// Build provider version map: provider URN → version string.
 	providerVersions := buildProviderVersions(resourcesRaw)
 
@@ -886,127 +917,15 @@ func PatchStateWithArchiveOptions(
 	nameMap := BuildDigestNameMap(digest, moduleMappings, resourceMappings, nil, stateInfos)
 
 	result := &PatchStateResult{DigestMapped: len(nameMap)}
-	programGoals := map[string]PreviewStep{}
-	if archiveOptions.Preview != nil {
-		for _, step := range archiveOptions.Preview.Steps {
-			urn := step.URN
-			if urn == "" {
-				urn, _ = step.NewState["urn"].(string)
-			}
-			programGoals[urn] = step
+	patchOpts := newBridgedPatchOptions(fieldsFile, configSecrets, configDir, archiveOptions, providerVersions)
+	matchSource := func(_, name, _ string) providers.SourceRecord {
+		if r := nameMap[name]; r != nil {
+			return TFSource{Resource: r}
 		}
+		return nil
 	}
-
-	// Patch resources.
-	for i, raw := range resourcesRaw {
-		rMap, ok := raw.(map[string]interface{})
-		if !ok {
-			continue
-		}
-		custom, _ := rMap["custom"].(bool)
-		if !custom {
-			continue
-		}
-		urn, _ := rMap["urn"].(string)
-		resType, _ := rMap["type"].(string)
-		name := urnName(urn)
-
-		notReadFields, hasFields := notReadByType.lookup(resType)
-		if !hasFields {
-			result.NoFields++
-			continue
-		}
-
-		digResource := nameMap[name]
-		archiveRequested := resType == "aws:lambda/function:Function" && notReadFields["code"].Asset == "FileArchive"
-		archiveSourcePresent := digResource != nil && digResource.Attributes["filename"] != nil && digResource.Attributes["filename"] != ""
-		if goal, ok := programGoals[urn]; ok && goal.NewState != nil && archiveRequested && archiveSourcePresent {
-			preview := PreviewDigest{Steps: []PreviewStep{goal}}
-			paths, err := preview.LambdaArchivePaths(archiveOptions.ProjectDir)
-			if err != nil {
-				return nil, nil, err
-			}
-			path, hasPath := paths[urn]
-			if !hasPath {
-				return nil, nil, fmt.Errorf("lambda %s does not declare a local code archive in the preview; omit code from the fields file for an image/S3-based program, or wire the deployed ZIP into the program", urn)
-			}
-			resourceCopy := *digResource
-			resourceCopy.Attributes = make(map[string]interface{}, len(digResource.Attributes))
-			for key, value := range digResource.Attributes {
-				resourceCopy.Attributes[key] = value
-			}
-			resourceCopy.Attributes["filename"] = path
-			digResource = &resourceCopy
-		}
-
-		inputsRaw, _ := rMap["inputs"].(map[string]interface{})
-		outputsRaw, _ := rMap["outputs"].(map[string]interface{})
-		if inputsRaw == nil {
-			inputsRaw = map[string]interface{}{}
-		}
-		if outputsRaw == nil {
-			outputsRaw = map[string]interface{}{}
-		}
-
-		// Determine if this resource's provider suppresses falsy defaults.
-		suppressFalsy := false
-		if fieldsFile.FalsyDefaultSuppression != nil {
-			pkg := providerPackage(resType)
-			if minVersion, ok := fieldsFile.FalsyDefaultSuppression[pkg]; ok {
-				providerRef, _ := rMap["provider"].(string)
-				provVersion := lookupProviderVersion(providerRef, providerVersions)
-				if provVersion != "" && semverAtLeast(provVersion, minVersion) {
-					suppressFalsy = true
-				}
-			}
-		}
-
-		// Build field descriptors from the fields file.
-		var fields []patchFieldDescriptor
-		for pulumiField, meta := range notReadFields {
-			suppressDefault := suppressFalsy && meta.Default != nil && isFalsyDefault(meta.Default)
-			if suppressDefault {
-				result.SkippedFalsySuppressed++
-			}
-			fields = append(fields, patchFieldDescriptor{
-				PulumiName:              pulumiField,
-				TFName:                  tfNameForPulumiField(pulumiField),
-				Default:                 meta.Default,
-				HasDefault:              meta.Default != nil,
-				SuppressDefaultFallback: suppressDefault,
-				AssetType:               meta.Asset,
-				AssetKind:               meta.AssetKind,
-				ArchiveFormat:           meta.ArchiveFormat,
-				HashField:               meta.HashField,
-			})
-		}
-
-		patchResult, inputsRaw, outputsRaw, err := patchAndValidateResource(
-			urn, name, fields, inputsRaw, outputsRaw, digResource, configSecrets, configDir,
-		)
-		if err != nil {
-			return nil, nil, err
-		}
-		result.FieldsFromDigest += patchResult.fieldsFromDigest
-		result.FieldsFromDefaults += patchResult.fieldsFromDefaults
-		result.SkippedSensitive += patchResult.skippedSensitive
-		if patchResult.patched {
-			result.Patched++
-		}
-		if patchResult.deltaValidated {
-			result.DeltaValidated++
-		}
-		if patchResult.deltaFailed {
-			result.DeltaFailed++
-		}
-		if !patchResult.patched && digResource == nil {
-			result.NoMatch++
-			result.NoMatchNotes = append(result.NoMatchNotes, noMatchNote(urn, name, "the fields file"))
-		}
-
-		rMap["inputs"] = inputsRaw
-		rMap["outputs"] = outputsRaw
-		resourcesRaw[i] = rMap
+	if err := patchResources(context.Background(), resourcesRaw, newPatchRegistry(patchOpts), providers.SourceTF, matchSource, result); err != nil {
+		return nil, nil, err
 	}
 
 	deployment["resources"] = resourcesRaw
@@ -1663,6 +1582,11 @@ func LoadFieldsFile(path string) (*FieldsFile, error) {
 	if err != nil {
 		return nil, fmt.Errorf("reading fields file: %w", err)
 	}
+	return ParseFieldsFile(data)
+}
+
+// ParseFieldsFile parses fields file JSON.
+func ParseFieldsFile(data []byte) (*FieldsFile, error) {
 	var ff FieldsFile
 	if err := json.Unmarshal(data, &ff); err != nil {
 		return nil, fmt.Errorf("parsing fields file: %w", err)

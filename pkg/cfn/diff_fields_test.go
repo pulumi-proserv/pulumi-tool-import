@@ -15,29 +15,17 @@
 package cfn
 
 import (
-	"encoding/json"
-	"os"
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/pulumi-proserv/pulumi-tool-import/pkg"
 )
 
 func TestDiffFieldsHasApiGatewayIntegrationDefaults(t *testing.T) {
 	t.Parallel()
 
-	data, err := os.ReadFile("../../data/aws-import-diff-fields.json")
-	require.NoError(t, err)
-
-	var doc struct {
-		Fields map[string]struct {
-			NotRead map[string]struct {
-				Default interface{} `json:"default"`
-			} `json:"not_read"`
-		} `json:"fields"`
-	}
-	require.NoError(t, json.Unmarshal(data, &doc))
-
-	integration, ok := doc.Fields["aws:apigateway/integration:Integration"]
+	integration, ok := pkg.BuiltinFieldsFor("aws").Fields["aws:apigateway/integration:Integration"]
 	require.True(t, ok, "expected aws:apigateway/integration:Integration entry in fields")
 
 	_, ok = integration.NotRead["passthroughBehavior"]

@@ -9,16 +9,28 @@ native [`pulumi import`](https://www.pulumi.com/docs/iac/adopting-pulumi/import/
 workflow — analyzing the source, computing the import IDs Pulumi needs, and
 patching imported state so `pulumi preview` comes back clean.
 
-It works from two sources, onto the same bridged Pulumi providers (AWS first):
+It works from three sources. Each resource is handled by a strategy for its
+destination Pulumi package: the bridged `aws` and `azure` (azurerm)
+providers, `aws-native` import IDs for CloudFormation stacks, and
+`azure-native` from an import file. Other packages get a one-line
+"not supported" message instead of another provider's rules. The
+[support matrix](docs/support-matrix.md) lists what each step does per
+package and source.
 
 - **Terraform / OpenTofu** — reads state + HCL configuration
 - **AWS CDK / CloudFormation** — reads a deployed CloudFormation stack
+- **Import file** — a `pulumi preview --import-file` skeleton plus
+  `pulumi preview --json` of the same program, for `azure-native`
 
 The commands form a pipeline:
 
 ```
 digest (tf|cfn)  →  resolve (tf|cfn)  →  import  →  patch-state  →  zero-diff preview
+                    resolve import-file                    patch-state import-file
 ```
+
+The import-file source skips `digest`: the program and its preview supply
+what the other sources take from a digest.
 
 - **`digest`** — analyze the source (Terraform state/HCL, or a deployed
   CloudFormation stack) into an agent-safe JSON sidecar; auto-discovers secrets,
@@ -98,12 +110,10 @@ if you source credentials from ESC.
 
 A typical Terraform/OpenTofu migration, run from the destination Pulumi project
 directory. Initialize the project and stack first, configure the destination
-providers, and supply cloud credentials. Set the paths below for your workspace;
-the curated fields file comes from this repository's `data/` directory.
+providers, and supply cloud credentials. Set the paths below for your workspace.
 
 ```bash
 STACK="my-org/myproject/dev"
-FIELDS="/path/to/pulumi-tool-import/data/aws-import-diff-fields.json"
 
 # 1. Digest the source into an agent-safe sidecar (+ auto-set secrets)
 pulumi plugin run import -- digest tf \
@@ -129,7 +139,7 @@ pulumi plugin run import -- import \
 # 5. Patch the stack directly; the tool backs up, imports, and verifies the result
 pulumi plugin run import -- patch-state tf \
   --project-dir . --stack "$STACK" \
-  --digest /tmp/digest.json --fields "$FIELDS" \
+  --digest /tmp/digest.json \
   --mapping-file mappings.yaml --config-dir ./terraform \
   --backup-dir .import/backups
 
@@ -270,7 +280,9 @@ are applied first. Composite/derived import IDs (e.g. Lambda Permission
 `FunctionName/StatementId`, Route53 records, security-group rules) are composed
 from the digest's attributes via a shared resolver core.
 
-**Import-ID catalogs.** `resolve tf` selects a catalog by the **Pulumi AWS
+**Import-ID catalogs.** `resolve tf` selects a catalog per bridged package:
+`aws` (below) and `azure`, whose `importids/azure/v6` catalog imports every
+azurerm type by its state `id`. For `aws`, it selects by the **Pulumi AWS
 provider major**, preferring an import entry's `version` and otherwise using
 the digest's resolved `aws@version` pin. The separate Go modules
 `importids/aws/v6` and `importids/aws/v7` each embed their generated table and
@@ -342,6 +354,43 @@ Some CFN resource types have no import path at all in the provider (pure
 association/toggle resources). Those are surfaced rather than emitted as
 guaranteed-to-fail entries.
 
+## `resolve import-file` (azure-native)
+
+Fills missing `azure-native` IDs in a Pulumi import file. Each ID is the
+type's ARM path template from the provider metadata, filled from the
+program's inputs (taken from a preview of the same program), the ID of an
+ARM ancestor in the file (a subnet's VNet, a slot's web app), the ID of an
+entry the input depends on in the preview (a component's subnet and its
+sibling VNet, whose name is still unknown) and the subscription. Provider
+entries carry inputs, not IDs, and are left alone. The metadata is extracted from the installed azure-native
+plugin for the exact version and cached; nothing is downloaded.
+
+Create the program's explicit providers before generating the import file,
+as with any migration. The import then refers to them through `nameTable`
+instead of creating them without their inputs:
+
+```bash
+pulumi preview --json > preview.json
+pulumi up --target "<provider URN>" --yes   # one --target per explicit provider
+pulumi preview --import-file import.json
+pulumi plugin run import -- resolve import-file \
+  --import-file import.json --preview-json preview.json \
+  --azure-native-version 3.27.0 --subscription "$ARM_SUBSCRIPTION_ID" \
+  -o imports-ready.json
+```
+
+An entry's own `version` wins over `--azure-native-version`.
+`--subscription` defaults to `$ARM_SUBSCRIPTION_ID`. Entries for other
+packages are reported as unsupported and left without an ID.
+
+## Unsupported resources and `--strict`
+
+Every `resolve` and `patch-state` subcommand prints an `UNSUPPORTED:` line
+for each resource whose package doesn't support that step for its source,
+leaves the resource as it is, and exits 0. With `--strict` it exits
+non-zero instead, before writing anything. See the
+[support matrix](docs/support-matrix.md).
+
 ## `import`
 
 Imports the resources in a prepared import file in **batches**, and reports every
@@ -391,11 +440,13 @@ a runnable program and credentials for the verification previews. It does not ru
 `pulumi up` to apply infrastructure changes. Verification can succeed while
 pre-existing diffs remain; a clean final preview is a separate completion gate.
 
-Both variants read a **curated fields file** (`--fields`,
-[`data/aws-import-diff-fields.json`](./data/aws-import-diff-fields.json)) that
-lists, per resource type, which fields are not returned by the cloud API and how
-to fill them. For each matching resource with a nil input, the value comes from
-(1) the digest's per-resource attribute, else (2) the fields-file default.
+Both variants use the **built-in field data**
+([`pkg/aws_fields_data.go`](./pkg/aws_fields_data.go), and
+[`pkg/zz_azure_fields.go`](./pkg/zz_azure_fields.go) for azurerm migrations)
+that lists, per resource type, which fields are not returned by the cloud API
+and how to fill them. For each matching resource with a nil input, the value
+comes from (1) the digest's per-resource attribute, else (2) the field data's
+default.
 Falsy-default suppression (keyed on provider version) avoids re-introducing
 phantom diffs on newer providers.
 
@@ -404,7 +455,6 @@ phantom diffs on newer providers.
 pulumi plugin run import -- patch-state tf \
   --project-dir . --stack my-org/myproject/dev \
   --digest /tmp/tf-digest.json \
-  --fields /path/to/pulumi-tool-import/data/aws-import-diff-fields.json \
   --mapping-file mappings.yaml --config-dir ./terraform \
   --backup-dir .import/backups
 
@@ -412,7 +462,6 @@ pulumi plugin run import -- patch-state tf \
 pulumi stack export --stack my-org/myproject/dev --show-secrets > state.json
 pulumi plugin run import -- patch-state cfn \
   --state state.json --digest /tmp/cfn-digest.json \
-  --fields /path/to/pulumi-tool-import/data/aws-import-diff-fields.json \
   --project-dir . --stack my-org/myproject/dev \
   --region us-east-1 --artifacts-dir ./artifacts \
   --out patched-state.json
@@ -435,6 +484,91 @@ as local `FileArchive`s so preview is clean without embedding CDK build artifact
 
 Both can read secret config values from a stack (`--project-dir` + `--stack`) to
 resolve sensitive values redacted from the digest.
+
+`--fields` replaces the built-in data with a JSON fields file, or with every
+`<package>-import-diff-fields.json` in a directory. Use it to try new field
+data without rebuilding; `go run ./internal/tools/fielddata export --kind aws`
+prints the built-in data as a starting point.
+
+## `patch-state import-file` (azure-native and bridged)
+
+Azure Native import copies the whole GET response into inputs, so the
+imported inputs differ from what the program sets. This command compares each
+imported resource with the program's checked inputs from
+`pulumi preview --json` and corrects its stored inputs:
+
+- **add**: a program value the import lacks that equals the schema
+  default, the live output, or what field data says Azure's absence means;
+- **drop**: an import-only field the provider re-reads
+  (`maintainSubResourceIfUnset`), that field data marks `omit_safe`, that
+  the REST API spec marks read-only, or that holds exactly
+  what Azure derives from the resource's ARM ID: its `name`, its `type`, or
+  an array element's `id`, `name` and `type` when the element's ID is a
+  child of the resource's. A `name` that is the resource's own path input is
+  never dropped. Also dropped: a web app's catch-all access rule that Azure
+  appends to `ipSecurityRestrictions` or `scmIpSecurityRestrictions`
+  ("Deny all" or "Allow all", `Any`, priority 2147483647) when it matches
+  Azure's rule exactly, since an update that leaves it out keeps it;
+- **report**: every other import-only field, every map (`tags`) the
+  program would replace, and fields the spec marks create-only. These stay
+  in state for preview to show. When one program change would clear a
+  difference by matching Azure, the report prints it as `fix:` and lists
+  it again under "Program changes" at the end. That covers missing tag
+  keys, create-only values, and fields that field data says Azure changes
+  when omitted. Unverified fields and imported array elements get no fix,
+  because nothing shows they need one. An unverified field that a
+  pulumi-azure import would not record is labelled so in its reason (see
+  [docs/azure-native-azurerm-fields.md](./docs/azure-native-azurerm-fields.md)),
+  which makes it a good write-test candidate; it is not dropped. A map such as `tags` is sent whole,
+  so an `up` deletes any key the program leaves out, for example the
+  `hidden-link` tags the Azure portal adds. Declare those keys in the
+  program. Keep `ignoreChanges` as a last resort for values the program
+  can't declare, with a comment saying why: it hides what the program
+  manages.
+
+Object arrays are compared element by element. Elements pair by `name`, else
+`id`, else position, and the report names them that way:
+`subnets[name=app].privateEndpointNetworkPolicies`,
+`serviceEndpoints[0].provisioningState`. Outputs are never changed.
+Components get the program inputs that import doesn't record. So does an
+explicit provider that `pulumi import` created rather than one upped
+beforehand (see `resolve import-file`). The
+provider version comes from the state's provider resource, from
+`inputs.version` or a `default_3_27_0`-style name.
+
+Terraform-bridged resources (pulumi-azure, aws) in the same state get the
+fields their provider's Read never returns, as listed in the built-in field
+data, such as a SQL server's `administratorLoginPasswordWoVersion`. The
+value is the program's when it sets one, otherwise the schema default.
+`pulumi preview --json` always prints secrets as `[secret]`, so a secret
+such as `administratorLoginPassword` is reported and left unset, and the
+program still sends it. Values preview could not resolve are skipped.
+Every field Read does return keeps the cloud's value.
+
+pulumi-azure web apps and slots get the access-restriction default action
+Azure enforces when it returns none. Read stores that null as `""`, and the
+schema default is `Allow`. Azure enforces `Allow` while the site has no
+access rules and `Deny` once it has one: it appends a catch-all rule that
+azurerm drops from state. A write test confirmed this from outside, with 200
+vs 403. patch-state writes the enforced action into state. A `Deny` is
+reported, because pulumi-azure's default would open the site; declare `Deny`
+in the program to keep it closed. When scm uses the main site's rules, its
+default action is left as imported and reported.
+
+```bash
+pulumi stack export > state.json
+pulumi preview --json --show-sames > preview.json
+pulumi plugin run import -- patch-state import-file \
+  --state state.json --preview-json preview.json \
+  -o patched-state.json
+pulumi stack import --file patched-state.json
+pulumi preview --diff
+```
+
+Pass `--show-sames` to the preview: without it, `pulumi preview --json` leaves
+out unchanged resources, and they are not compared.
+
+`--dry-run` prints the report without writing state.
 
 ### Lambda archive reconciliation
 

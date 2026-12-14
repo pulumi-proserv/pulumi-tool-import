@@ -90,10 +90,15 @@ Use aws-native for the whole family. Its zero-diff gauntlet:
   unknown → forced replace, cascading down the tree. Fix: make the RestApi a
   strict no-op — set every default it populates (`apiKeySourceType`,
   `disableExecuteApiEndpoint`, `endpointConfiguration`, `securityPolicy`) plus
-  `ignoreChanges:["tags"]`.
+  `ignoreChanges` on the CFN-injected tag keys only (next item).
 - **CFN-injected tags.** Cloud Control import reads
   `aws:cloudformation:logical-id/stack-id/stack-name` tags on taggable resources.
-  Don't reproduce them — `ignoreChanges:["tags"]` on RestApi and Stage.
+  The program can't declare them (the `aws:` prefix is reserved), so ignore
+  just those keys on RestApi and Stage, with a comment saying why:
+  `ignoreChanges: ['tags["aws:cloudformation:logical-id"]',
+  'tags["aws:cloudformation:stack-id"]', 'tags["aws:cloudformation:stack-name"]']`.
+  Don't use `ignoreChanges: ["tags"]`: it also hides changes to the tags the
+  program does declare.
 - **Import-ID identifier order varies by type.** Resource/Method/Stage use
   `RestApiId|...` first; **Deployment is reversed** (`DeploymentId|RestApiId`).
   `resolve cfn --provider native` handles this.
@@ -122,7 +127,7 @@ Use aws-native for the whole family. Its zero-diff gauntlet:
   `timeoutInMillis:29000`; proxy methods also need `apiKeyRequired:false`. Stage
   needs `cacheClusterEnabled:false` plus methodSettings cache/throttling defaults.
   Authorizer needs `authType:"custom"` and `providerArns:[]`. (`patch-state` and
-  `aws-import-diff-fields.json` carry these.)
+  its built-in AWS field data carry these.)
 - **CORS preflight (CDK `DefaultCorsPreflightOptions`)** auto-adds OPTIONS methods
   and MOCK integrations with specific request/response templates on every
   resource. Pull the exact deployed templates (`aws apigateway get-integration` /
@@ -141,7 +146,7 @@ Use aws-native for the whole family. Its zero-diff gauntlet:
 - **Use the latest, non-`v2` S3 resources.** Prefer the plain resource names over
   the `V2`/`v2` variants: `aws.s3.Bucket` (`aws.s3.BucketV2` is **deprecated** —
   the SDK flags it "deprecated in favor of s3.Bucket") and `aws.s3.BucketObject`
-  (not `BucketObjectv2`). The tool's `aws-import-diff-fields.json` is keyed to
+  (not `BucketObjectv2`). The tool's built-in AWS field data is keyed to
   these (`aws:s3/bucket:Bucket`, `aws:s3/bucketObject:BucketObject`), so
   authoring the `v2` types would also miss `patch-state`'s not-read fields.
 - **Match the deployed bucket settings explicitly.** CDK's

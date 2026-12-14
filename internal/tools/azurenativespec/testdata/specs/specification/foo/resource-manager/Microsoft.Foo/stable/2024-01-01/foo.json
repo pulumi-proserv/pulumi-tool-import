@@ -1,0 +1,61 @@
+{
+  "swagger": "2.0",
+  "paths": {
+    "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.Foo/widgets/{widgetName}": {
+      "put": {
+        "operationId": "Widgets_CreateOrUpdate",
+        "parameters": [
+          {"$ref": "../../../../../common-types/v1/types.json#/parameters/ResourceGroupNameParameter"},
+          {"name": "widgetName", "in": "path", "required": true, "type": "string"},
+          {"$ref": "#/parameters/WidgetBody"}
+        ]
+      },
+      "get": {"operationId": "Widgets_Get", "parameters": []}
+    },
+    "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.Foo/widgets/{widgetName}/gadgets/{name}": {
+      "get": {"operationId": "Gadgets_Get", "parameters": []}
+    }
+  },
+  "x-ms-paths": {
+    "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.Foo/widgets/{widgetName}/gadgets/{name}?x=1": {
+      "put": {"operationId": "Gadgets_CreateOrUpdate", "parameters": [
+        {"name": "body", "in": "body", "schema": {"type": "object", "properties": {"size": {"type": "integer", "readOnly": true}}}}
+      ]}
+    }
+  },
+  "parameters": {
+    "WidgetBody": {"name": "widget", "in": "body", "required": true, "schema": {"$ref": "#/definitions/Widget"}}
+  },
+  "definitions": {
+    "Widget": {
+      "allOf": [{"$ref": "../../../../../common-types/v1/types.json#/definitions/TrackedResource"}],
+      "properties": {
+        "properties": {"$ref": "#/definitions/WidgetProperties", "x-ms-client-flatten": true},
+        "etag": {"type": "string", "readOnly": true}
+      }
+    },
+    "WidgetProperties": {
+      "properties": {
+        "provisioningState": {"type": "string", "readOnly": true},
+        "kind": {"type": "string", "x-ms-mutability": ["create", "read"]},
+        "hidden": {"type": "string", "x-ms-mutability": ["read"]},
+        "color": {"type": "string"},
+        "config": {"$ref": "#/definitions/Config"},
+        "items": {"type": "array", "items": {"$ref": "#/definitions/Config"}},
+        "names": {"type": "array", "items": {"type": "string", "readOnly": false}},
+        "labels": {"type": "object", "additionalProperties": {"$ref": "#/definitions/Inner"}},
+        "tagList": {"type": "array", "readOnly": true, "items": {"$ref": "#/definitions/Inner"}},
+        "parent": {"$ref": "#/definitions/Widget"}
+      }
+    },
+    "Config": {
+      "properties": {
+        "machineKey": {"$ref": "#/definitions/MachineKey", "readOnly": true},
+        "secretThing": {"type": "string", "x-ms-mutability": ["create", "update"]},
+        "inner": {"x-ms-client-flatten": true, "$ref": "#/definitions/Inner"}
+      }
+    },
+    "Inner": {"properties": {"depth": {"type": "integer", "readOnly": true}}},
+    "MachineKey": {"properties": {"validation": {"type": "string"}}}
+  }
+}

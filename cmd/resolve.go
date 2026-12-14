@@ -21,8 +21,10 @@ func newResolveCmd() *cobra.Command {
 		Use:   "resolve",
 		Short: "Fill a Pulumi import file from a Terraform (tf) or CloudFormation (cfn) digest",
 	}
+	addStrictFlag(cmd)
 	cmd.AddCommand(newResolveTfCmd())
 	cmd.AddCommand(newResolveCfnCmd())
+	cmd.AddCommand(newResolveImportFileCmd())
 	return cmd
 }
 

@@ -1,0 +1,35 @@
+{
+  "resources": [
+    {
+      "type": "aws:s3/bucket:Bucket",
+      "name": "matched-bucket",
+      "id": "matched"
+    },
+    {
+      "type": "aws:ec2/route:Route",
+      "name": "default",
+      "id": "rtb-1_0.0.0.0/0"
+    },
+    {
+      "type": "aws:ec2/route:Route",
+      "name": "default-v6",
+      "id": "rtb-1_0.0.0.0/0",
+      "version": "6.83.4"
+    },
+    {
+      "type": "aws:lambda/permission:Permission",
+      "name": "invoke",
+      "id": "my-function/AllowInvoke"
+    },
+    {
+      "type": "random:index/randomString:RandomString",
+      "name": "suffix",
+      "id": "abcd"
+    },
+    {
+      "type": "example:index:Component",
+      "name": "comp",
+      "component": true
+    }
+  ]
+}

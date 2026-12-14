@@ -231,3 +231,63 @@ same Pulumi organization.
 rm org-a/dev` deletes the file that `org-b/dev` also uses, silently dropping
 its config and its ESC environment. After removing a same-named stack, check
 `pulumi config env ls` and `pulumi config` before the next `up`.
+
+## Adopting existing resources
+
+**Prefer `@pulumi/azure` for components that import.** Terraform's diff rules
+apply at runtime in the bridged provider: schema defaults, Optional+Computed
+fields and azurerm's read code keep an imported resource quiet when the program
+leaves a field out. azure-native has none of that, so every field Azure returns
+and the program omits is a potential difference. pulumi-tool-import supports
+both: `resolve import-file` and `patch-state import-file` work on the bridged
+`azure` package too.
+
+Before choosing `@pulumi/azure`, check:
+
+- **Permissions.** Reading a web app calls `config/list` actions, which
+  Azure's built-in Reader role lacks, so import and refresh fail with a 403
+  for a read-only identity. Grant
+  `Microsoft.Web/sites/config/list/action` (and the slot equivalent). Set
+  `azure:resourceProviderRegistrations: none` where the identity can't
+  register resource providers.
+- **Defaults that differ from Azure's.** azurerm defaults basic-auth publishing
+  (`ftpPublishBasicAuthenticationEnabled`,
+  `webdeployPublishBasicAuthenticationEnabled`) to `true`; declare `false`, or
+  an `up` turns it on.
+- **Settings azurerm can't express.** The web app `kind`, service endpoint
+  `locations` and the private DNS zone config name have no inputs. Each
+  azurerm release also pins one API version per service, often older than
+  azure-native's default, so newer settings may be missing (for example
+  `outboundVnetRouting` on web apps, where azurerm offers
+  `vnetRouteAllEnabled`). If the component needs one of these, use
+  azure-native for that resource.
+- **What a quiet preview hides.** An Optional+Computed field the program
+  omits never shows a difference, so live settings in it stay unmanaged. For
+  resources built by hand, review the imported state for settings the
+  component should declare.
+
+To bring existing Azure resources under an `azure-native` component, write
+the component, generate an import skeleton with
+`pulumi preview --import-file import.json`, and run pulumi-tool-import:
+`resolve import-file` fills each ARM ID from the program's inputs and the
+provider metadata, and after `pulumi import`, `patch-state import-file`
+corrects the imported inputs against the program so the preview shows only
+real differences. Import copies the whole GET response into inputs; without
+this step the preview shows false updates and replacements (subnet
+`privateEndpointNetworkPolicies`, for example).
+
+What `patch-state import-file` can't settle, it reports, with a `fix:` where one
+program change would clear it. Make those changes in the component:
+
+- **Tags.** azure-native sends `tags` whole, so an `up` deletes any tag the
+  program leaves out, such as the `hidden-link: …` tags the portal adds to link
+  a web app to Application Insights. Declare them (for example through a
+  component input for extra tags).
+- **Create-only and path values.** Values such as a TDE or auditing policy name
+  (`Current`, `Default`) must match Azure's case exactly, or the resource is
+  replaced.
+- Use `ignoreChanges` only for a value the program can't declare, scoped to
+  that key and with a comment saying why: it hides what the component manages.
+
+Pass `--strict` to make resources the tool can't handle an error instead of an
+`UNSUPPORTED:` line.

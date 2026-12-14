@@ -1,0 +1,20 @@
+# Pairs every Terraform resource in testdata/azurerm with its entry in the
+# import skeleton pulumi generates from testdata/pulumi-azure-ts.
+#
+# random_password.sql is left unmapped: its state ID is "none" and it imports
+# by its value, so the program takes the password from the stack secret
+# "digest tf" sets and "resolve tf" reports it unmatched.
+resources:
+  "azurerm_resource_group.main": "main"
+  "azurerm_service_plan.app": "app_plan"
+  "azurerm_linux_web_app.app": "app"
+  "azurerm_mssql_server.sql": "sql"
+  "azurerm_mssql_database.db": "db"
+  "azurerm_private_endpoint.sql": "sql_endpoint"
+  "module.network.azurerm_virtual_network.this": "this"
+  "module.network.azurerm_network_security_group.endpoints": "endpoints_nsg"
+  "module.network.azurerm_subnet.endpoints": "endpoints"
+  "module.network.azurerm_subnet_network_security_group_association.endpoints": "endpoints_nsg_assoc"
+  "module.network.azurerm_private_dns_zone.sql": "sql_zone"
+  "module.network.azurerm_private_dns_zone_virtual_network_link.sql": "sql_zone_link"
+  "module.network.azurerm_private_dns_a_record.app": "app_record"

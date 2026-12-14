@@ -616,7 +616,7 @@ Consequently, on this mock:
 The last row is not documented anywhere else and matters: `GetSchemaFieldInfo`
 sets `HasDefault` from `schema.Default()` ([pkg/schema_fields.go:97](https://github.com/pulumi-proserv/pulumi-tool-import/blob/0c081c8e253a0932da742e1ec7d94c82606cf0ca/pkg/schema_fields.go#L97)), so
 **`HasDefault` is always false in production**. This is very likely why the
-curated `data/aws-import-diff-fields.json` exists: a schema-driven alternative
+curated AWS field data (now built in, `pkg/aws_fields_data.go`) exists: a schema-driven alternative
 cannot see defaults through the mock.
 
 Consumers of the mock:
@@ -638,8 +638,13 @@ the digest.
 
 ### 4. Curated data files
 
-`data/aws-import-diff-fields.json`, loaded by `LoadFieldsFile`
-([pkg/state_patcher.go:1952](https://github.com/pulumi-proserv/pulumi-tool-import/blob/0c081c8e253a0932da742e1ec7d94c82606cf0ca/pkg/state_patcher.go#L1952)), and `pkg/importsupport/fallback.json`. These
+The field data, and `pkg/importsupport/fallback.json`. At the commit this
+document is pinned to, the AWS field data was `data/aws-import-diff-fields.json`,
+loaded by `LoadFieldsFile`
+([pkg/state_patcher.go:1952](https://github.com/pulumi-proserv/pulumi-tool-import/blob/0c081c8e253a0932da742e1ec7d94c82606cf0ca/pkg/state_patcher.go#L1952)).
+It is now compiled into the binary (`pkg/aws_fields_data.go`, with the azure
+and azure-native data in generated `zz_*.go` files), and `--fields` loads a
+JSON file only to override it. These
 encode facts about provider *Go code* — `Default`, `Read` behaviour, `Importer`
 — that no schema exposes. `docs/aws-import-diff-fields.md` explains the
 categories; [docs/non-importable-resources.md:229-241](https://github.com/pulumi-proserv/pulumi-tool-import/blob/0c081c8e253a0932da742e1ec7d94c82606cf0ca/docs/non-importable-resources.md#L229-L241) explains why `Read`

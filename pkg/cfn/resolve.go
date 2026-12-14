@@ -19,7 +19,6 @@ import (
 	"strings"
 
 	"github.com/pulumi-proserv/pulumi-tool-import/pkg"
-	"github.com/pulumi-proserv/pulumi-tool-import/pkg/importid"
 )
 
 func suffix(name string) string {
@@ -69,21 +68,18 @@ func FillFromDigest(digest *StackDigest, importFile *pkg.ImportFile, mappings ma
 			res.Filled++
 			continue
 		}
-		if provider == "native" && r.NativeImportID != "" {
-			// aws-native entry types (aws-native:apigateway:*) aren't in the
-			// classic-keyed spec table — use the pre-resolved native composite ID.
-			entry.ID = r.NativeImportID
-		} else if id, handled, err := importid.Compose(entry.Type, provider, CfnGetter(r.Attributes)); handled && err != nil {
+		id, err := pkg.ResolveCFNImportID(entry.Type, provider, pkg.CFNImportSource{
+			NativeImportID: r.NativeImportID,
+			ImportID:       r.ImportID,
+			PhysicalID:     r.PhysicalID,
+			Get:            CfnGetter(r.Attributes),
+		})
+		if err != nil {
 			res.Warnings = append(res.Warnings, fmt.Sprintf("compose failed for %s (%s): %v", entry.Name, entry.Type, err))
 			res.Unmatched++
 			continue
-		} else if handled {
-			entry.ID = id
-		} else if r.ImportID != "" {
-			entry.ID = r.ImportID
-		} else {
-			entry.ID = r.PhysicalID
 		}
+		entry.ID = id
 		if entry.ID == "" {
 			res.Warnings = append(res.Warnings, fmt.Sprintf("empty import ID for %s", entry.Name))
 			res.Unmatched++

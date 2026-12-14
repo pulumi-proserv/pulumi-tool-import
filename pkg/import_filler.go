@@ -15,6 +15,7 @@
 package pkg
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"sort"
@@ -23,6 +24,7 @@ import (
 	"github.com/pulumi-proserv/pulumi-tool-import/importids/catalog"
 	"github.com/pulumi-proserv/pulumi-tool-import/internal/tfaddr"
 	"github.com/pulumi-proserv/pulumi-tool-import/pkg/importid"
+	"github.com/pulumi-proserv/pulumi-tool-import/pkg/providers"
 )
 
 // ImportEntry represents a single resource in a Pulumi import file.
@@ -175,6 +177,10 @@ func FillImportFile(digest *ModuleMap, importFile *ImportFile, moduleMappings, r
 		}
 		if entry.ID != "<PLACEHOLDER>" {
 			continue // already filled
+		}
+		if tfType := leafType(extractTypeFromURN(tfRes.TranslatedURN)); tfType != "" && tfType != entry.Type {
+			result.Warnings = append(result.Warnings,
+				fmt.Sprintf("resource mapping pairs %q (%s) with %q of type %s", tfAddr, tfType, pulumiName, entry.Type))
 		}
 		state.assign(entry, tfRes)
 	}
@@ -408,6 +414,30 @@ func matchChildren(tfResources []ModuleResource, importEntries []*ImportEntry, s
 	return warnings
 }
 
+// sharedStateIDOfType returns the one resource among those sharing a state ID
+// whose translated Pulumi type is pulumiType, or nil if none or several are.
+func sharedStateIDOfType(shared []*ModuleResource, pulumiType string) *ModuleResource {
+	var match *ModuleResource
+	for _, r := range shared {
+		if leafType(extractTypeFromURN(r.TranslatedURN)) != pulumiType {
+			continue
+		}
+		if match != nil {
+			return nil
+		}
+		match = r
+	}
+	return match
+}
+
+// leafType drops a URN type's parent qualification ("Comp$aws:x:Y" -> "aws:x:Y").
+func leafType(urnType string) string {
+	if i := strings.LastIndex(urnType, "$"); i >= 0 {
+		return urnType[i+1:]
+	}
+	return urnType
+}
+
 // extractTypeFromURN extracts the Pulumi type token from a URN string.
 // URN format: urn:pulumi:stack::project::type::name
 // If the string is not a valid URN (e.g., a raw TF address fallback), it returns "".
@@ -481,6 +511,9 @@ type TranslateResult struct {
 	// template or composer. A matched state ID alone is not proof of importability.
 	Unverified int
 	Notes      []string
+	// Unsupported has one line per entry whose provider does not compose
+	// import IDs from Terraform state; those IDs are left as they are.
+	Unsupported []string `json:",omitempty"`
 }
 
 // TranslateImportIDs selects catalogs from destination pins and reports unresolved IDs.
@@ -496,30 +529,7 @@ func TranslateImportIDs(importFile *ImportFile, digest *ModuleMap) int {
 // otherwise it uses the digest's resolved Pulumi AWS pin. Missing/unsupported
 // pins produce a diagnostic and leave IDs untouched, without cross-major fallback.
 func TranslateImportIDsForProviders(importFile *ImportFile, digest *ModuleMap, override *importid.Formats) TranslateResult {
-	catalogs := map[string]*catalog.Catalog{}
-	return translateImportIDs(importFile, digest, func(entry *ImportEntry) (*catalog.Catalog, string, error) {
-		if !strings.HasPrefix(entry.Type, "aws:") {
-			return nil, "", nil
-		}
-		version := entry.Version
-		if version == "" {
-			var err error
-			version, err = importid.AWSVersion(digest.Providers)
-			if err != nil {
-				return nil, "", err
-			}
-		}
-		c := catalogs[version]
-		if c == nil {
-			var err error
-			c, err = importid.ForAWSVersion(version, override)
-			if err != nil {
-				return nil, "", err
-			}
-			catalogs[version] = c
-		}
-		return c, importid.VersionWarning(version, c), nil
-	})
+	return translateImportIDsWithRegistry(importFile, digest, newRegistry(bridgedOptions{importIDOverride: override}))
 }
 
 // TranslateImportIDsWith rewrites each import-file entry's ID for Terraform
@@ -528,26 +538,29 @@ func TranslateImportIDsForProviders(importFile *ImportFile, digest *ModuleMap, o
 // composer, or leave the ID alone with a note quoting the
 // documented form. Types absent from the table keep the state ID.
 func TranslateImportIDsWith(importFile *ImportFile, digest *ModuleMap, c *catalog.Catalog) TranslateResult {
-	return translateImportIDs(importFile, digest, func(*ImportEntry) (*catalog.Catalog, string, error) { return c, "", nil })
+	return translateImportIDsWithRegistry(importFile, digest, newRegistry(bridgedOptions{fixedCatalog: c}))
 }
 
-func translateImportIDs(importFile *ImportFile, digest *ModuleMap, selectCatalog func(*ImportEntry) (*catalog.Catalog, string, error)) TranslateResult {
+func translateImportIDsWithRegistry(importFile *ImportFile, digest *ModuleMap, reg *providers.Registry) TranslateResult {
+	ctx := context.Background()
 	// A state ID that belongs to more than one managed resource cannot pick
 	// out the attributes to compose from: the import entry names the ID and
 	// nothing else. Whichever resource happened to be indexed last would
 	// otherwise compose a confident, unverifiable import ID, so record the
 	// collisions and leave those entries alone.
+	// The entry's Pulumi type still separates resources of different types
+	// (an azurerm subnet and its NSG association share the subnet's ID).
 	tfByID := map[string]*ModuleResource{}
-	ambiguous := map[string][]string{}
+	ambiguous := map[string][]*ModuleResource{}
 	index := func(r *ModuleResource) {
 		if r.Mode != "managed" || r.ImportID == "" {
 			return
 		}
 		if prev, seen := tfByID[r.ImportID]; seen {
 			if len(ambiguous[r.ImportID]) == 0 {
-				ambiguous[r.ImportID] = []string{prev.TerraformAddress}
+				ambiguous[r.ImportID] = []*ModuleResource{prev}
 			}
-			ambiguous[r.ImportID] = append(ambiguous[r.ImportID], r.TerraformAddress)
+			ambiguous[r.ImportID] = append(ambiguous[r.ImportID], r)
 			return
 		}
 		tfByID[r.ImportID] = r
@@ -574,70 +587,88 @@ func translateImportIDs(importFile *ImportFile, digest *ModuleMap, selectCatalog
 			noted[message] = true
 		}
 	}
+	// One provider per (package, version), as the catalog cache did; an Open
+	// error is remembered so it is reported, not retried, per entry.
+	type openKey struct{ pkg, version string }
+	type opened struct {
+		resolver providers.ImportIDResolver
+		err      error
+	}
+	openedProviders := map[openKey]opened{}
+	label := func(entry *ImportEntry) string {
+		if l, ok := reg.Lookup(entry.Type).(interface{ Label() string }); ok {
+			return l.Label()
+		}
+		return reg.Lookup(entry.Type).Package()
+	}
+	openImportIDResolver := func(entry *ImportEntry) (providers.ImportIDResolver, error) {
+		strategy := reg.Lookup(entry.Type)
+		key := openKey{strategy.Package(), entry.Version}
+		if o, ok := openedProviders[key]; ok {
+			return o.resolver, o.err
+		}
+		var o opened
+		provider, err := strategy.Open(ctx, providers.OpenRequest{Version: entry.Version, Providers: digest.Providers})
+		if err != nil {
+			o.err = err
+		} else {
+			o.resolver = provider.ImportIDs()
+			if w, ok := provider.(interface{ OpenWarning() string }); ok {
+				note(w.OpenWarning())
+			}
+		}
+		openedProviders[key] = o
+		return o.resolver, o.err
+	}
 	for i := range importFile.Resources {
 		entry := &importFile.Resources[i]
 		if entry.Component || entry.ID == "" || entry.ID == "<PLACEHOLDER>" {
 			continue
 		}
 		res.Unverified++
-		c, warning, err := selectCatalog(entry)
+		if s := reg.Lookup(entry.Type); !providers.Accepts(s, providers.SourceTF) {
+			res.Unsupported = append(res.Unsupported, fmt.Sprintf(
+				"%s %s: %s import IDs are not composed %s; the ID is left as is",
+				entry.Type, entry.Name, s.Package(), providers.DescribeSource(providers.SourceTF)))
+			continue
+		}
+		resolver, err := openImportIDResolver(entry)
 		if err != nil {
-			note("AWS import IDs not composed: " + err.Error())
+			note(label(entry) + " import IDs not composed: " + err.Error())
 			continue
 		}
-		note(warning)
-		if c == nil {
-			continue
-		}
-		if addrs := ambiguous[entry.ID]; len(addrs) > 0 {
-			if !noted[entry.ID] {
-				noted[entry.ID] = true
-				sorted := append([]string(nil), addrs...)
-				sort.Strings(sorted)
-				res.Notes = append(res.Notes, fmt.Sprintf("%s: share state ID %q; import ID left unresolved — set it by hand",
-					strings.Join(sorted, ", "), entry.ID))
-			}
+		if resolver == nil {
 			continue
 		}
 		tf := tfByID[entry.ID]
+		if shared := ambiguous[entry.ID]; len(shared) > 0 {
+			tf = sharedStateIDOfType(shared, entry.Type)
+			if tf == nil {
+				if !noted[entry.ID] {
+					noted[entry.ID] = true
+					addrs := make([]string, 0, len(shared))
+					for _, r := range shared {
+						addrs = append(addrs, r.TerraformAddress)
+					}
+					sort.Strings(addrs)
+					res.Notes = append(res.Notes, fmt.Sprintf("%s: share state ID %q; import ID left unresolved — set it by hand",
+						strings.Join(addrs, ", "), entry.ID))
+				}
+				continue
+			}
+		}
 		if tf == nil {
 			continue
 		}
-		typ := tfaddr.ResourceType(tf.TerraformAddress)
-		format, ok := c.Formats.Types[typ]
+		composed, ok, err := resolver.ImportID(ctx, providers.Match{Name: entry.Name, Type: entry.Type, Source: TFSource{Resource: tf}})
+		if err != nil {
+			res.Notes = append(res.Notes, importIDNote(err))
+			continue
+		}
 		if !ok {
 			continue
 		}
-
-		var newID string
-		switch {
-		case format.Template != "":
-			id, err := importid.Expand(format.Template, tf.Attributes, tf.ImportID)
-			if err != nil {
-				res.Notes = append(res.Notes, fmt.Sprintf("%s: cannot compose import ID %q: %v",
-					tf.TerraformAddress, format.Template, err))
-				continue
-			}
-			newID = id
-		case c.Composers[typ] != nil:
-			id, ok := c.Composers[typ](tf.Attributes, tf.ImportID)
-			if !ok {
-				res.Notes = append(res.Notes, fmt.Sprintf("%s: cannot compose import ID from state attributes; documented form: %s",
-					tf.TerraformAddress, format.Docs))
-				continue
-			}
-			newID = id
-		default:
-			// A docs-only entry is a review candidate — the docs show a
-			// composite example and no import test was found — not evidence
-			// that this resource's state ID is wrong. Warning about every one
-			// of them buries the notes that were proven by a test.
-			if !format.DocsOnly() {
-				res.Notes = append(res.Notes, fmt.Sprintf("%s: import ID must be composed by hand; documented form: %s",
-					tf.TerraformAddress, format.Docs))
-			}
-			continue
-		}
+		newID := composed.ID
 
 		if newID != "" {
 			res.Unverified--

@@ -1,0 +1,4 @@
+{
+  "bucket": {"mode": "managed", "terraformAddress": "MatchedBucket", "importId": "matched", "attributes": {"bucket": "matched", "forceDestroy": true}},
+  "secret": {"mode": "managed", "terraformAddress": "MySecret", "importId": "arn:aws:secretsmanager:us-east-1:123456789012:secret:my-secret", "attributes": {"name": "my-secret", "recoveryWindowInDays": 7}}
+}
