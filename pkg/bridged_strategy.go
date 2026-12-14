@@ -89,14 +89,23 @@ func newBridgedStrategy(pkgName string, opts bridgedOptions) providers.Strategy 
 
 func (s *bridgedStrategy) Package() string { return s.pkg }
 
-// Accepts: bridged packages work from Terraform and CloudFormation sources.
+// Accepts: bridged packages work from Terraform and CloudFormation sources,
+// and patch-state also works from an import file, with the program's inputs
+// as the values Read never returns. Import IDs still need Terraform or
+// CloudFormation.
 func (s *bridgedStrategy) Accepts(kind string) bool {
-	return kind == providers.SourceTF || kind == providers.SourceCFN || kind == providers.SourceCFNImport
+	switch kind {
+	case providers.SourceTF, providers.SourceCFN, providers.SourceCFNImport:
+		return true
+	case providers.SourceImportFile:
+		return s.opts.patch != nil
+	}
+	return false
 }
 
 func (s *bridgedStrategy) Open(_ context.Context, req providers.OpenRequest) (providers.Provider, error) {
 	if s.opts.patch != nil {
-		return &bridgedProvider{patch: s.opts.patch}, nil
+		return &bridgedProvider{patch: s.opts.patch, patchVersion: req.Version}, nil
 	}
 	if s.opts.cfnProvider != "" {
 		return &bridgedProvider{cfnProvider: s.opts.cfnProvider}, nil
@@ -143,6 +152,9 @@ type bridgedProvider struct {
 	warning     string
 	cfnProvider string
 	patch       *bridgedPatchOptions
+	// patchVersion is the resource's provider version from the state, when
+	// the patch engine knows it.
+	patchVersion string
 }
 
 func (p *bridgedProvider) ImportIDs() providers.ImportIDResolver         { return p }
@@ -152,7 +164,7 @@ func (p *bridgedProvider) Patcher() providers.StatePatcher {
 	if p.patch == nil {
 		return nil
 	}
-	return bridgedPatcher{opts: p.patch}
+	return bridgedPatcher{opts: p.patch, version: p.patchVersion}
 }
 
 // OpenWarning is reported once per opened provider, before any entry is
