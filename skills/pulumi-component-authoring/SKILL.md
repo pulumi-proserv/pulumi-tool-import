@@ -23,6 +23,15 @@ covers `"global"` locations, v3 module locations that differ from the obvious
 guess, the inline-vs-standalone subnet trap, and the private endpoint + DNS
 pattern.
 
+**Choosing an Azure provider.** If the component will adopt existing Azure
+resources through import, author it with `@pulumi/azure` (the bridged azurerm
+provider) rather than `@pulumi/azure-native`. Its import is much cleaner: on
+the same live resources, a fresh pulumi-azure import previewed 10 differing
+fields and no replacements, against 186 fields and 2 replacements for
+azure-native, and reached a clean preview with 3 program edits.
+`references/azure-native.md` ("Adopting existing resources") lists what to
+check before choosing, and when azure-native is still the right call.
+
 ### Create vs pass-through for supporting resources
 
 For each supporting resource (security groups, IAM roles, key pairs, …), decide

@@ -234,6 +234,35 @@ its config and its ESC environment. After removing a same-named stack, check
 
 ## Adopting existing resources
 
+**Prefer `@pulumi/azure` for components that import.** Terraform's diff rules
+apply at runtime in the bridged provider: schema defaults, Optional+Computed
+fields and azurerm's read code keep an imported resource quiet when the program
+leaves a field out. azure-native has none of that, so every field Azure returns
+and the program omits is a potential difference. pulumi-tool-import supports
+both: `resolve import-file` and `patch-state import-file` work on the bridged
+`azure` package too.
+
+Before choosing `@pulumi/azure`, check:
+
+- **Permissions.** Reading a web app calls `config/list` actions, which the
+  Reader role lacks, so import and refresh fail with a 403 under Reader. Grant
+  `Microsoft.Web/sites/config/list/action` (and the slot equivalent). Set
+  `azure:resourceProviderRegistrations: none` where the identity can't
+  register resource providers.
+- **Defaults that differ from Azure's.** azurerm defaults basic-auth publishing
+  (`ftpPublishBasicAuthenticationEnabled`,
+  `webdeployPublishBasicAuthenticationEnabled`) to `true`; declare `false`, or
+  an `up` turns it on.
+- **Settings azurerm can't express.** The web app `kind`, service endpoint
+  `locations` and the private DNS zone config name have no inputs, and azurerm
+  pins older API versions (web 2023-12-01, so `vnetRouteAllEnabled` rather
+  than `outboundVnetRouting`). If the component needs one of these, use
+  azure-native for that resource.
+- **What a quiet preview hides.** An Optional+Computed field the program
+  omits never shows a difference, so live settings in it stay unmanaged. For
+  resources built by hand, review the imported state for settings the
+  component should declare.
+
 To bring existing Azure resources under an `azure-native` component, write
 the component, generate an import skeleton with
 `pulumi preview --import-file import.json`, and run pulumi-tool-import:
