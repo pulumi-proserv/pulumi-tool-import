@@ -236,8 +236,9 @@ jobs:
           JOB_TOTAL: ${{ strategy.job-total }}
         run: |
           if [ "$PART" = other ]; then
-            # The mocked-AWS test runs in the Test workflow.
-            make test-e2e E2E_SKIP='TestNonImportableStateInjection|TestComposedImportIDsAgainstMockedAWS'
+            # The mocked-AWS test runs in the Test workflow, and the Azure
+            # test in the Azure E2E workflow.
+            make test-e2e E2E_SKIP='TestNonImportableStateInjection|TestComposedImportIDsAgainstMockedAWS|TestAzurermBridgedImport'
           else
             # Every matrix entry but "other" is a shard.
             export E2E_SHARD="$PART" E2E_SHARD_TOTAL=$((JOB_TOTAL - 1))
