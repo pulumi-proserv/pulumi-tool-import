@@ -90,10 +90,15 @@ Use aws-native for the whole family. Its zero-diff gauntlet:
   unknown → forced replace, cascading down the tree. Fix: make the RestApi a
   strict no-op — set every default it populates (`apiKeySourceType`,
   `disableExecuteApiEndpoint`, `endpointConfiguration`, `securityPolicy`) plus
-  `ignoreChanges:["tags"]`.
+  `ignoreChanges` on the CFN-injected tag keys only (next item).
 - **CFN-injected tags.** Cloud Control import reads
   `aws:cloudformation:logical-id/stack-id/stack-name` tags on taggable resources.
-  Don't reproduce them — `ignoreChanges:["tags"]` on RestApi and Stage.
+  The program can't declare them (the `aws:` prefix is reserved), so ignore
+  just those keys on RestApi and Stage, with a comment saying why:
+  `ignoreChanges: ['tags["aws:cloudformation:logical-id"]',
+  'tags["aws:cloudformation:stack-id"]', 'tags["aws:cloudformation:stack-name"]']`.
+  Don't use `ignoreChanges: ["tags"]`: it also hides changes to the tags the
+  program does declare.
 - **Import-ID identifier order varies by type.** Resource/Method/Stage use
   `RestApiId|...` first; **Deployment is reversed** (`DeploymentId|RestApiId`).
   `resolve cfn --provider native` handles this.

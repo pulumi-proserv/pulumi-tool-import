@@ -186,7 +186,8 @@ pulumi plugin run import -- resolve cfn \
   and run `resolve cfn --provider native`. It emits native identifiers, including
   the **reversed** `AWS::ApiGateway::Deployment` order
   (`DeploymentId|RestApiId`). Tame the aws-native cascade (make the RestApi a
-  strict no-op: set every default it populates, plus `ignoreChanges:["tags"]`) and
+  strict no-op: set every default it populates, plus `ignoreChanges` on only the
+  reserved `aws:cloudformation:*` tag keys, which the program can't declare) and
   set the provider-populated integration defaults.
 - Validate the import file with the tool's `import --dry-run`, then inspect the
   actual import summary. Imports can partially succeed; the tool reads state to
