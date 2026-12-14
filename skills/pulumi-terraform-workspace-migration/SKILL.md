@@ -346,9 +346,17 @@ package: `resolve tf` uses the `importids/azure/v6` catalog, and
 Terraform state can't feed `azure-native`, `aws-native` or any other native
 package: `resolve` and `patch-state` print an `UNSUPPORTED:` line for each such
 resource and leave it alone. Pass `--strict` to make that an error. For
-`azure-native` targets, use `resolve import-file` and `patch-state
-import-file`; the tool's `docs/support-matrix.md` lists what each package
-supports.
+`azure-native` targets, and for resources built outside Terraform (for example
+in the Azure portal) on the bridged `azure` package, use `resolve import-file`
+and `patch-state import-file`; the tool's `docs/support-matrix.md` lists what
+each package supports.
+
+**Fix reported differences in the program.** When `patch-state` reports a
+difference with a `fix:` (and lists it under "Program changes"), declare that
+value in the program. Use `ignoreChanges` only for a value the program can't
+declare, scoped to that key and with a comment saying why: it hides what the
+program manages. A map such as `tags` is sent whole on update, so an `up`
+deletes any key the program leaves out.
 
 Eliminating the diffs that survive import with `patch-state` (including falsy
 default suppression and how to tell that a field simply needs adding to the

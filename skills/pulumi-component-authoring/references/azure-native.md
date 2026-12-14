@@ -243,3 +243,19 @@ corrects the imported inputs against the program so the preview shows only
 real differences. Import copies the whole GET response into inputs; without
 this step the preview shows false updates and replacements (subnet
 `privateEndpointNetworkPolicies`, for example).
+
+What `patch-state import-file` can't settle, it reports, with a `fix:` where one
+program change would clear it. Make those changes in the component:
+
+- **Tags.** azure-native sends `tags` whole, so an `up` deletes any tag the
+  program leaves out, such as the `hidden-link: …` tags the portal adds to link
+  a web app to Application Insights. Declare them (for example through a
+  component input for extra tags).
+- **Create-only and path values.** Values such as a TDE or auditing policy name
+  (`Current`, `Default`) must match Azure's case exactly, or the resource is
+  replaced.
+- Use `ignoreChanges` only for a value the program can't declare, scoped to
+  that key and with a comment saying why: it hides what the component manages.
+
+Pass `--strict` to make resources the tool can't handle an error instead of an
+`UNSUPPORTED:` line.
