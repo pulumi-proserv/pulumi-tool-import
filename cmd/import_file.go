@@ -124,7 +124,9 @@ inputs from "pulumi preview --json" and correct its stored inputs:
           replace, and fields the spec marks create-only; these stay in
           state for preview to show. Where one program change clears a
           difference by matching Azure, it is printed as "fix:" and listed
-          again under "Program changes".
+          again under "Program changes". Prefer those program changes to
+          ignoreChanges, which hides what the program manages; keep
+          ignoreChanges for values the program cannot declare.
 
 Outputs are never changed. Component resources get the program inputs that
 import does not record.
@@ -231,6 +233,8 @@ func printProgramFixes(w io.Writer, r *pkg.PatchStateResult) {
 		return
 	}
 	fmt.Fprintf(w, "\nProgram changes (%d):\n", n)
+	fmt.Fprintln(w, "  Declare these values in the program. Use ignoreChanges only for a value the")
+	fmt.Fprintln(w, "  program cannot declare, with a comment saying why.")
 	for _, rc := range r.Resources {
 		header := false
 		for _, d := range rc.Differences {

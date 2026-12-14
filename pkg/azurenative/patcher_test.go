@@ -112,7 +112,7 @@ func TestCompare_VirtualNetwork(t *testing.T) {
 	diffs := diffPaths(c.Differences)
 	require.Len(t, diffs, 2, "%+v", c.Differences)
 	assert.Equal(t, "unverified", diffs["encryption"].Why)
-	assert.Equal(t, "map replaced as whole", diffs["tags"].Why)
+	assert.Equal(t, "map replaced as whole: an up removes keys the program does not declare", diffs["tags"].Why)
 	assert.Equal(t, obj{"env": "test"}, diffs["tags"].Program)
 }
 
@@ -124,7 +124,7 @@ func TestCompare_TagsAlwaysReportedEvenWhenFieldDataSaysOmitSafe(t *testing.T) {
 		obj{"tags": obj{"a": "b"}}, obj{}, obj{})
 	assert.Empty(t, c.Drops)
 	require.Len(t, c.Differences, 1)
-	assert.Equal(t, "map replaced as whole", c.Differences[0].Why)
+	assert.Equal(t, "map replaced as whole: an up removes keys the program does not declare", c.Differences[0].Why)
 }
 
 func TestCompare_NestedOmitSafeFromFieldData(t *testing.T) {
@@ -474,7 +474,7 @@ func TestCompare_FixForTagsTheProgramLacks(t *testing.T) {
 		obj{"tags": obj{"env": "test", "hidden-link: /x": "/subscriptions/s/c", "owner": "a"}}, obj{},
 		obj{"tags": obj{"env": "test", "owner": "b"}})
 	d := diffPaths(c.Differences)["tags"]
-	assert.Equal(t, "map replaced as whole", d.Why)
+	assert.Equal(t, "map replaced as whole: an up removes keys the program does not declare", d.Why)
 	assert.Equal(t, `add tags["hidden-link: /x"] = "/subscriptions/s/c"; set tags["owner"] = "a" in the program to match Azure`, d.Fix)
 
 	c = compare(t, nil, "azure-native:web:WebApp", obj{"tags": obj{"env": "test"}}, obj{}, obj{})

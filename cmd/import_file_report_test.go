@@ -33,7 +33,7 @@ func TestPrintCorrections_ListsProgramFixes(t *testing.T) {
 	var buf bytes.Buffer
 	printCorrections(&buf, &pkg.PatchStateResult{Resources: []pkg.ResourceCorrections{
 		{URN: "urn:a", Differences: []providers.Difference{
-			{Path: "tags", Why: "map replaced as whole", Fix: `add tags["k"] = "v" in the program to match Azure`},
+			{Path: "tags", Why: "map replaced as whole: an up removes keys the program does not declare", Fix: `add tags["k"] = "v" in the program to match Azure`},
 			{Path: "phpVersion", Why: "unverified"},
 		}},
 		{URN: "urn:b", Differences: []providers.Difference{
@@ -43,7 +43,7 @@ func TestPrintCorrections_ListsProgramFixes(t *testing.T) {
 	assert.Equal(t, `Patched:   0
 No data:   0
 urn:a
-  report  tags: map replaced as whole
+  report  tags: map replaced as whole: an up removes keys the program does not declare
           fix: add tags["k"] = "v" in the program to match Azure
   report  phpVersion: unverified
 urn:b
@@ -51,6 +51,8 @@ urn:b
           fix: set reserved = false in the program to match Azure
 
 Program changes (2):
+  Declare these values in the program. Use ignoreChanges only for a value the
+  program cannot declare, with a comment saying why.
   urn:a
     add tags["k"] = "v" in the program to match Azure
   urn:b

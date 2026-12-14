@@ -517,7 +517,12 @@ imported resource with the program's checked inputs from
   it again under "Program changes" at the end. That covers missing tag
   keys, create-only values, and fields that field data says Azure changes
   when omitted. Unverified fields and imported array elements get no fix,
-  because nothing shows they need one.
+  because nothing shows they need one. A map such as `tags` is sent whole,
+  so an `up` deletes any key the program leaves out, for example the
+  `hidden-link` tags the Azure portal adds. Declare those keys in the
+  program. Keep `ignoreChanges` as a last resort for values the program
+  can't declare, with a comment saying why: it hides what the program
+  manages.
 
 Object arrays are compared element by element. Elements pair by `name`, else
 `id`, else position, and the report names them that way:

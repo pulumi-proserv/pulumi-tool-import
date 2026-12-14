@@ -138,7 +138,7 @@ func (w walker) object(prefix string, props map[string]*Property, in, prog, out 
 			if prop.IsMap() {
 				if !mapKeepsKeys(pv, iv) {
 					w.c.Differences = append(w.c.Differences, providers.Difference{Path: path, Imported: iv, Program: pv,
-						Why: "map replaced as whole", Fix: mapFix(path, pv, iv)})
+						Why: whyMapReplaced, Fix: mapFix(path, pv, iv)})
 				}
 				continue
 			}
@@ -305,7 +305,7 @@ func (w walker) importOnly(path string, prop *Property, iv interface{}, maintain
 	entry, hasEntry := w.fields.Lookup(w.typ, w.api, path)
 	switch {
 	case prop.IsMap():
-		w.c.Differences = append(w.c.Differences, providers.Difference{Path: path, Imported: iv, Why: "map replaced as whole",
+		w.c.Differences = append(w.c.Differences, providers.Difference{Path: path, Imported: iv, Why: whyMapReplaced,
 			Fix: setFix(path, iv)})
 	case maintained || (prop != nil && prop.MaintainSubResourceIfUnset):
 		w.c.Drops = append(w.c.Drops, providers.FieldChange{Path: path, Value: iv,
@@ -735,6 +735,11 @@ func formatValues(values []interface{}) string {
 }
 
 // setFix asks the program to declare the value Azure holds.
+// whyMapReplaced explains a map difference: azure-native PUTs a map such as
+// tags whole, so keys only Azure holds are deleted by the next up. Editing
+// state would hide that, so the program must declare them.
+const whyMapReplaced = "map replaced as whole: an up removes keys the program does not declare"
+
 func setFix(path string, v interface{}) string {
 	return fmt.Sprintf("set %s = %s in the program to match Azure", path, compact(v))
 }
