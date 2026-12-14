@@ -23,6 +23,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/pulumi-proserv/pulumi-tool-import/pkg"
+	"github.com/pulumi-proserv/pulumi-tool-import/pkg/azurenative"
 )
 
 func readPreview(path string) (*pkg.PreviewDigest, error) {
@@ -108,7 +109,7 @@ azure-native plugin for --azure-native-version and cached.
 }
 
 func newPatchStateImportFileCmd() *cobra.Command {
-	var statePath, previewPath, fieldsPath, specFieldsPath, outPath, reportPath string
+	var statePath, previewPath, fieldsPath, specFieldsPath, azurermFieldsPath, outPath, reportPath string
 	var dryRun bool
 	cmd := &cobra.Command{
 		Use:   "import-file",
@@ -135,7 +136,8 @@ import does not record.
   pulumi preview --json > preview.json
   pulumi-tool-import patch-state import-file --state state.json \
     --preview-json preview.json --fields data/azure-native-import-diff-fields.json \
-    --spec-fields data/azure-native-spec-fields.json -o patched.json
+    --spec-fields data/azure-native-spec-fields.json \
+    --azurerm-fields data/azure-native-azurerm-fields.json -o patched.json
   pulumi stack import --file patched.json && pulumi preview`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			stateData, err := os.ReadFile(statePath)
@@ -149,6 +151,11 @@ import does not record.
 			s, err := pkg.NewAzureNativeStrategy(fieldsPath, specFieldsPath, "")
 			if err != nil {
 				return err
+			}
+			if azurermFieldsPath != "" {
+				if s.Azurerm, err = azurenative.LoadAzurermFields(azurermFieldsPath); err != nil {
+					return err
+				}
 			}
 			out, result, err := pkg.PatchStateFromPreview(stateData, preview, pkg.NewImportFileRegistry(s))
 			if err != nil {
@@ -178,6 +185,9 @@ import does not record.
 	cmd.Flags().StringVar(&fieldsPath, "fields", "", "Optional azure-native-import-diff-fields.json")
 	cmd.Flags().StringVar(&specFieldsPath, "spec-fields", "",
 		"Optional azure-native-spec-fields.json (REST API spec classes, used where the API version matches)")
+	cmd.Flags().StringVar(&azurermFieldsPath, "azurerm-fields", "",
+		"Optional azure-native-azurerm-fields.json: label unverified import-only fields that a "+
+			"pulumi-azure import would not record (used where the API version matches; never drops)")
 	cmd.Flags().StringVarP(&outPath, "out", "o", "", "Output path for the patched state")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "Print the report without writing state")
 	cmd.Flags().StringVar(&reportPath, "report-json", "",
