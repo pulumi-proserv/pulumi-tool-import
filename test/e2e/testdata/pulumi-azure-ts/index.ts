@@ -12,7 +12,6 @@ import * as azure from "@pulumi/azure";
 const e2eConfig = new pulumi.Config("e2e");
 const runId = e2eConfig.require("runId");
 const location = e2eConfig.get("location") ?? "eastus";
-const sqlLocation = e2eConfig.get("sqlLocation") ?? "westus2";
 
 const tags = {
     purpose: "pulumi-tool-import-e2e",
@@ -65,14 +64,14 @@ new azure.network.SubnetNetworkSecurityGroupAssociation("endpoints_nsg_assoc", {
     networkSecurityGroupId: nsg.id,
 });
 
-const zone = new azure.privatedns.Zone("sql_zone", {
-    name: "privatelink.database.windows.net",
+const zone = new azure.privatedns.Zone("blob_zone", {
+    name: "privatelink.blob.core.windows.net",
     resourceGroupName: main.name,
     tags: tags,
 });
 
-new azure.privatedns.ZoneVirtualNetworkLink("sql_zone_link", {
-    name: "pti-e2e-sql-link",
+new azure.privatedns.ZoneVirtualNetworkLink("blob_zone_link", {
+    name: "pti-e2e-blob-link",
     resourceGroupName: main.name,
     privateDnsZoneName: zone.name,
     virtualNetworkId: vnet.id,
@@ -117,45 +116,57 @@ new azure.appservice.LinuxWebApp("app", {
     tags: tags,
 });
 
-// SQL. Terraform's random_password has state ID "none" and imports by its
-// value, so it is not migrated: the password comes from the stack secret
-// "digest tf" sets from Terraform state.
-const password = new pulumi.Config().requireSecret("sql_administrator_login_password");
+// A secret Azure never returns: container group secure environment
+// variables are write-only. Terraform's random_password has state ID "none"
+// and imports by its value, so it is not migrated: the value comes from the
+// stack secret "digest tf" sets from Terraform state.
+const apiKey = new pulumi.Config().requireSecret("worker_container_0_secure_environment_variables_API_KEY");
 
-const sql = new azure.mssql.Server("sql", {
-    name: `pti-e2e-sql-${runId}-${sqlLocation}`,
+new azure.containerservice.Group("worker", {
+    name: "pti-e2e-worker",
     resourceGroupName: main.name,
-    location: sqlLocation,
-    version: "12.0",
-    administratorLogin: "ptiadmin",
-    administratorLoginPassword: password,
-    minimumTlsVersion: "1.2",
+    location: main.location,
+    osType: "Linux",
+    ipAddressType: "None",
+    restartPolicy: "Never",
+    containers: [{
+        name: "worker",
+        image: "mcr.microsoft.com/azuredocs/aci-helloworld:latest",
+        cpu: 0.5,
+        memory: 0.5,
+        environmentVariables: {
+            MODE: "e2e",
+        },
+        secureEnvironmentVariables: {
+            API_KEY: apiKey,
+        },
+    }],
+    tags: tags,
+});
+
+// Storage account: the private endpoint target.
+const storageName = `ptie2e${runId.toLowerCase().replace(/[^a-z0-9]/g, "")}`.substring(0, 24);
+
+const data = new azure.storage.Account("data", {
+    name: storageName,
+    resourceGroupName: main.name,
+    location: main.location,
+    accountTier: "Standard",
+    accountReplicationType: "LRS",
+    minTlsVersion: "TLS1_2",
     publicNetworkAccessEnabled: false,
     tags: tags,
 });
 
-new azure.mssql.Database("db", {
-    name: "pti-e2e-db",
-    serverId: sql.id,
-    skuName: "Basic",
-    maxSizeGb: 2,
-    storageAccountType: "Local",
-    transparentDataEncryptionEnabled: true,
-    shortTermRetentionPolicy: {
-        retentionDays: 7,
-    },
-    tags: tags,
-});
-
-new azure.privatelink.Endpoint("sql_endpoint", {
-    name: "pti-e2e-sql-pe",
+new azure.privatelink.Endpoint("data_endpoint", {
+    name: "pti-e2e-blob-pe",
     resourceGroupName: main.name,
     location: main.location,
     subnetId: subnet.id,
     privateServiceConnection: {
-        name: "sql",
-        privateConnectionResourceId: sql.id,
-        subresourceNames: ["sqlServer"],
+        name: "blob",
+        privateConnectionResourceId: data.id,
+        subresourceNames: ["blob"],
         isManualConnection: false,
     },
     privateDnsZoneGroup: {

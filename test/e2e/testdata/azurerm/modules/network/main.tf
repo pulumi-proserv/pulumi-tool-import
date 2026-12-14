@@ -44,16 +44,16 @@ resource "azurerm_subnet_network_security_group_association" "endpoints" {
   network_security_group_id = azurerm_network_security_group.endpoints.id
 }
 
-resource "azurerm_private_dns_zone" "sql" {
-  name                = "privatelink.database.windows.net"
+resource "azurerm_private_dns_zone" "blob" {
+  name                = "privatelink.blob.core.windows.net"
   resource_group_name = var.resource_group_name
   tags                = var.tags
 }
 
-resource "azurerm_private_dns_zone_virtual_network_link" "sql" {
-  name                  = "pti-e2e-sql-link"
+resource "azurerm_private_dns_zone_virtual_network_link" "blob" {
+  name                  = "pti-e2e-blob-link"
   resource_group_name   = var.resource_group_name
-  private_dns_zone_name = azurerm_private_dns_zone.sql.name
+  private_dns_zone_name = azurerm_private_dns_zone.blob.name
   virtual_network_id    = azurerm_virtual_network.this.id
   registration_enabled  = false
   tags                  = var.tags
@@ -62,7 +62,7 @@ resource "azurerm_private_dns_zone_virtual_network_link" "sql" {
 # A record type that azure-native models as PrivateRecordSet.
 resource "azurerm_private_dns_a_record" "app" {
   name                = "app"
-  zone_name           = azurerm_private_dns_zone.sql.name
+  zone_name           = azurerm_private_dns_zone.blob.name
   resource_group_name = var.resource_group_name
   ttl                 = 300
   records             = ["10.42.1.10"]
@@ -73,6 +73,6 @@ output "endpoints_subnet_id" {
   value = azurerm_subnet.endpoints.id
 }
 
-output "sql_dns_zone_id" {
-  value = azurerm_private_dns_zone.sql.id
+output "blob_dns_zone_id" {
+  value = azurerm_private_dns_zone.blob.id
 }
