@@ -244,8 +244,9 @@ both: `resolve import-file` and `patch-state import-file` work on the bridged
 
 Before choosing `@pulumi/azure`, check:
 
-- **Permissions.** Reading a web app calls `config/list` actions, which the
-  Reader role lacks, so import and refresh fail with a 403 under Reader. Grant
+- **Permissions.** Reading a web app calls `config/list` actions, which
+  Azure's built-in Reader role lacks, so import and refresh fail with a 403
+  for a read-only identity. Grant
   `Microsoft.Web/sites/config/list/action` (and the slot equivalent). Set
   `azure:resourceProviderRegistrations: none` where the identity can't
   register resource providers.
@@ -254,9 +255,11 @@ Before choosing `@pulumi/azure`, check:
   `webdeployPublishBasicAuthenticationEnabled`) to `true`; declare `false`, or
   an `up` turns it on.
 - **Settings azurerm can't express.** The web app `kind`, service endpoint
-  `locations` and the private DNS zone config name have no inputs, and azurerm
-  pins older API versions (web 2023-12-01, so `vnetRouteAllEnabled` rather
-  than `outboundVnetRouting`). If the component needs one of these, use
+  `locations` and the private DNS zone config name have no inputs. Each
+  azurerm release also pins one API version per service, often older than
+  azure-native's default, so newer settings may be missing (for example
+  `outboundVnetRouting` on web apps, where azurerm offers
+  `vnetRouteAllEnabled`). If the component needs one of these, use
   azure-native for that resource.
 - **What a quiet preview hides.** An Optional+Computed field the program
   omits never shows a difference, so live settings in it stay unmanaged. For
