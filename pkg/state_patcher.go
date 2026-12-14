@@ -47,6 +47,8 @@ import (
 // The JSON format is flat: { "fields": { "aws:s3/bucket:Bucket": { "forceDestroy": { "default": false } } } }
 // In Go tests, FieldCategory (which wraps NotRead) is still supported for convenience.
 type FieldsFile struct {
+	// Provider names the provider the data is for; it is informational.
+	Provider                string                   `json:"provider,omitempty"`
 	Fields                  map[string]FieldCategory `json:"fields"`
 	FalsyDefaultSuppression map[string]string        `json:"falsyDefaultSuppression,omitempty"`
 }
@@ -84,6 +86,8 @@ type FieldInfo struct {
 	AssetKind     *int        `json:"assetKind,omitempty"`     // bridge AssetTranslationKind (0=FileAsset, 2=FileArchive)
 	ArchiveFormat *int        `json:"archiveFormat,omitempty"` // resource.ArchiveFormat (3=ZIPArchive)
 	HashField     string      `json:"hashField,omitempty"`     // e.g. "source_code_hash"
+	// Comment is the evidence for the entry, for reviewers; it is not used.
+	Comment string `json:"_comment,omitempty"`
 }
 
 // noMatchNote is the one format for a NoMatchNotes line, shared by every
@@ -303,7 +307,8 @@ func buildNotReadByType(fieldsFile *FieldsFile) *notReadIndex {
 		}
 		fields := make(map[string]notReadFieldMeta, len(cat.NotRead))
 		for pulumiField, info := range cat.NotRead {
-			fields[pulumiField] = notReadFieldMeta(info)
+			fields[pulumiField] = notReadFieldMeta{Default: info.Default, Asset: info.Asset, AssetKind: info.AssetKind,
+				ArchiveFormat: info.ArchiveFormat, HashField: info.HashField}
 		}
 		if shortPulumiType(key) == "" {
 			// Two-segment key: authored short, matched by suffix.
@@ -1577,6 +1582,11 @@ func LoadFieldsFile(path string) (*FieldsFile, error) {
 	if err != nil {
 		return nil, fmt.Errorf("reading fields file: %w", err)
 	}
+	return ParseFieldsFile(data)
+}
+
+// ParseFieldsFile parses fields file JSON.
+func ParseFieldsFile(data []byte) (*FieldsFile, error) {
 	var ff FieldsFile
 	if err := json.Unmarshal(data, &ff); err != nil {
 		return nil, fmt.Errorf("parsing fields file: %w", err)

@@ -23,8 +23,7 @@ import (
 
 func TestRepoFieldData(t *testing.T) {
 	t.Parallel()
-	f, err := LoadFieldData("../../data/azure-native-import-diff-fields.json")
-	require.NoError(t, err)
+	f := BuiltinFieldData()
 
 	m := testMetadata(t)
 	for typ, fields := range f.Fields {

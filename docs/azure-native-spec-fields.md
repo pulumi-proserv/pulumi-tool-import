@@ -1,12 +1,11 @@
 # Azure Native spec field classes
 
-`data/azure-native-spec-fields.json` classifies the PUT body fields of
+`pkg/azurenative/zz_spec_fields.go` classifies the PUT body fields of
 azure-native resource types. The classes come from the Azure REST API specs,
 at the API version that the provider's metadata records for each type.
 
-`patch-state import-file --spec-fields data/azure-native-spec-fields.json`
-uses it for fields that import copied into state but the program does not
-set:
+`patch-state import-file` uses this built-in data for fields that import
+copied into state but the program does not set:
 
 | Class | Spec rule | Compare |
 |---|---|---|
@@ -18,7 +17,7 @@ precedence over the spec, in order:
 
 1. maps, such as `tags`, which are always reported;
 2. `maintainSubResourceIfUnset` fields from the metadata;
-3. write-test entries in `azure-native-import-diff-fields.json`.
+3. write-test entries in the built-in field data.
 
 A type's entries apply only when the metadata of the provider version in
 state gives it the same API version as the file. Otherwise the field stays

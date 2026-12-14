@@ -15,19 +15,14 @@
 package azurenative
 
 import (
-	"path/filepath"
-	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestRepoSpecFieldsLoad(t *testing.T) {
 	t.Parallel()
-	_, file, _, _ := runtime.Caller(0)
-	s, err := LoadSpecFields(filepath.Join(filepath.Dir(file), "..", "..", "data", "azure-native-spec-fields.json"))
-	require.NoError(t, err)
+	s := BuiltinSpecFields()
 	meta := testMetadata(t)
 	for _, typ := range []string{
 		"azure-native:network:Subnet", "azure-native:network:VirtualNetwork",

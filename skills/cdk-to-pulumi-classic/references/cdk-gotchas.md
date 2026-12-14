@@ -122,7 +122,7 @@ Use aws-native for the whole family. Its zero-diff gauntlet:
   `timeoutInMillis:29000`; proxy methods also need `apiKeyRequired:false`. Stage
   needs `cacheClusterEnabled:false` plus methodSettings cache/throttling defaults.
   Authorizer needs `authType:"custom"` and `providerArns:[]`. (`patch-state` and
-  `aws-import-diff-fields.json` carry these.)
+  its built-in AWS field data carry these.)
 - **CORS preflight (CDK `DefaultCorsPreflightOptions`)** auto-adds OPTIONS methods
   and MOCK integrations with specific request/response templates on every
   resource. Pull the exact deployed templates (`aws apigateway get-integration` /
@@ -141,7 +141,7 @@ Use aws-native for the whole family. Its zero-diff gauntlet:
 - **Use the latest, non-`v2` S3 resources.** Prefer the plain resource names over
   the `V2`/`v2` variants: `aws.s3.Bucket` (`aws.s3.BucketV2` is **deprecated** —
   the SDK flags it "deprecated in favor of s3.Bucket") and `aws.s3.BucketObject`
-  (not `BucketObjectv2`). The tool's `aws-import-diff-fields.json` is keyed to
+  (not `BucketObjectv2`). The tool's built-in AWS field data is keyed to
   these (`aws:s3/bucket:Bucket`, `aws:s3/bucketObject:BucketObject`), so
   authoring the `v2` types would also miss `patch-state`'s not-read fields.
 - **Match the deployed bucket settings explicitly.** CDK's

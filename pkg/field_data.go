@@ -33,8 +33,11 @@ func FieldDataPath(dataDir, pkgName string) string {
 
 // LoadFieldData reads a fields file, or every <package>-import-diff-fields.json
 // in a directory merged into one. In the directory form each file may only
-// name its own package's types.
+// name its own package's types. An empty path gives the compiled-in data.
 func LoadFieldData(path string) (*FieldsFile, error) {
+	if path == "" {
+		return BuiltinFieldData(), nil
+	}
 	info, err := os.Stat(path)
 	if err != nil {
 		return nil, fmt.Errorf("reading fields file: %w", err)

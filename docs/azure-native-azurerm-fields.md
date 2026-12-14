@@ -1,11 +1,12 @@
 # azure-native azurerm fields
 
-`data/azure-native-azurerm-fields.json` lists, for each azure-native type,
+`pkg/azurenative/zz_azurerm_fields.go` lists, for each azure-native type,
 the input paths that azurerm knows about but a pulumi-azure import of the
-same resource would not record as an input. `patch-state import-file
---azurerm-fields` uses it to label such fields in the report: they stay
-in state and are reported as `unverified; a pulumi-azure import would not
-record it (…)`.
+same resource would not record as an input. `patch-state import-file` uses
+this built-in data to label such fields in the report: they stay in state
+and are reported as `unverified; a pulumi-azure import would not record it
+(…)`. The write test turns the labels off with the hidden
+`--without-azurerm-evidence` flag.
 
 It never drops a field. What azurerm's import records shows how azurerm
 reads a resource, not whether Azure keeps a value when azure-native's

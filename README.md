@@ -110,12 +110,10 @@ if you source credentials from ESC.
 
 A typical Terraform/OpenTofu migration, run from the destination Pulumi project
 directory. Initialize the project and stack first, configure the destination
-providers, and supply cloud credentials. Set the paths below for your workspace;
-the curated fields file comes from this repository's `data/` directory.
+providers, and supply cloud credentials. Set the paths below for your workspace.
 
 ```bash
 STACK="my-org/myproject/dev"
-FIELDS="/path/to/pulumi-tool-import/data/aws-import-diff-fields.json"
 
 # 1. Digest the source into an agent-safe sidecar (+ auto-set secrets)
 pulumi plugin run import -- digest tf \
@@ -141,7 +139,7 @@ pulumi plugin run import -- import \
 # 5. Patch the stack directly; the tool backs up, imports, and verifies the result
 pulumi plugin run import -- patch-state tf \
   --project-dir . --stack "$STACK" \
-  --digest /tmp/digest.json --fields "$FIELDS" \
+  --digest /tmp/digest.json \
   --mapping-file mappings.yaml --config-dir ./terraform \
   --backup-dir .import/backups
 
@@ -442,11 +440,13 @@ a runnable program and credentials for the verification previews. It does not ru
 `pulumi up` to apply infrastructure changes. Verification can succeed while
 pre-existing diffs remain; a clean final preview is a separate completion gate.
 
-Both variants read a **curated fields file** (`--fields`,
-[`data/aws-import-diff-fields.json`](./data/aws-import-diff-fields.json)) that
-lists, per resource type, which fields are not returned by the cloud API and how
-to fill them. For each matching resource with a nil input, the value comes from
-(1) the digest's per-resource attribute, else (2) the fields-file default.
+Both variants use the **built-in field data**
+([`pkg/aws_fields_data.go`](./pkg/aws_fields_data.go), and
+[`pkg/zz_azure_fields.go`](./pkg/zz_azure_fields.go) for azurerm migrations)
+that lists, per resource type, which fields are not returned by the cloud API
+and how to fill them. For each matching resource with a nil input, the value
+comes from (1) the digest's per-resource attribute, else (2) the field data's
+default.
 Falsy-default suppression (keyed on provider version) avoids re-introducing
 phantom diffs on newer providers.
 
@@ -455,7 +455,6 @@ phantom diffs on newer providers.
 pulumi plugin run import -- patch-state tf \
   --project-dir . --stack my-org/myproject/dev \
   --digest /tmp/tf-digest.json \
-  --fields /path/to/pulumi-tool-import/data/aws-import-diff-fields.json \
   --mapping-file mappings.yaml --config-dir ./terraform \
   --backup-dir .import/backups
 
@@ -463,7 +462,6 @@ pulumi plugin run import -- patch-state tf \
 pulumi stack export --stack my-org/myproject/dev --show-secrets > state.json
 pulumi plugin run import -- patch-state cfn \
   --state state.json --digest /tmp/cfn-digest.json \
-  --fields /path/to/pulumi-tool-import/data/aws-import-diff-fields.json \
   --project-dir . --stack my-org/myproject/dev \
   --region us-east-1 --artifacts-dir ./artifacts \
   --out patched-state.json
@@ -487,9 +485,10 @@ as local `FileArchive`s so preview is clean without embedding CDK build artifact
 Both can read secret config values from a stack (`--project-dir` + `--stack`) to
 resolve sensitive values redacted from the digest.
 
-`--fields` also takes a directory, such as `data/`, and loads every
-`<package>-import-diff-fields.json` in it: `aws`, and `azure` for azurerm
-migrations.
+`--fields` replaces the built-in data with a JSON fields file, or with every
+`<package>-import-diff-fields.json` in a directory. Use it to try new field
+data without rebuilding; `go run ./internal/tools/fielddata export --kind aws`
+prints the built-in data as a starting point.
 
 ## `patch-state import-file` (azure-native)
 
@@ -502,7 +501,7 @@ imported resource with the program's checked inputs from
   default, the live output, or what field data says Azure's absence means;
 - **drop**: an import-only field the provider re-reads
   (`maintainSubResourceIfUnset`), that field data marks `omit_safe`, that
-  the REST API spec marks read-only (`--spec-fields`), or that holds exactly
+  the REST API spec marks read-only, or that holds exactly
   what Azure derives from the resource's ARM ID: its `name`, its `type`, or
   an array element's `id`, `name` and `type` when the element's ID is a
   child of the resource's. A `name` that is the resource's own path input is
@@ -517,7 +516,10 @@ imported resource with the program's checked inputs from
   it again under "Program changes" at the end. That covers missing tag
   keys, create-only values, and fields that field data says Azure changes
   when omitted. Unverified fields and imported array elements get no fix,
-  because nothing shows they need one. A map such as `tags` is sent whole,
+  because nothing shows they need one. An unverified field that a
+  pulumi-azure import would not record is labelled so in its reason (see
+  [docs/azure-native-azurerm-fields.md](./docs/azure-native-azurerm-fields.md)),
+  which makes it a good write-test candidate; it is not dropped. A map such as `tags` is sent whole,
   so an `up` deletes any key the program leaves out, for example the
   `hidden-link` tags the Azure portal adds. Declare those keys in the
   program. Keep `ignoreChanges` as a last resort for values the program
@@ -539,7 +541,6 @@ pulumi stack export > state.json
 pulumi preview --json --show-sames > preview.json
 pulumi plugin run import -- patch-state import-file \
   --state state.json --preview-json preview.json \
-  --fields /path/to/pulumi-tool-import/data/azure-native-import-diff-fields.json \
   -o patched-state.json
 pulumi stack import --file patched-state.json
 pulumi preview --diff

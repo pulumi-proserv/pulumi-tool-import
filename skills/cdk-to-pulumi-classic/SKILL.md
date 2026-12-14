@@ -84,8 +84,8 @@ by hand — both are wrong here). Communicate the adjusted plan before proceedin
   form is required — a plain `https://github.com/...` server 404s. Confirm with
   `pulumi plugin run import -- version`. Or build with
   `go build -o bin/pulumi-tool-import .`. Provides `digest cfn`,
-  `resolve cfn`, `patch-state cfn`, `set-secrets`. `patch-state cfn` needs the
-  curated `aws-import-diff-fields.json` that ships with the tool.
+  `resolve cfn`, `patch-state cfn`, `set-secrets`. `patch-state cfn` uses the
+  curated AWS field data built into the tool.
 - **`pulumi` CLI**, with the latest `@pulumi/aws` in the project.
 - CDK CLI + Docker only if you need `cdk synth` — the digest reads the
   **deployed** template, so synth is optional (use it to confirm the app hasn't
@@ -220,14 +220,13 @@ result, with the goal of a **literal 0-change preview without `pulumi up`**:
 
 `patch-state cfn` currently supports **file mode only**. Export/import remain
 required; `--project-dir` and `--stack` read config secrets, not select direct-stack
-patching. Use the fields file from the tool repository's `data/` directory.
+patching. The field data is built into the tool.
 
 ```bash
 pulumi stack export --stack "<org>/<project>/<stack>" --show-secrets --file state.json
 pulumi plugin run import -- patch-state cfn \
   --state state.json \
   --digest .import/<stack>-cfn-digest.json \
-  --fields <tool-repo>/data/aws-import-diff-fields.json \
   --region <region> \
   --artifacts-dir ./artifacts \
   --project-dir . --stack "<org>/<project>/<stack>" \
@@ -242,7 +241,7 @@ The exported and patched files contain plaintext secrets; keep them out of Git.
 
 - **Tier 1 (no AWS calls):** patches input-only defaults (Secret
   `recoveryWindowInDays` / `forceOverwriteReplicaSecret`, Lambda `publish`) from
-  the fields file, plus any not-read value already resolved in the digest. Falsy
+  the built-in field data, plus any not-read value already resolved in the digest. Falsy
   defaults suppressed on new-enough providers are correctly skipped — e.g. **S3
   `Bucket.forceDestroy` needs nothing**, so buckets are zero-diff straight from
   import.
@@ -271,8 +270,10 @@ pointer — none are fetchable generically. Identify the specific reason and ext
 the tool once:
 
 1. **Input-only default** (no server-side value at all — `recoveryWindowInDays`,
-   `forceDestroy`, `publish`): add the Pulumi type + field to
-   `aws-import-diff-fields.json` with a `default`. Tier 1 patches it. **No code.**
+   `forceDestroy`, `publish`): add the Pulumi type + field to the tool's
+   built-in field data (`pkg/aws_fields_data.go`) with a `default`; to try it
+   first, pass an exported copy with `--fields` (`go run
+   ./internal/tools/fielddata export --kind aws`). Tier 1 patches it.
 2. **Security-masked value** (a secret the API won't return by design; it must be
    fetched explicitly): `digest cfn` already extracts `SecretString` /
    `MasterUserPassword` / etc. via `GetSecretValue` into encrypted stack config,

@@ -26,7 +26,9 @@
 // every unexplained import-only field omitted. Stack A destroys the
 // resources; stack B is removed without touching Azure. Results go to
 // PTI_WRITE_TEST_OUT (a new temporary directory if unset), one JSON file per
-// fixture, for merging into data/azure-native-import-diff-fields.json.
+// fixture, merged into the built-in field data with
+//
+//	go run ./internal/tools/fielddata merge --from <result.json> [--from ...]
 package e2e
 
 import (
@@ -264,8 +266,7 @@ func (r *writeRun) patchStackB() map[string][]string {
 	runPulumiToFile(r.t, r.ctx, r.dir, r.env, r.path("b-preview.json"), "preview", "--json", "--show-sames", "--stack", "b")
 	runTool(r.t, r.ctx, r.bin, r.root, r.env, "patch-state", "import-file",
 		"--state", r.path("b-imported.json"), "--preview-json", r.path("b-preview.json"),
-		"--fields", filepath.Join(r.root, "data", "azure-native-import-diff-fields.json"),
-		"--spec-fields", filepath.Join(r.root, "data", "azure-native-spec-fields.json"),
+		"--without-azurerm-evidence",
 		"--report-json", r.path("b-report.json"), "-o", r.path("b-patched.json"))
 	runPulumi(r.t, r.ctx, r.dir, r.env, "stack", "import", "--stack", "b", "--file", r.path("b-patched.json"))
 
