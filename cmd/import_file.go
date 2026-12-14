@@ -120,9 +120,7 @@ inputs from "pulumi preview --json" and correct its stored inputs:
   add     program values the import lacks that equal the schema default, the
           live output, or what field data says Azure's absence means
   drop    import-only fields the provider re-reads (maintainSubResourceIfUnset),
-          field data marks omit_safe, or the REST API spec marks read-only;
-          with --azurerm-fields, also import-only fields nothing else
-          classifies that a pulumi-azure import would not record
+          field data marks omit_safe, or the REST API spec marks read-only
   report  every other import-only field, every map (tags) the program would
           replace, and fields the spec marks create-only; these stay in
           state for preview to show. Where one program change clears a
@@ -188,8 +186,8 @@ import does not record.
 	cmd.Flags().StringVar(&specFieldsPath, "spec-fields", "",
 		"Optional azure-native-spec-fields.json (REST API spec classes, used where the API version matches)")
 	cmd.Flags().StringVar(&azurermFieldsPath, "azurerm-fields", "",
-		"Optional azure-native-azurerm-fields.json: drop import-only fields nothing else classifies that a "+
-			"pulumi-azure import would not record (used where the API version matches)")
+		"Optional azure-native-azurerm-fields.json: label unverified import-only fields that a "+
+			"pulumi-azure import would not record (used where the API version matches; never drops)")
 	cmd.Flags().StringVarP(&outPath, "out", "o", "", "Output path for the patched state")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "Print the report without writing state")
 	cmd.Flags().StringVar(&reportPath, "report-json", "",

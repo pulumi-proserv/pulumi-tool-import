@@ -57,14 +57,18 @@ func compareWithAzurerm(t *testing.T, fields *FieldData, spec *SpecFields, az *A
 	return c
 }
 
-func TestCompare_AzurermNotRecordedIsDropped(t *testing.T) {
+// azurerm evidence only labels a field: what azurerm's import records says
+// nothing about whether Azure keeps the value when azure-native's update
+// leaves it out, so the field stays a difference.
+func TestCompare_AzurermNotRecordedIsLabelledNotDropped(t *testing.T) {
 	t.Parallel()
 	c := compareWithAzurerm(t, nil, nil, subnetAzurerm("2024-05-01"),
 		obj{"etag": "W/1", "addressPrefix": "10.0.0.0/24"}, obj{})
-	drops := paths(c.Drops)
-	assert.Equal(t, providers.FieldChange{Path: "etag", Value: "W/1", Reason: ReasonNotImportedByAzurerm,
-		Evidence: "azurerm v4.81.0: not read"}, drops["etag"], "%+v", c)
-	assert.Equal(t, "unverified", diffPaths(c.Differences)["addressPrefix"].Why, "azurerm records it")
+	assert.Empty(t, c.Drops)
+	diffs := diffPaths(c.Differences)
+	assert.Equal(t, "unverified; a pulumi-azure import would not record it (azurerm v4.81.0: not read)",
+		diffs["etag"].Why, "%+v", c)
+	assert.Equal(t, "unverified", diffs["addressPrefix"].Why, "azurerm records it")
 }
 
 func TestCompare_AzurermCoversArrayElementFields(t *testing.T) {
@@ -72,13 +76,16 @@ func TestCompare_AzurermCoversArrayElementFields(t *testing.T) {
 	c := compareWithAzurerm(t, nil, nil, subnetAzurerm("2024-05-01"),
 		obj{"delegations": []interface{}{obj{"name": "d", "actions": []interface{}{"a"}}}},
 		obj{"delegations": []interface{}{obj{"name": "d"}}})
-	assert.Contains(t, paths(c.Drops), "delegations[name=d].actions", "%+v", c)
+	assert.Empty(t, c.Drops)
+	assert.Contains(t, diffPaths(c.Differences)["delegations[name=d].actions"].Why,
+		"a pulumi-azure import would not record it", "%+v", c)
 }
 
 func TestCompare_AzurermForOtherAPIVersionIsIgnored(t *testing.T) {
 	t.Parallel()
 	c := compareWithAzurerm(t, nil, nil, subnetAzurerm("2023-09-01"), obj{"etag": "W/1"}, obj{})
 	assert.Empty(t, c.Drops)
+	assert.Equal(t, "unverified", diffPaths(c.Differences)["etag"].Why)
 }
 
 // Maps, write tests and spec classes all come before azurerm: tags stay a
@@ -97,8 +104,9 @@ func TestCompare_AzurermIsTheLastEvidence(t *testing.T) {
 	assert.Contains(t, diffs["etag"].Why, "write-test")
 	assert.NotContains(t, drops, "sharingScope")
 	assert.Contains(t, diffs["sharingScope"].Why, "create-only")
-	assert.Equal(t, "azurerm v4.81.0: output only (azurerm_subnet:x)",
-		drops["privateEndpointNetworkPolicies"].Evidence)
+	assert.NotContains(t, drops, "privateEndpointNetworkPolicies")
+	assert.Contains(t, diffs["privateEndpointNetworkPolicies"].Why,
+		"azurerm v4.81.0: output only (azurerm_subnet:x)")
 }
 
 func TestAzurermFieldsRepoData(t *testing.T) {

@@ -42,8 +42,7 @@ const (
 //   - Drop: the import has a field the program does not set, and omitting it
 //     leaves Azure unchanged: the provider re-reads it
 //     (maintainSubResourceIfUnset on it or an ancestor) or field data marks
-//     it omit_safe, or the REST API spec marks it read-only, or, when none
-//     of those classify it, a pulumi-azure import would not record it.
+//     it omit_safe, or the REST API spec marks it read-only.
 //   - Note: an import-only field the spec marks create-only. It stays in
 //     state; Azure cannot change it after creation.
 //   - Difference: every other import-only field, and every map-valued field
@@ -55,9 +54,9 @@ type Patcher struct {
 	// Spec classifies fields from the REST API spec. Entries apply only when
 	// they were generated for the API version Meta gives the type.
 	Spec *SpecFields
-	// Azurerm drops import-only fields nothing else classifies that a
-	// pulumi-azure import would not record, for the API version it was
-	// generated for.
+	// Azurerm labels unverified import-only fields that a pulumi-azure import
+	// would not record, for the API version it was generated for. It never
+	// drops them.
 	Azurerm *AzurermFields
 	Version string
 }
@@ -465,12 +464,14 @@ func (w walker) specOnly(path string, iv interface{}) {
 			Why: "create-only in the spec (" + sf.Source + "); kept in state, and a different program value " +
 				"would not change Azure", Fix: setFix(path, iv)})
 	default:
-		if why, ok := w.azurerm.Lookup(w.typ, w.api, path); ok {
-			w.c.Drops = append(w.c.Drops, providers.FieldChange{Path: path, Value: iv,
-				Reason: ReasonNotImportedByAzurerm, Evidence: why})
-			return
+		why := "unverified"
+		// azurerm evidence only labels the field. What azurerm's import
+		// records doesn't show that Azure keeps the value when azure-native's
+		// update leaves it out, so it is never a reason to drop.
+		if ev, ok := w.azurerm.Lookup(w.typ, w.api, path); ok {
+			why += "; a pulumi-azure import would not record it (" + ev + ")"
 		}
-		w.c.Differences = append(w.c.Differences, providers.Difference{Path: path, Imported: iv, Why: "unverified"})
+		w.c.Differences = append(w.c.Differences, providers.Difference{Path: path, Imported: iv, Why: why})
 	}
 }
 
