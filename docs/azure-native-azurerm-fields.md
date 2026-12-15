@@ -2,7 +2,7 @@
 
 `pkg/azurenative/zz_azurerm_fields.go` lists, for each azure-native type,
 the input paths that azurerm knows about but a pulumi-azure import of the
-same resource would not record as an input. `patch-state import-file` uses
+same resource would not record as an input. `patch-state program` uses
 this built-in data to label such fields in the report: they stay in state
 and are reported as `unverified; a pulumi-azure import would not record it
 (…)`. The write test turns the labels off with the hidden

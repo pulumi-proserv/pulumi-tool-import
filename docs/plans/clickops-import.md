@@ -50,7 +50,7 @@ The old names stay as hidden aliases.
 
 ## Work
 
-### 1. pulumi-azure import IDs from the program (this PR)
+### 1. pulumi-azure import IDs from the program (#185, done)
 
 A pulumi-azure import ID is the resource's ARM ID. For almost every type it
 can be composed from inputs the program already sets.
@@ -78,7 +78,7 @@ can be composed from inputs the program already sets.
 - **Done when** the Azure e2e fixture's import file resolves with no
   hand-supplied IDs, and unit tests cover each segment rule.
 
-### 2. Rename and document
+### 2. Rename and document (done)
 
 - `resolve program` / `patch-state program`, old names as hidden aliases.
 - README and help text lead with pulumi-azure; azure-native is the second

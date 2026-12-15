@@ -60,7 +60,7 @@ func TestResolveImportFileIDs_UnsupportedPackageIsReported(t *testing.T) {
 	res := ResolveImportFileIDs(importFile, anPreview(t), NewImportFileRegistry(azureNativeTestStrategy(t)), nil)
 	assert.Equal(t, []string{
 		"gcp:storage/bucket:Bucket b: gcp import IDs not supported; supply them in the import file",
-		"aws:s3/bucket:Bucket logs: aws import IDs not supported from an import file; supply them in the import file",
+		"aws:s3/bucket:Bucket logs: aws import IDs not supported from the program; supply them in the import file",
 	}, res.Unsupported)
 	assert.Empty(t, res.Notes)
 	assert.Equal(t, 2, res.Unresolved)
@@ -82,7 +82,7 @@ func TestPatchStateFromPreview_UnsupportedPackageIsReported(t *testing.T) {
 	_, result, err := PatchStateFromPreview(stateData, anPreview(t), NewImportFileRegistry(azureNativeTestStrategy(t)))
 	require.NoError(t, err)
 	assert.Equal(t, []string{
-		bucketURN + ": aws state patching not supported from an import file; state left as imported",
+		bucketURN + ": aws state patching not supported from the program; state left as imported",
 		gcpURN + ": gcp state patching not supported; state left as imported",
 	}, result.Unsupported)
 	assert.Equal(t, 3, result.NoFields)

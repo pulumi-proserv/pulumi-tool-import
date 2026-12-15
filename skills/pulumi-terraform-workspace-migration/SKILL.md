@@ -346,9 +346,10 @@ package: `resolve tf` uses the `importids/azure/v6` catalog, and
 Terraform state can't feed `azure-native`, `aws-native` or any other native
 package: `resolve` and `patch-state` print an `UNSUPPORTED:` line for each such
 resource and leave it alone. Pass `--strict` to make that an error. For
-`azure-native` targets, and for resources built outside Terraform (for example
-in the Azure portal) on the bridged `azure` package, use `resolve import-file`
-and `patch-state import-file`; the tool's `docs/support-matrix.md` lists what
+resources built outside Terraform (for example in the Azure portal), the
+program is the source: use `resolve program` and `patch-state program`,
+preferably targeting the bridged `azure` package, whose imports preview far
+quieter than `azure-native`'s. The tool's `docs/support-matrix.md` lists what
 each package supports.
 
 **Fix reported differences in the program.** When `patch-state` reports a

@@ -113,7 +113,7 @@ func TestPatchStateFromPreview_BridgedWithoutRegistryStaysUnsupported(t *testing
 
 	_, result, err := PatchStateFromPreview(stateData, preview, NewImportFileRegistry(azureNativeTestStrategy(t)))
 	require.NoError(t, err)
-	assert.Equal(t, []string{dbURN + ": azure state patching not supported from an import file; state left as imported"},
+	assert.Equal(t, []string{dbURN + ": azure state patching not supported from the program; state left as imported"},
 		result.Unsupported)
 }
 

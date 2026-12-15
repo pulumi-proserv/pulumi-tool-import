@@ -19,12 +19,13 @@ import "github.com/spf13/cobra"
 func newResolveCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "resolve",
-		Short: "Fill a Pulumi import file from a Terraform (tf) or CloudFormation (cfn) digest",
+		Short: "Fill a Pulumi import file from a Terraform (tf) or CloudFormation (cfn) digest, or from the program",
 	}
 	addStrictFlag(cmd)
 	cmd.AddCommand(newResolveTfCmd())
 	cmd.AddCommand(newResolveCfnCmd())
-	cmd.AddCommand(newResolveImportFileCmd())
+	cmd.AddCommand(newResolveProgramCmd())
+	cmd.AddCommand(renamed(newResolveProgramCmd(), "import-file", "resolve program"))
 	return cmd
 }
 

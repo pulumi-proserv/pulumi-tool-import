@@ -24,7 +24,8 @@ func newPatchStateCmd() *cobra.Command {
 	addStrictFlag(cmd)
 	cmd.AddCommand(newPatchStateTfCmd())
 	cmd.AddCommand(newPatchStateCfnCmd())
-	cmd.AddCommand(newPatchStateImportFileCmd())
+	cmd.AddCommand(newPatchStateProgramCmd())
+	cmd.AddCommand(renamed(newPatchStateProgramCmd(), "import-file", "patch-state program"))
 	return cmd
 }
 

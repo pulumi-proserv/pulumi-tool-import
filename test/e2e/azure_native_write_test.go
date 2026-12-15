@@ -257,14 +257,14 @@ func (r *writeRun) importIntoStackB() {
 		"--yes", "--protect=false", "--generate-code=false")
 }
 
-// patchStackB runs patch-state import-file and imports its result. Before
+// patchStackB runs patch-state program and imports its result. Before
 // any write, it requires a preview with nothing but updates, and returns
 // the fields under test per URN.
 func (r *writeRun) patchStackB() map[string][]string {
 	r.t.Helper()
 	runPulumiToFile(r.t, r.ctx, r.dir, r.env, r.path("b-imported.json"), "stack", "export", "--stack", "b")
 	runPulumiToFile(r.t, r.ctx, r.dir, r.env, r.path("b-preview.json"), "preview", "--json", "--show-sames", "--stack", "b")
-	runTool(r.t, r.ctx, r.bin, r.root, r.env, "patch-state", "import-file",
+	runTool(r.t, r.ctx, r.bin, r.root, r.env, "patch-state", "program",
 		"--state", r.path("b-imported.json"), "--preview-json", r.path("b-preview.json"),
 		"--without-azurerm-evidence",
 		"--report-json", r.path("b-report.json"), "-o", r.path("b-patched.json"))

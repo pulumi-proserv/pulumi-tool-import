@@ -4,7 +4,7 @@
 azure-native resource types. The classes come from the Azure REST API specs,
 at the API version that the provider's metadata records for each type.
 
-`patch-state import-file` uses this built-in data for fields that import
+`patch-state program` uses this built-in data for fields that import
 copied into state but the program does not set:
 
 | Class | Spec rule | Compare |

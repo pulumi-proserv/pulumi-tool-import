@@ -19,6 +19,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`resolve program` and `patch-state program`** replace `resolve
+  import-file` and `patch-state import-file`. The source is the program,
+  read from its preview; the import file is only what gets filled. The old
+  names still run, hidden, and print the new one. Messages say "from the
+  program". The README and skills lead with pulumi-azure for resources
+  built by hand.
 - **Field data is built in** (#167). The aws, azure and azure-native field
   data, the azure-native REST API spec classes and the azurerm import data are
   compiled into the binary, so `patch-state tf`, `patch-state cfn`,
