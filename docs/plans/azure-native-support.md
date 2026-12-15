@@ -1,5 +1,8 @@
 # Plan: Azure Native support and provider strategies
 
+> **Status:** done (#141, #140; merged in #183). Click-ops import now
+> targets pulumi-azure first: see [clickops-import.md](clickops-import.md).
+
 Tracks #141, parent #128, with #140 covering the Azure Native patch rules.
 The evidence is in #128 and #140.
 
