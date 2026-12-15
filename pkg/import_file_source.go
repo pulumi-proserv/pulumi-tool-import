@@ -308,6 +308,18 @@ func NewAzureNativeStrategy(fieldsPath, subscriptionID string) (*azurenative.Str
 	return s, nil
 }
 
+// ResolveProgramImportIDs fills the import IDs the program's inputs
+// determine: pulumi-azure ARM IDs from the built-in templates, and
+// azure-native IDs from the provider's ARM path templates. Other packages
+// are reported as unsupported.
+func ResolveProgramImportIDs(importFile *ImportFile, preview *PreviewDigest, an *azurenative.Strategy,
+	subscription, azureNativeVersion string,
+) ImportFileResolveResult {
+	reg := newRegistry(bridgedOptions{azureNative: an,
+		armIDs: &azureARMIDResolver{ids: BuiltinAzureARMIDs(), subscription: subscription}})
+	return ResolveImportFileIDs(importFile, preview, reg, map[string]string{azurenative.Package: azureNativeVersion})
+}
+
 // ResolveImportFileIDsAzureNative fills azure-native import IDs.
 func ResolveImportFileIDsAzureNative(importFile *ImportFile, preview *PreviewDigest, s *azurenative.Strategy,
 	version string,

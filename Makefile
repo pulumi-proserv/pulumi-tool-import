@@ -29,7 +29,7 @@ CATALOG_MODULES := importids/catalog importids/aws/v6 importids/aws/v7 importids
 AWS_CATALOG_MAJORS ?= 6 7
 
 .PHONY: all build test test-e2e test-e2e-remote lint lint-e2e fmt fmt-check vet vet-e2e tidy check clean \
-	update-import-id-formats import-id-formats-check update-azure-import-id-formats update-azure-import-diff-fields update-azure-native-spec-fields update-azure-native-azurerm-fields merge-azure-native-write-results test-catalogs vet-catalogs lint-catalogs lint-module \
+	update-import-id-formats import-id-formats-check update-azure-import-id-formats update-azure-import-diff-fields update-azure-native-spec-fields update-azure-native-azurerm-fields update-azure-arm-ids merge-azure-native-write-results test-catalogs vet-catalogs lint-catalogs lint-module \
 	verify-archive-policy verify-archive-policy-mutations
 
 all: build
@@ -196,6 +196,16 @@ update-azure-native-azurerm-fields:
 	$(GO) run ./internal/tools/azurermevidence --generate --azurerm $(AZURERM_CHECKOUT) --pulumi-azure $(PULUMI_AZURE_CHECKOUT) \
 	    --source importids/azure/v6/source.json --azure-native-version $(AZURE_NATIVE_VERSION) \
 	    $(if $(AZURERM_FIELDS_CHECK),--check)
+
+# pulumi-azure ARM ID templates for resolve import-file, from the azurerm and
+# pulumi-azure checkouts pinned in importids/azure/v6/source.json (see
+# update-azure-import-diff-fields):
+#   make update-azure-arm-ids AZURERM_CHECKOUT=<dir> PULUMI_AZURE_CHECKOUT=<dir>
+# AZURE_ARM_IDS_CHECK=1 compares instead of writing.
+update-azure-arm-ids:
+	@test -n "$(AZURERM_CHECKOUT)" -a -n "$(PULUMI_AZURE_CHECKOUT)" || { echo "set AZURERM_CHECKOUT and PULUMI_AZURE_CHECKOUT"; exit 1; }
+	$(GO) run ./internal/tools/azurearmids --azurerm $(AZURERM_CHECKOUT) --pulumi-azure $(PULUMI_AZURE_CHECKOUT) \
+	    --source importids/azure/v6/source.json $(if $(AZURE_ARM_IDS_CHECK),--check)
 
 # Write-test results (one JSON file per fixture from the azure-native write
 # test) are merged into the built-in field data:
