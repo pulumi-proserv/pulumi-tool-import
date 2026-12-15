@@ -19,7 +19,8 @@
 //	                                                   into the azure-native data
 //	fielddata export --kind <kind>                     print a data set as JSON
 //
-// Kinds: aws, azure, azure-native, azure-native-spec, azure-native-azurerm.
+// Kinds: aws, azure, azure-arm-ids, azure-native, azure-native-spec,
+// azure-native-azurerm.
 package main
 
 import (
@@ -129,6 +130,8 @@ func export(kind string) error {
 		v = pkg.BuiltinFieldsFor("aws")
 	case "azure":
 		v = pkg.BuiltinFieldsFor("azure")
+	case "azure-arm-ids":
+		v = pkg.BuiltinAzureARMIDs()
 	case "azure-native":
 		v = azurenative.BuiltinFieldData()
 	case "azure-native-spec":

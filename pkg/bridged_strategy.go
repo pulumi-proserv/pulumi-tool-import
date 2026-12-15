@@ -48,6 +48,8 @@ type bridgedOptions struct {
 	// azureNative is the azure-native strategy; nil registers one with the
 	// default metadata loader, which reads nothing until Open.
 	azureNative *azurenative.Strategy
+	// armIDs composes pulumi-azure import IDs for the program source.
+	armIDs *azureARMIDResolver
 }
 
 // newRegistry is the registry every command dispatches through: one bridged
@@ -91,14 +93,15 @@ func (s *bridgedStrategy) Package() string { return s.pkg }
 
 // Accepts: bridged packages work from Terraform and CloudFormation sources,
 // and patch-state also works from an import file, with the program's inputs
-// as the values Read never returns. Import IDs still need Terraform or
-// CloudFormation.
+// as the values Read never returns. From the program, import IDs are
+// composed for pulumi-azure only: its IDs are ARM IDs the program's inputs
+// determine.
 func (s *bridgedStrategy) Accepts(kind string) bool {
 	switch kind {
 	case providers.SourceTF, providers.SourceCFN, providers.SourceCFNImport:
 		return true
 	case providers.SourceImportFile:
-		return s.opts.patch != nil
+		return s.opts.patch != nil || (s.pkg == azurePackage && s.opts.armIDs != nil)
 	}
 	return false
 }
@@ -106,6 +109,9 @@ func (s *bridgedStrategy) Accepts(kind string) bool {
 func (s *bridgedStrategy) Open(_ context.Context, req providers.OpenRequest) (providers.Provider, error) {
 	if s.opts.patch != nil {
 		return &bridgedProvider{patch: s.opts.patch, patchVersion: req.Version}, nil
+	}
+	if s.opts.armIDs != nil && s.pkg == azurePackage {
+		return &bridgedProvider{arm: s.opts.armIDs}, nil
 	}
 	if s.opts.cfnProvider != "" {
 		return &bridgedProvider{cfnProvider: s.opts.cfnProvider}, nil
@@ -155,6 +161,7 @@ type bridgedProvider struct {
 	// patchVersion is the resource's provider version from the state, when
 	// the patch engine knows it.
 	patchVersion string
+	arm          *azureARMIDResolver
 }
 
 func (p *bridgedProvider) ImportIDs() providers.ImportIDResolver         { return p }
@@ -179,6 +186,9 @@ func (e errImportIDNote) Error() string { return e.msg }
 func (p *bridgedProvider) ImportID(_ context.Context, m providers.Match) (providers.ImportID, bool, error) {
 	if cfn, ok := m.Source.(CFNImportSource); ok {
 		return cfnImportIDChain(m.Type, p.cfnProvider, cfn)
+	}
+	if _, ok := m.Source.(providers.ImportFileSource); ok && p.arm != nil {
+		return p.arm.ImportID(context.Background(), m)
 	}
 	if p.catalog == nil {
 		return providers.ImportID{}, false, nil

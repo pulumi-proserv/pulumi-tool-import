@@ -354,16 +354,30 @@ Some CFN resource types have no import path at all in the provider (pure
 association/toggle resources). Those are surfaced rather than emitted as
 guaranteed-to-fail entries.
 
-## `resolve import-file` (azure-native)
+## `resolve import-file` (Azure)
 
-Fills missing `azure-native` IDs in a Pulumi import file. Each ID is the
-type's ARM path template from the provider metadata, filled from the
-program's inputs (taken from a preview of the same program), the ID of an
-ARM ancestor in the file (a subnet's VNet, a slot's web app), the ID of an
-entry the input depends on in the preview (a component's subnet and its
-sibling VNet, whose name is still unknown) and the subscription. Provider
-entries carry inputs, not IDs, and are left alone. The metadata is extracted from the installed azure-native
-plugin for the exact version and cached; nothing is downloaded.
+Fills missing Azure import IDs in a Pulumi import file from the program that
+will own the resources, for resources built by hand with no Terraform state
+or CloudFormation stack. An Azure import ID is the resource's ARM ID, which
+the program's inputs determine. Each ID fills the type's ARM ID template
+from:
+
+1. the program's inputs (taken from a preview of the same program);
+2. the ARM IDs the resource refers to: an input that is an ARM ID (a slot's
+   `appServiceId`, a database's `serverId`), the resolved ID of an entry an
+   input depends on (a component's subnet and its sibling VNet, whose name
+   is still unknown), or a Pulumi ancestor's ID;
+3. the subscription.
+
+| Package | Templates |
+|---|---|
+| `azure` (pulumi-azure) | Built in, from the azurerm release pulumi-azure bridges (`pkg/zz_azure_arm_ids.go`, `make update-azure-arm-ids`) |
+| `azure-native` | The provider's ARM path templates, extracted from the installed plugin for the exact version and cached; nothing is downloaded |
+
+Provider entries carry inputs, not IDs, and are left alone. Entries for
+other packages are reported as unsupported and left without an ID, as are
+types without a template; an entry whose template can't be filled is
+reported with the segment and input that has no value.
 
 Create the program's explicit providers before generating the import file,
 as with any migration. The import then refers to them through `nameTable`
@@ -375,13 +389,11 @@ pulumi up --target "<provider URN>" --yes   # one --target per explicit provider
 pulumi preview --import-file import.json
 pulumi plugin run import -- resolve import-file \
   --import-file import.json --preview-json preview.json \
-  --azure-native-version 3.27.0 --subscription "$ARM_SUBSCRIPTION_ID" \
-  -o imports-ready.json
+  --subscription "$ARM_SUBSCRIPTION_ID" -o imports-ready.json
 ```
 
-An entry's own `version` wins over `--azure-native-version`.
-`--subscription` defaults to `$ARM_SUBSCRIPTION_ID`. Entries for other
-packages are reported as unsupported and left without an ID.
+`--subscription` defaults to `$ARM_SUBSCRIPTION_ID`. For azure-native
+entries, pass `--azure-native-version`; an entry's own `version` wins.
 
 ## Unsupported resources and `--strict`
 

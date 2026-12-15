@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`resolve import-file` fills pulumi-azure import IDs** (#128). For
+  resources built by hand, each `azure:` entry's ARM ID is composed from the
+  program's inputs, the ARM IDs the resource refers to (parent, dependency,
+  ancestor) and the subscription. The templates for 1,009 pulumi-azure types
+  are generated from the azurerm release pulumi-azure bridges
+  (`make update-azure-arm-ids`). `--azure-native-version` is needed only for
+  azure-native entries.
+
 ### Changed
 
 - **Field data is built in** (#167). The aws, azure and azure-native field

@@ -29,6 +29,7 @@ package e2e
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -145,6 +146,7 @@ func TestAzurermBridgedImport(t *testing.T) {
 		}
 	}
 	assertEveryImportIDFilled(t, filledPath, resourceGroup)
+	assertProgramResolvesSameIDs(t, ctx, binPath, repoRoot, pulumiDir, env, stackName, skeletonPath, filledPath)
 
 	runPulumi(t, ctx, pulumiDir, env, "import",
 		"--file", filledPath,
@@ -197,4 +199,56 @@ func assertEveryImportIDFilled(t *testing.T, path, resourceGroup string) {
 			t.Errorf("import entry %s has ID %q, want an ARM ID in resource group %s", name, id, resourceGroup)
 		}
 	}
+}
+
+// assertProgramResolvesSameIDs resolves the skeleton again from the
+// program alone, as for resources built by hand, and requires the same IDs
+// that resolve tf took from the Terraform state.
+func assertProgramResolvesSameIDs(t *testing.T, ctx context.Context, binPath, repoRoot, pulumiDir string,
+	env []string, stackName, skeletonPath, fromTFPath string,
+) {
+	t.Helper()
+	previewPath := filepath.Join(t.TempDir(), "program-preview.json")
+	cmd := exec.CommandContext(ctx, "pulumi", "preview", "--json", "--stack", stackName)
+	cmd.Dir = pulumiDir
+	cmd.Env = env
+	data, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("pulumi preview --json: %v", err)
+	}
+	if err := os.WriteFile(previewPath, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fromProgramPath := filepath.Join(t.TempDir(), "program-import.json")
+	out, err := runToolAllowFail(t, ctx, binPath, repoRoot, env, "resolve", "import-file",
+		"--import-file", skeletonPath,
+		"--preview-json", previewPath,
+		"--out", fromProgramPath,
+	)
+	if err != nil {
+		t.Fatalf("resolve import-file: %v\n%s", err, out)
+	}
+	want := readImportIDs(t, fromTFPath)
+	got := readImportIDs(t, fromProgramPath)
+	for name, id := range want {
+		if !strings.EqualFold(got[name], id) {
+			t.Errorf("resolve import-file: %s has ID %q, want %q (from the Terraform state)", name, got[name], id)
+		}
+	}
+	if t.Failed() {
+		t.Logf("resolve import-file output:\n%s", out)
+	}
+}
+
+func readImportIDs(t *testing.T, path string) map[string]string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("reading %s: %v", path, err)
+	}
+	ids, err := parseImportIDs(data)
+	if err != nil {
+		t.Fatalf("parsing %s: %v", path, err)
+	}
+	return ids
 }

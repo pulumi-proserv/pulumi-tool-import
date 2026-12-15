@@ -44,18 +44,26 @@ func newResolveImportFileCmd() *cobra.Command {
 	var importPath, previewPath, fieldsPath, version, subscription, outPath string
 	cmd := &cobra.Command{
 		Use:   "import-file",
-		Short: "Fill azure-native import IDs from the program's inputs and ARM path templates",
-		Long: `Fill missing IDs in a Pulumi import file for azure-native resources.
+		Short: "Fill Azure import IDs from the program's inputs and ARM ID templates",
+		Long: `Fill missing IDs in a Pulumi import file from the program that will own
+the resources, for resources with no Terraform or CloudFormation source.
 
-Each ID is the resource type's ARM path template from the provider's
-metadata, filled from the program's inputs (from a preview of the same
-program), the ID of an ARM ancestor in the file (a subnet's VNet, a slot's
-site) and the subscription. The metadata is read from the installed
-azure-native plugin for --azure-native-version and cached.
+An Azure import ID is the resource's ARM ID, which the program's inputs
+determine. Each ID fills its type's ARM ID template from the program's
+inputs (from a preview of the same program), the ARM IDs the resource
+refers to (a slot's web app, a database's server, a dependency's resolved
+ID, a Pulumi ancestor) and the subscription.
+
+  - azure (pulumi-azure): the built-in templates, from the azurerm release
+    pulumi-azure bridges.
+  - azure-native: the provider's ARM path templates, read from the installed
+    plugin for --azure-native-version and cached.
+
+Other packages are reported as unsupported; supply their IDs in the file.
 
   pulumi preview --import-file import.json --json > preview.json
   pulumi-tool-import resolve import-file --import-file import.json \
-    --preview-json preview.json --azure-native-version 3.27.0 -o import.json`,
+    --preview-json preview.json -o import.json`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			data, err := os.ReadFile(importPath)
 			if err != nil {
@@ -73,7 +81,7 @@ azure-native plugin for --azure-native-version and cached.
 			if err != nil {
 				return err
 			}
-			res := pkg.ResolveImportFileIDsAzureNative(&importFile, preview, s, version)
+			res := pkg.ResolveProgramImportIDs(&importFile, preview, s, subscriptionDefault(subscription), version)
 			if err := checkUnsupported(cmd, cmd.ErrOrStderr(), res.Unsupported); err != nil {
 				return err
 			}
@@ -97,7 +105,7 @@ azure-native plugin for --azure-native-version and cached.
 	}
 	cmd.Flags().StringVar(&importPath, "import-file", "", "Pulumi import file to fill")
 	cmd.Flags().StringVar(&previewPath, "preview-json", "", "\"pulumi preview --json\" output for the same program")
-	cmd.Flags().StringVar(&version, "azure-native-version", "", "azure-native version for entries without one")
+	cmd.Flags().StringVar(&version, "azure-native-version", "", "azure-native version for entries without one (azure-native entries only)")
 	cmd.Flags().StringVar(&subscription, "subscription", "", "Subscription ID (default $ARM_SUBSCRIPTION_ID)")
 	cmd.Flags().StringVar(&fieldsPath, "fields", "", fieldsOverrideHelp)
 	cmd.Flags().StringVarP(&outPath, "out", "o", "", "Output path for the filled import file")
