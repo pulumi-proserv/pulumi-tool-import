@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`audit unmanaged`** (#180). Lists, per imported resource of a
+  Terraform-bridged package, the Optional+Computed settings that hold a live
+  value the program doesn't declare, which preview never shows changing.
+  It reads the schema from the provider version each resource uses, needs
+  no Terraform digest, and changes nothing.
+
 ### Changed
 
 - **`patch-state program` no longer writes unchecked program values** (#128).

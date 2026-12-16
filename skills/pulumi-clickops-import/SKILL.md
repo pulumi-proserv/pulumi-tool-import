@@ -141,6 +141,16 @@ A zero-diff preview means nothing the program declares will change. It
 doesn't mean the program describes the resource:
 
 - An Optional+Computed field the program omits never shows a difference, so
-  a live setting in it stays unmanaged. Review the imported state for
-  settings that matter (security, scaling, networking) and declare them.
+  a live setting in it stays unmanaged. List them:
+
+  ```bash
+  pulumi stack export > state.json
+  pulumi preview --json --show-sames > preview.json
+  pulumi plugin run import -- audit unmanaged --state state.json --preview-json preview.json
+  ```
+
+  Go through the list with the user. Declare, with its current value, each
+  setting that matters (security, scaling, networking, identity); the rest
+  can stay with Azure. Declaring a value doesn't change the resource, and
+  from then on a change made outside Pulumi shows in preview.
 - Fields the provider doesn't model are invisible to it.

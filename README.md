@@ -670,6 +670,35 @@ pulumi plugin run import -- set-secrets \
 
 `--map configKey=terraform.address:attribute` is repeatable.
 
+## `audit unmanaged`
+
+Lists, per imported resource, the live settings the program doesn't
+declare and that preview will never show changing. For Terraform-bridged
+packages (pulumi-azure, aws), an Optional+Computed field the program leaves
+out keeps whatever the cloud holds: a clean preview can hide settings made
+by hand, a later change made outside Pulumi stays unseen, and removing the
+field from the program doesn't reset it.
+
+```bash
+pulumi stack export > state.json
+pulumi preview --json --show-sames > preview.json
+pulumi plugin run import -- audit unmanaged --state state.json --preview-json preview.json
+```
+
+```
+urn:pulumi:dev::app::azure:appservice/linuxWebApp:LinuxWebApp::web
+  unmanaged  keyVaultReferenceIdentityId = "/subscriptions/…/userAssignedIdentities/id"
+  unmanaged  siteConfig.workerCount = 3
+  (4 more left out at the schema default)
+```
+
+It reads the Terraform schema from the bridged provider version each
+resource uses, walking into single nested blocks such as `siteConfig`.
+Fields left out at their schema default are only counted, since a change
+to them would show in preview. Nothing in state or the cloud changes.
+`--fail-on-unmanaged` exits non-zero when anything is listed, `--json`
+writes the report, and `--strict` makes resources it can't check an error.
+
 ## `show-state` (debug)
 
 Loads Terraform/OpenTofu state (via `tofu show -json`) and pretty-prints it as
