@@ -148,11 +148,13 @@ Outputs are never changed. Component resources get the program inputs that
 import does not record. The field data, spec classes and azurerm data are
 built in.
 
-Terraform-bridged packages (pulumi-azure, aws) get the fields their Read
-never returns, from the built-in field data: the program's value when it
-sets one, otherwise the schema default. preview --json redacts secrets, so
-a secret such as a password is reported and left unset; the program still
-sends it. Fields Read does return always keep the cloud's value.
+Terraform-bridged packages (pulumi-azure, aws): for the fields their Read
+never returns (from the built-in field data), the schema default is written
+where the program leaves the field out or sets the default. Nothing can
+check any other program value against the cloud, so it, and every secret
+such as a password, is reported and left unset: preview shows an update and
+up sends the program's value. Fields Read does return always keep the
+cloud's value.
 
   pulumi stack export > state.json
   pulumi preview --json > preview.json

@@ -523,13 +523,23 @@ differences that would change the cloud.
 
 ### pulumi-azure and other bridged packages
 
-Terraform-bridged resources (pulumi-azure, aws) get the fields their
-provider's Read never returns, as listed in the built-in field data, such as a SQL server's `administratorLoginPasswordWoVersion`. The
-value is the program's when it sets one, otherwise the schema default.
-`pulumi preview --json` always prints secrets as `[secret]`, so a secret
-such as `administratorLoginPassword` is reported and left unset, and the
-program still sends it. Values preview could not resolve are skipped.
-Every field Read does return keeps the cloud's value.
+For Terraform-bridged resources (pulumi-azure, aws), the built-in field
+data lists the fields the provider's Read never returns, such as a SQL
+server's `administratorLoginPassword` and
+`administratorLoginPasswordWoVersion`. Nothing can check a program value
+for these fields against the cloud, so:
+
+- where the program leaves the field out, or sets the schema default, the
+  schema default is written;
+- any other program value, and every secret, is **reported and left
+  unset**. The preview then shows an update for the field, and `up` sends
+  the program's value. Supply the current value, and the update re-sets it
+  in the cloud, or rotate it on purpose. Writing the program's value into
+  state would hide a wrong value: state and the cloud would disagree, and
+  nothing would show it.
+
+Values preview could not resolve are skipped. Every field Read does return
+keeps the cloud's value.
 
 pulumi-azure web apps and slots get the access-restriction default action
 Azure enforces when it returns none. Read stores that null as `""`, and the

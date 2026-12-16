@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **`patch-state program` no longer writes unchecked program values** (#128).
+  For pulumi-azure and aws fields the cloud never returns, it used to copy the
+  program's value into state. Nothing checks that value against the cloud, so
+  a wrong one would leave state and the cloud disagreeing with a clean
+  preview. Now only the schema default is written (where the program leaves
+  the field out or sets the default); every other program value, and every
+  secret, is reported as `the cloud never returns this field` and left
+  unset, so the preview shows an update and `up` sends the program's value.
+
 ### Added
 
 - **`resolve import-file` fills pulumi-azure import IDs** (#128). For

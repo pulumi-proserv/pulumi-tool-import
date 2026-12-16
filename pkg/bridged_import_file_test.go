@@ -71,7 +71,9 @@ func patchedInputs(t *testing.T, out []byte, urn string) map[string]interface{} 
 	return nil
 }
 
-func TestPatchStateFromPreview_BridgedFillsNotReadFieldsFromProgram(t *testing.T) {
+// Nothing checks a program value for a field the cloud never returns, so the
+// patch writes only schema defaults and reports every other program value.
+func TestPatchStateFromPreview_BridgedReportsUnreturnedProgramValues(t *testing.T) {
 	t.Parallel()
 	stateData, dbURN := bridgedImportFileState(t)
 	preview := anPreview(t, step(dbURN, map[string]interface{}{
@@ -88,9 +90,8 @@ func TestPatchStateFromPreview_BridgedFillsNotReadFieldsFromProgram(t *testing.T
 	assert.Empty(t, result.Unsupported)
 	assert.Equal(t, map[string]interface{}{
 		"name":       "appdb",
-		"sampleName": "AdventureWorksLT", // from the program: Read never returns it
-		"createMode": "Default",          // the program leaves it out: the schema default
-	}, patchedInputs(t, out, dbURN), "a [secret] or unknown program value is never written to state")
+		"createMode": "Default", // the program leaves it out: the schema default
+	}, patchedInputs(t, out, dbURN), "program values the cloud never returns aren't written to state")
 	assert.Equal(t, 1, result.Patched)
 	assert.Equal(t, 1, result.SkippedSensitive)
 
@@ -98,12 +99,49 @@ func TestPatchStateFromPreview_BridgedFillsNotReadFieldsFromProgram(t *testing.T
 	rc := result.Resources[0]
 	assert.Equal(t, []providers.FieldChange{
 		{Path: "createMode", Value: "Default", Reason: "not_read", Evidence: "fields-file"},
-		{Path: "sampleName", Value: "AdventureWorksLT", Reason: "not_read", Evidence: "program"},
 	}, rc.Adds)
-	assert.Equal(t, []string{
-		"restorePointInTime: Read never returns it and the program's value is secret, which preview --json " +
-			"redacts; left unset, so preview shows the program setting it",
-	}, rc.Notes)
+	assert.Equal(t, []providers.Difference{
+		{Path: "restorePointInTime", Program: "[secret]", Why: unreturnedWhy},
+		{Path: "sampleName", Program: "AdventureWorksLT", Why: unreturnedWhy},
+	}, rc.Differences)
+	assert.Empty(t, rc.Notes)
+}
+
+// A program value equal to the schema default is what the patch would write
+// anyway, so it's written, from the program.
+func TestPatchStateFromPreview_BridgedWritesProgramValueEqualToDefault(t *testing.T) {
+	t.Parallel()
+	stateData, dbURN := bridgedImportFileState(t)
+	preview := anPreview(t, step(dbURN, map[string]interface{}{"name": "appdb", "createMode": "Default"}))
+
+	out, result, err := PatchStateFromPreview(stateData, preview,
+		NewImportFilePatchRegistry(azureNativeTestStrategy(t), bridgedImportFileFields()))
+	require.NoError(t, err)
+
+	assert.Equal(t, "Default", patchedInputs(t, out, dbURN)["createMode"])
+	rc := result.Resources[0]
+	assert.Equal(t, []providers.FieldChange{
+		{Path: "createMode", Value: "Default", Reason: "not_read", Evidence: "program"},
+	}, rc.Adds)
+	assert.Empty(t, rc.Differences)
+}
+
+// A program value that differs from the schema default is reported, and the
+// default isn't written in its place.
+func TestPatchStateFromPreview_BridgedReportsProgramValueOtherThanDefault(t *testing.T) {
+	t.Parallel()
+	stateData, dbURN := bridgedImportFileState(t)
+	preview := anPreview(t, step(dbURN, map[string]interface{}{"name": "appdb", "createMode": "Copy"}))
+
+	out, result, err := PatchStateFromPreview(stateData, preview,
+		NewImportFilePatchRegistry(azureNativeTestStrategy(t), bridgedImportFileFields()))
+	require.NoError(t, err)
+
+	_, has := patchedInputs(t, out, dbURN)["createMode"]
+	assert.False(t, has)
+	rc := result.Resources[0]
+	assert.Empty(t, rc.Adds)
+	assert.Equal(t, []providers.Difference{{Path: "createMode", Program: "Copy", Why: unreturnedWhy}}, rc.Differences)
 }
 
 func TestPatchStateFromPreview_BridgedWithoutRegistryStaysUnsupported(t *testing.T) {
