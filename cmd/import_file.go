@@ -40,10 +40,18 @@ func subscriptionDefault(flag string) string {
 	return os.Getenv("ARM_SUBSCRIPTION_ID")
 }
 
-func newResolveImportFileCmd() *cobra.Command {
+// renamed registers c under its old name: hidden, with a notice that
+// names the new command.
+func renamed(c *cobra.Command, oldName, newPath string) *cobra.Command {
+	c.Use = oldName
+	c.Deprecated = fmt.Sprintf("use %q; the source is the program, read from its preview", newPath)
+	return c
+}
+
+func newResolveProgramCmd() *cobra.Command {
 	var importPath, previewPath, fieldsPath, version, subscription, outPath string
 	cmd := &cobra.Command{
-		Use:   "import-file",
+		Use:   "program",
 		Short: "Fill Azure import IDs from the program's inputs and ARM ID templates",
 		Long: `Fill missing IDs in a Pulumi import file from the program that will own
 the resources, for resources with no Terraform or CloudFormation source.
@@ -62,7 +70,7 @@ ID, a Pulumi ancestor) and the subscription.
 Other packages are reported as unsupported; supply their IDs in the file.
 
   pulumi preview --import-file import.json --json > preview.json
-  pulumi-tool-import resolve import-file --import-file import.json \
+  pulumi-tool-import resolve program --import-file import.json \
     --preview-json preview.json -o import.json`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			data, err := os.ReadFile(importPath)
@@ -115,11 +123,11 @@ Other packages are reported as unsupported; supply their IDs in the file.
 	return cmd
 }
 
-func newPatchStateImportFileCmd() *cobra.Command {
+func newPatchStateProgramCmd() *cobra.Command {
 	var statePath, previewPath, fieldsPath, outPath, reportPath string
 	var dryRun, withoutAzurerm bool
 	cmd := &cobra.Command{
-		Use:   "import-file",
+		Use:   "program",
 		Short: "Correct imported state against the program's inputs",
 		Long: `Compare each imported azure-native resource with the program's checked
 inputs from "pulumi preview --json" and correct its stored inputs:
@@ -148,7 +156,7 @@ sends it. Fields Read does return always keep the cloud's value.
 
   pulumi stack export > state.json
   pulumi preview --json > preview.json
-  pulumi-tool-import patch-state import-file --state state.json \
+  pulumi-tool-import patch-state program --state state.json \
     --preview-json preview.json -o patched.json
   pulumi stack import --file patched.json && pulumi preview`,
 		RunE: func(cmd *cobra.Command, args []string) error {

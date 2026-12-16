@@ -12,25 +12,29 @@ patching imported state so `pulumi preview` comes back clean.
 It works from three sources. Each resource is handled by a strategy for its
 destination Pulumi package: the bridged `aws` and `azure` (azurerm)
 providers, `aws-native` import IDs for CloudFormation stacks, and
-`azure-native` from an import file. Other packages get a one-line
+`azure-native` from the program. Other packages get a one-line
 "not supported" message instead of another provider's rules. The
 [support matrix](docs/support-matrix.md) lists what each step does per
 package and source.
 
 - **Terraform / OpenTofu** — reads state + HCL configuration
 - **AWS CDK / CloudFormation** — reads a deployed CloudFormation stack
-- **Import file** — a `pulumi preview --import-file` skeleton plus
-  `pulumi preview --json` of the same program, for `azure-native`
+- **The program** — for resources built by hand (portal, CLI, scripts) with
+  no Terraform state or CloudFormation stack: a `pulumi preview
+  --import-file` skeleton plus `pulumi preview --json` of the program that
+  will own them. Azure only: pulumi-azure (`azure`), the recommended
+  target, and `azure-native`
 
 The commands form a pipeline:
 
 ```
 digest (tf|cfn)  →  resolve (tf|cfn)  →  import  →  patch-state  →  zero-diff preview
-                    resolve import-file                    patch-state import-file
+                    resolve program                        patch-state program
 ```
 
-The import-file source skips `digest`: the program and its preview supply
-what the other sources take from a digest.
+The program source skips `digest`: the program and its preview supply
+what the other sources take from a digest. `resolve import-file` and
+`patch-state import-file`, the old names, still run and print the new one.
 
 - **`digest`** — analyze the source (Terraform state/HCL, or a deployed
   CloudFormation stack) into an agent-safe JSON sidecar; auto-discovers secrets,
@@ -354,7 +358,7 @@ Some CFN resource types have no import path at all in the provider (pure
 association/toggle resources). Those are surfaced rather than emitted as
 guaranteed-to-fail entries.
 
-## `resolve import-file` (Azure)
+## `resolve program` (Azure)
 
 Fills missing Azure import IDs in a Pulumi import file from the program that
 will own the resources, for resources built by hand with no Terraform state
@@ -387,7 +391,7 @@ instead of creating them without their inputs:
 pulumi preview --json > preview.json
 pulumi up --target "<provider URN>" --yes   # one --target per explicit provider
 pulumi preview --import-file import.json
-pulumi plugin run import -- resolve import-file \
+pulumi plugin run import -- resolve program \
   --import-file import.json --preview-json preview.json \
   --subscription "$ARM_SUBSCRIPTION_ID" -o imports-ready.json
 ```
@@ -502,7 +506,33 @@ resolve sensitive values redacted from the digest.
 data without rebuilding; `go run ./internal/tools/fielddata export --kind aws`
 prints the built-in data as a starting point.
 
-## `patch-state import-file` (azure-native and bridged)
+## `patch-state program` (pulumi-azure and azure-native)
+
+Compares each imported resource with the program's checked inputs from
+`pulumi preview --json` and corrects its stored state, so preview shows only
+differences that would change the cloud.
+
+### pulumi-azure and other bridged packages
+
+Terraform-bridged resources (pulumi-azure, aws) get the fields their
+provider's Read never returns, as listed in the built-in field data, such as a SQL server's `administratorLoginPasswordWoVersion`. The
+value is the program's when it sets one, otherwise the schema default.
+`pulumi preview --json` always prints secrets as `[secret]`, so a secret
+such as `administratorLoginPassword` is reported and left unset, and the
+program still sends it. Values preview could not resolve are skipped.
+Every field Read does return keeps the cloud's value.
+
+pulumi-azure web apps and slots get the access-restriction default action
+Azure enforces when it returns none. Read stores that null as `""`, and the
+schema default is `Allow`. Azure enforces `Allow` while the site has no
+access rules and `Deny` once it has one: it appends a catch-all rule that
+azurerm drops from state. A write test confirmed this from outside, with 200
+vs 403. patch-state writes the enforced action into state. A `Deny` is
+reported, because pulumi-azure's default would open the site; declare `Deny`
+in the program to keep it closed. When scm uses the main site's rules, its
+default action is left as imported and reported.
+
+### azure-native
 
 Azure Native import copies the whole GET response into inputs, so the
 imported inputs differ from what the program sets. This command compares each
@@ -544,33 +574,14 @@ Object arrays are compared element by element. Elements pair by `name`, else
 `serviceEndpoints[0].provisioningState`. Outputs are never changed.
 Components get the program inputs that import doesn't record. So does an
 explicit provider that `pulumi import` created rather than one upped
-beforehand (see `resolve import-file`). The
+beforehand (see `resolve program`). The
 provider version comes from the state's provider resource, from
 `inputs.version` or a `default_3_27_0`-style name.
-
-Terraform-bridged resources (pulumi-azure, aws) in the same state get the
-fields their provider's Read never returns, as listed in the built-in field
-data, such as a SQL server's `administratorLoginPasswordWoVersion`. The
-value is the program's when it sets one, otherwise the schema default.
-`pulumi preview --json` always prints secrets as `[secret]`, so a secret
-such as `administratorLoginPassword` is reported and left unset, and the
-program still sends it. Values preview could not resolve are skipped.
-Every field Read does return keeps the cloud's value.
-
-pulumi-azure web apps and slots get the access-restriction default action
-Azure enforces when it returns none. Read stores that null as `""`, and the
-schema default is `Allow`. Azure enforces `Allow` while the site has no
-access rules and `Deny` once it has one: it appends a catch-all rule that
-azurerm drops from state. A write test confirmed this from outside, with 200
-vs 403. patch-state writes the enforced action into state. A `Deny` is
-reported, because pulumi-azure's default would open the site; declare `Deny`
-in the program to keep it closed. When scm uses the main site's rules, its
-default action is left as imported and reported.
 
 ```bash
 pulumi stack export > state.json
 pulumi preview --json --show-sames > preview.json
-pulumi plugin run import -- patch-state import-file \
+pulumi plugin run import -- patch-state program \
   --state state.json --preview-json preview.json \
   -o patched-state.json
 pulumi stack import --file patched-state.json

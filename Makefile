@@ -197,7 +197,7 @@ update-azure-native-azurerm-fields:
 	    --source importids/azure/v6/source.json --azure-native-version $(AZURE_NATIVE_VERSION) \
 	    $(if $(AZURERM_FIELDS_CHECK),--check)
 
-# pulumi-azure ARM ID templates for resolve import-file, from the azurerm and
+# pulumi-azure ARM ID templates for resolve program, from the azurerm and
 # pulumi-azure checkouts pinned in importids/azure/v6/source.json (see
 # update-azure-import-diff-fields):
 #   make update-azure-arm-ids AZURERM_CHECKOUT=<dir> PULUMI_AZURE_CHECKOUT=<dir>

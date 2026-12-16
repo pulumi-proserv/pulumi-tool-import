@@ -220,23 +220,23 @@ func assertProgramResolvesSameIDs(t *testing.T, ctx context.Context, binPath, re
 		t.Fatal(err)
 	}
 	fromProgramPath := filepath.Join(t.TempDir(), "program-import.json")
-	out, err := runToolAllowFail(t, ctx, binPath, repoRoot, env, "resolve", "import-file",
+	out, err := runToolAllowFail(t, ctx, binPath, repoRoot, env, "resolve", "program",
 		"--import-file", skeletonPath,
 		"--preview-json", previewPath,
 		"--out", fromProgramPath,
 	)
 	if err != nil {
-		t.Fatalf("resolve import-file: %v\n%s", err, out)
+		t.Fatalf("resolve program: %v\n%s", err, out)
 	}
 	want := readImportIDs(t, fromTFPath)
 	got := readImportIDs(t, fromProgramPath)
 	for name, id := range want {
 		if !strings.EqualFold(got[name], id) {
-			t.Errorf("resolve import-file: %s has ID %q, want %q (from the Terraform state)", name, got[name], id)
+			t.Errorf("resolve program: %s has ID %q, want %q (from the Terraform state)", name, got[name], id)
 		}
 	}
 	if t.Failed() {
-		t.Logf("resolve import-file output:\n%s", out)
+		t.Logf("resolve program output:\n%s", out)
 	}
 }
 

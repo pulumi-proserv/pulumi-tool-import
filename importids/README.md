@@ -57,7 +57,7 @@ import by it, so they pass through as well.
 
 `azure-native` has no catalog here. Its import IDs are the ARM path
 templates in the provider's own metadata, read from the installed plugin
-for the exact version (`resolve import-file`). `aws-native` IDs come from
+for the exact version (`resolve program`). `aws-native` IDs come from
 CloudFormation (`resolve cfn --provider native`). The
 [support matrix](../docs/support-matrix.md) lists every package.
 

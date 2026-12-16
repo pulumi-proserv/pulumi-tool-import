@@ -46,9 +46,9 @@ func TestResolveImportFile_Strict(t *testing.T) {
 	for _, strict := range []bool{false, true} {
 		_ = os.Remove(outPath)
 		var stderr bytes.Buffer
-		root := strictParent(newResolveImportFileCmd())
+		root := strictParent(newResolveProgramCmd())
 		root.SetErr(&stderr)
-		args := []string{"import-file", "--import-file", importPath, "--preview-json", previewPath, "-o", outPath}
+		args := []string{"program", "--import-file", importPath, "--preview-json", previewPath, "-o", outPath}
 		if strict {
 			args = append(args, "--strict")
 		}
@@ -69,11 +69,21 @@ func TestResolveImportFile_Strict(t *testing.T) {
 
 func TestStrictFlagOnResolveAndPatchState(t *testing.T) {
 	for _, path := range [][]string{
-		{"resolve", "tf"}, {"resolve", "cfn"}, {"resolve", "import-file"},
-		{"patch-state", "tf"}, {"patch-state", "cfn"}, {"patch-state", "import-file"},
+		{"resolve", "tf"}, {"resolve", "cfn"}, {"resolve", "program"},
+		{"patch-state", "tf"}, {"patch-state", "cfn"}, {"patch-state", "program"},
 	} {
 		cmd, _, err := rootCmd.Find(path)
 		require.NoError(t, err)
 		assert.NotNil(t, cmd.InheritedFlags().Lookup("strict"), "%v", path)
+	}
+}
+
+func TestImportFileCommandsRenamedToProgram(t *testing.T) {
+	for _, parent := range []string{"resolve", "patch-state"} {
+		cmd, _, err := rootCmd.Find([]string{parent, "import-file"})
+		require.NoError(t, err)
+		assert.Equal(t, "import-file", cmd.Name(), "the old name still runs")
+		assert.Contains(t, cmd.Deprecated, parent+" program", "and names the new command")
+		assert.NotNil(t, cmd.InheritedFlags().Lookup("strict"))
 	}
 }

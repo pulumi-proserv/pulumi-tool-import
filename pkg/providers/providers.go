@@ -64,7 +64,7 @@ func DescribeSource(kind string) string {
 	case SourceCFN, SourceCFNImport:
 		return "from CloudFormation"
 	case SourceImportFile:
-		return "from an import file"
+		return "from the program"
 	}
 	return "from " + kind
 }

@@ -39,7 +39,7 @@ func main() {
 	checkout := flag.String("azurerm", "", "azurerm checkout (v4.81.0)")
 	version := flag.String("azure-native-version", "3.27.0", "azure-native version whose metadata to load")
 	fieldData := flag.String("field-data", "", "write-test field data JSON (default: the built-in data)")
-	reportPath := flag.String("report", "", "patch-state import-file --report-json output for the validation fixture")
+	reportPath := flag.String("report", "", "patch-state program --report-json output for the validation fixture")
 	pulumiAzure := flag.String("pulumi-azure", "", "pulumi-azure checkout (v6.40.2); its schema.json and bridge-metadata.json name the inputs")
 	out := flag.String("out", "docs/azurerm-evidence", "output directory")
 	gen := flag.Bool("generate", false, "generate pkg/azurenative/zz_azurerm_fields.go instead of the measurement")

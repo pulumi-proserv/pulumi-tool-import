@@ -59,9 +59,9 @@ func TestPatchStateImportFile_PulumiAzureNotReadFieldsFromProgram(t *testing.T) 
 	}
 
 	var stderr bytes.Buffer
-	root := strictParent(newPatchStateImportFileCmd())
+	root := strictParent(newPatchStateProgramCmd())
 	root.SetErr(&stderr)
-	root.SetArgs([]string{"import-file", "--state", statePath, "--preview-json", previewPath, "-o", outPath, "--strict"})
+	root.SetArgs([]string{"program", "--state", statePath, "--preview-json", previewPath, "-o", outPath, "--strict"})
 	require.NoError(t, root.Execute(), stderr.String())
 
 	data, err := os.ReadFile(outPath)

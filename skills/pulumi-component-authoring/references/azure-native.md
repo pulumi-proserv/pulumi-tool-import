@@ -239,8 +239,30 @@ apply at runtime in the bridged provider: schema defaults, Optional+Computed
 fields and azurerm's read code keep an imported resource quiet when the program
 leaves a field out. azure-native has none of that, so every field Azure returns
 and the program omits is a potential difference. pulumi-tool-import supports
-both: `resolve import-file` and `patch-state import-file` work on the bridged
-`azure` package too.
+both.
+
+To adopt resources built by hand (portal, CLI, scripts) into the component,
+with no Terraform state to migrate from, the program is the source:
+
+```bash
+pulumi preview --json > preview.json               # the program's inputs
+pulumi preview --import-file import.json           # the import skeleton
+pulumi plugin run import -- resolve program \
+  --import-file import.json --preview-json preview.json -o imports-ready.json
+pulumi import --file imports-ready.json --yes --generate-code=false
+pulumi stack export > state.json
+pulumi preview --json --show-sames > preview.json
+pulumi plugin run import -- patch-state program \
+  --state state.json --preview-json preview.json -o patched.json
+pulumi stack import --file patched.json
+```
+
+`resolve program` builds each ARM ID from the program's inputs (`name`,
+`resourceGroupName`, parent IDs such as a slot's `appServiceId`) and the
+subscription (`--subscription` or `$ARM_SUBSCRIPTION_ID`). An entry it can't
+fill is reported with the input it needed: set that input to the resource's
+real name, or put the ID in the file. Create the program's explicit providers
+first (`pulumi up --target <provider URN>`), so the import refers to them.
 
 Before choosing `@pulumi/azure`, check:
 
@@ -269,14 +291,14 @@ Before choosing `@pulumi/azure`, check:
 To bring existing Azure resources under an `azure-native` component, write
 the component, generate an import skeleton with
 `pulumi preview --import-file import.json`, and run pulumi-tool-import:
-`resolve import-file` fills each ARM ID from the program's inputs and the
-provider metadata, and after `pulumi import`, `patch-state import-file`
+`resolve program` fills each ARM ID from the program's inputs and the
+provider metadata, and after `pulumi import`, `patch-state program`
 corrects the imported inputs against the program so the preview shows only
 real differences. Import copies the whole GET response into inputs; without
 this step the preview shows false updates and replacements (subnet
 `privateEndpointNetworkPolicies`, for example).
 
-What `patch-state import-file` can't settle, it reports, with a `fix:` where one
+What `patch-state program` can't settle, it reports, with a `fix:` where one
 program change would clear it. Make those changes in the component:
 
 - **Tags.** azure-native sends `tags` whole, so an `up` deletes any tag the

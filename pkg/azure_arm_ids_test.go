@@ -197,6 +197,6 @@ func TestResolveProgramImportIDs_PulumiAzureAndAzureNative(t *testing.T) {
 	assert.Equal(t, rgID+"/providers/Microsoft.Network/virtualNetworks/vnet-2", importFile.Resources[5].ID)
 	assert.Empty(t, importFile.Resources[6].ID)
 	assert.Equal(t, 4, res.Filled, res.Notes)
-	assert.Equal(t, []string{"aws:s3/bucket:Bucket b: aws import IDs not supported from an import file; supply them in the import file"},
+	assert.Equal(t, []string{"aws:s3/bucket:Bucket b: aws import IDs not supported from the program; supply them in the import file"},
 		res.Unsupported)
 }

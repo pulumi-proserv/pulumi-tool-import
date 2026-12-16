@@ -10,7 +10,7 @@ any package.
 
 ## Import IDs (`resolve`)
 
-| Package | Terraform (`resolve tf`) | CloudFormation (`resolve cfn`) | Import file (`resolve import-file`) |
+| Package | Terraform (`resolve tf`) | CloudFormation (`resolve cfn`) | Program (`resolve program`) |
 |---|---|---|---|
 | `aws` | Catalog for the Pulumi major: `importids/aws/v6`, `importids/aws/v7` | Composed from the CloudFormation spec (`--provider classic`) | Unsupported |
 | `azure` (azurerm) | Catalog `importids/azure/v6`. Every type imports by its state `id`. There is no v7 catalog | Not applicable | Unsupported |
@@ -28,7 +28,7 @@ any package.
 
 ## State patching (`patch-state`)
 
-| Package | Terraform (`patch-state tf`) | CloudFormation (`patch-state cfn`) | Import file (`patch-state import-file`) |
+| Package | Terraform (`patch-state tf`) | CloudFormation (`patch-state cfn`) | Program (`patch-state program`) |
 |---|---|---|---|
 | `aws` | Built-in field data, asset sentinels, Lambda code, raw-state deltas. Stack or file mode | Same field data, plus Lambda code download. File mode only | Unsupported |
 | `azure` (azurerm) | Built-in field data. It covers only the fixture's types so far | Not applicable | Unsupported |
