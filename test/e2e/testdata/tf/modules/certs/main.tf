@@ -1,5 +1,5 @@
 # A module holding one non-importable resource, so the migration has a
-# module -> Pulumi component mapping to resolve.
+# component's child to map.
 #
 # Real migrations map Terraform modules to Pulumi components, which makes a
 # component parent the common shape rather than an edge case. It changes two

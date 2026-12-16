@@ -64,24 +64,6 @@ func TestValidateRecover_NumberOutputRecoversAsNumberNotString(t *testing.T) {
 	assert.True(t, isNumber, "count must recover as a raw JSON number, got %#v (%T)", back["count"], back["count"])
 }
 
-func TestNormalizeTFName(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		input, expected string
-	}{
-		{"this[\"/clf-DEV/cf_rds_credentials\"]", "/clf-DEV/cf_rds_credentials"},
-		{"bucket[\"my-bucket\"]", "my-bucket"},
-		{"public[0]", "0"},
-		{"plain_name", "plain_name"},
-		{"this", "this"},
-		{`params["a].b\"\\c"]`, `a].b"\c`},
-		{"params[", "params["},
-	}
-	for _, tc := range tests {
-		assert.Equal(t, tc.expected, normalizeTFName(tc.input), "input: %s", tc.input)
-	}
-}
-
 func TestShortPulumiType(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -155,7 +137,7 @@ func TestPatchState_PatchesFromDigest(t *testing.T) {
 		"aws_secretsmanager_secret.my_secret": "my-secret",
 	}
 
-	patched, result, err := PatchState(stateData, &digest, fields, nil, resourceMappings, nil, "")
+	patched, result, err := PatchState(stateData, &digest, fields, resourceMappings, nil, "")
 	require.NoError(t, err)
 	assert.Equal(t, 1, result.Patched)
 	assert.Equal(t, 1, result.FieldsFromDigest)   // recovery_window_in_days=0 from digest
@@ -224,7 +206,7 @@ func TestPatchState_NotReadNumericField_JSONNumber_PatchesInputAndOutput(t *test
 		"aws_secretsmanager_secret.my_secret": "my-secret",
 	}
 
-	patched, result, err := PatchState(stateData, &digest, fields, nil, resourceMappings, nil, "")
+	patched, result, err := PatchState(stateData, &digest, fields, resourceMappings, nil, "")
 	require.NoError(t, err)
 	assert.Equal(t, 1, result.Patched)
 	assert.Equal(t, 1, result.FieldsFromDigest)
@@ -303,7 +285,7 @@ func TestPatchState_OutputStaleBoolean(t *testing.T) {
 		"aws_iam_role.my_role": "my-role",
 	}
 
-	patched, result, err := PatchState(stateData, &digest, fields, nil, resourceMappings, nil, "")
+	patched, result, err := PatchState(stateData, &digest, fields, resourceMappings, nil, "")
 	require.NoError(t, err)
 	assert.Equal(t, 1, result.Patched)
 	assert.Equal(t, 1, result.FieldsFromDigest)
@@ -376,7 +358,7 @@ func TestPatchState_ConformToDelta_NoDeltaPassthrough(t *testing.T) {
 		"aws_iam_role.my_role": "my-role",
 	}
 
-	patched, _, err := PatchState(stateData, &digest, fields, nil, resourceMappings, nil, "")
+	patched, _, err := PatchState(stateData, &digest, fields, resourceMappings, nil, "")
 	require.NoError(t, err)
 
 	var patchedState map[string]interface{}
@@ -453,12 +435,11 @@ func TestPatchState_ModuleLevelMatching(t *testing.T) {
 		},
 	}
 
-	// Module mapping (no resource mapping — must use module-level matching)
-	moduleMappings := map[string]string{
-		"module.my_secrets": "my-secrets",
+	resourceMappings := map[string]string{
+		`module.my_secrets.aws_secretsmanager_secret.this["/my/creds"]`: "my-secrets-/my/creds",
 	}
 
-	patched, result, err := PatchState(stateData, &digest, fields, moduleMappings, nil, nil, "")
+	patched, result, err := PatchState(stateData, &digest, fields, resourceMappings, nil, "")
 	require.NoError(t, err)
 	assert.Equal(t, 1, result.Patched)
 	assert.Equal(t, 1, result.FieldsFromDigest) // 0 from digest, not default 30
@@ -510,7 +491,7 @@ func TestPatchState_DefaultFallback(t *testing.T) {
 		},
 	}
 
-	patched, result, err := PatchState(stateData, &digest, fields, nil, nil, nil, "")
+	patched, result, err := PatchState(stateData, &digest, fields, nil, nil, "")
 	require.NoError(t, err)
 	assert.Equal(t, 1, result.Patched)
 	assert.Equal(t, 0, result.FieldsFromDigest)
@@ -574,7 +555,7 @@ func TestPatchState_SkipsSensitive(t *testing.T) {
 		"aws_rds_cluster.my_cluster": "my-cluster",
 	}
 
-	_, result, err := PatchState(stateData, &digest, fields, nil, resourceMappings, nil, "")
+	_, result, err := PatchState(stateData, &digest, fields, resourceMappings, nil, "")
 	require.NoError(t, err)
 	assert.Equal(t, 1, result.SkippedSensitive)   // masterPassword
 	assert.Equal(t, 1, result.FieldsFromDefaults) // applyImmediately=false
@@ -631,7 +612,7 @@ func TestPatchState_ResolveSensitiveFromConfig(t *testing.T) {
 		"my_cluster_master_password": "super-secret-pw",
 	}
 
-	patched, result, err := PatchState(stateData, &digest, fields, nil, resourceMappings, configSecrets, "")
+	patched, result, err := PatchState(stateData, &digest, fields, resourceMappings, configSecrets, "")
 	require.NoError(t, err)
 	assert.Equal(t, 1, result.Patched)
 	assert.Equal(t, 1, result.FieldsFromDigest) // resolved from config
@@ -710,7 +691,7 @@ func TestPatchState_ResolveSensitiveReplacesNullSentinel(t *testing.T) {
 		"my_cluster_master_password": "super-secret-pw",
 	}
 
-	patched, result, err := PatchState(stateData, &digest, fields, nil, resourceMappings, configSecrets, "")
+	patched, result, err := PatchState(stateData, &digest, fields, resourceMappings, configSecrets, "")
 	require.NoError(t, err)
 	assert.Equal(t, 1, result.Patched)
 	assert.Equal(t, 1, result.FieldsFromDigest)
@@ -788,7 +769,7 @@ func TestPatchState_AssetSentinel(t *testing.T) {
 		"aws_s3_object.my_obj": "my-obj",
 	}
 
-	patched, result, err := PatchState(stateData, &digest, fields, nil, resourceMappings, nil, tmpDir)
+	patched, result, err := PatchState(stateData, &digest, fields, resourceMappings, nil, tmpDir)
 	require.NoError(t, err)
 	assert.Equal(t, 1, result.Patched)
 	assert.Equal(t, 1, result.FieldsFromDigest)
@@ -882,7 +863,7 @@ func TestPatchState_PreservesRawStateDelta(t *testing.T) {
 		"aws_secretsmanager_secret.foo": "my-secret",
 	}
 
-	patched, result, err := PatchState(stateData, &digest, fields, nil, resourceMappings, nil, "")
+	patched, result, err := PatchState(stateData, &digest, fields, resourceMappings, nil, "")
 	require.NoError(t, err)
 	assert.Equal(t, 1, result.Patched)
 
@@ -964,7 +945,7 @@ func TestPatchState_InjectsAssetDelta(t *testing.T) {
 		"aws_s3_object.my_obj": "my-obj",
 	}
 
-	patched, result, err := PatchState(stateData, &digest, fields, nil, resourceMappings, nil, tmpDir)
+	patched, result, err := PatchState(stateData, &digest, fields, resourceMappings, nil, tmpDir)
 	require.NoError(t, err)
 	assert.Equal(t, 1, result.Patched)
 
@@ -1057,7 +1038,7 @@ func TestPatchState_InjectsArchiveDelta(t *testing.T) {
 		"aws_lambda_function.my_fn": "my-fn",
 	}
 
-	patched, result, err := PatchState(stateData, &digest, fields, nil, resourceMappings, nil, tmpDir)
+	patched, result, err := PatchState(stateData, &digest, fields, resourceMappings, nil, tmpDir)
 	require.NoError(t, err)
 	assert.Equal(t, 1, result.Patched)
 
@@ -1142,7 +1123,7 @@ func TestPatchState_CamelCasesNestedDigestKeys(t *testing.T) {
 		"aws_rds_cluster_parameter_group.my_params": "my-params",
 	}
 
-	patched, result, err := PatchState(stateData, &digest, fields, nil, resourceMappings, nil, "")
+	patched, result, err := PatchState(stateData, &digest, fields, resourceMappings, nil, "")
 	require.NoError(t, err)
 	assert.Equal(t, 1, result.Patched)
 	assert.Equal(t, 1, result.FieldsFromDigest)
@@ -1287,7 +1268,7 @@ func TestPatchState_NoMatchIsNamedPerResource(t *testing.T) {
 		Modules: map[string]*ModuleMapEntry{},
 	}
 
-	_, result, err := PatchState(state, digest, fields, nil,
+	_, result, err := PatchState(state, digest, fields,
 		map[string]string{"aws_s3_bucket_object.matched": "matched"}, nil, "")
 	require.NoError(t, err)
 	require.Equal(t, 2, result.NoMatch)

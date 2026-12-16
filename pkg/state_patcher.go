@@ -29,14 +29,12 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
 
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/lambda"
-	"github.com/pulumi-proserv/pulumi-tool-import/internal/tfaddr"
 	"github.com/pulumi-proserv/pulumi-tool-import/pkg/providers"
 	"github.com/pulumi/pulumi-terraform-bridge/v3/pkg/tfbridge"
 	"github.com/pulumi/pulumi/sdk/v3/go/common/resource"
@@ -107,11 +105,14 @@ type PatchStateResult struct {
 	NoMatch                int
 	// NoMatchNotes names the resources counted in NoMatch, one line each (a
 	// no-match resource that still took a default counts in Patched, not here).
-	NoMatchNotes   []string
-	NoFields       int
-	DigestMapped   int
-	DeltaValidated int // resources whose delta passed Recover validation
-	DeltaFailed    int // resources whose delta failed Recover (outputs reverted)
+	NoMatchNotes []string
+	// MappingWarnings are the resource mappings that paired nothing or paired
+	// resources of different types.
+	MappingWarnings []string `json:",omitempty"`
+	NoFields        int
+	DigestMapped    int
+	DeltaValidated  int // resources whose delta passed Recover validation
+	DeltaFailed     int // resources whose delta failed Recover (outputs reverted)
 	// Resources is the per-resource report, recorded by strategies that
 	// compare against the program (azure-native).
 	Resources []ResourceCorrections `json:",omitempty"`
@@ -391,180 +392,36 @@ func lookupProviderVersion(providerRef string, providerVersions map[string]strin
 	return providerVersions[providerRef]
 }
 
-// BuildDigestNameMap matches state resources to digest resources: explicit
-// resource-level mappings first, then within each mapped module and at the
-// root, name matches (TF name, TF name without its `this["key"]` wrapper, or
-// the digest's translated Pulumi name), and finally "exactly one unmatched
-// state resource and exactly one unused candidate of this type". A digest
-// resource is matched at most once, and the result does not depend on map
-// iteration order.
-//
-// The guessing is deliberate: a wrong match at worst patches a value the
-// verifying preview then flags, while refusing to guess would leave real
-// resources unpatched over cosmetic name differences. When several state
-// resources compete for one candidate there is nothing to guess from, so none
-// of them takes it. InjectNonImportable
-// takes the opposite stance — exact type+name or fail — because its wrong
-// match corrupts state. matchChildren (pkg/import_filler.go) is the
-// near-identical import-file counterpart: only this one has the
-// normalized-name pass, only that one warns on ambiguity, and a change to the
-// shared fallback rules usually belongs in both (#37 tracks consolidation).
-func BuildDigestNameMap(
-	digest *ModuleMap,
-	moduleMappings, resourceMappings map[string]string,
-	stateResources []json.RawMessage,
-	stateResourceNames map[string]stateResourceInfo,
-) map[string]*ModuleResource {
-	result := make(map[string]*ModuleResource)
-
-	// Index all managed digest resources by TF address.
-	tfByAddress := map[string]*ModuleResource{}
-	for i := range digest.RootResources {
-		r := &digest.RootResources[i]
-		if r.Mode == "managed" {
-			tfByAddress[r.TerraformAddress] = r
+// stateTargets lists the custom resources in an exported state as mapping
+// targets, keyed by URN.
+func stateTargets(resourcesRaw []interface{}) []mappingTarget {
+	parents := map[string]string{}
+	for _, raw := range resourcesRaw {
+		if r, ok := raw.(map[string]interface{}); ok {
+			urn, _ := r["urn"].(string)
+			parents[urn], _ = r["parent"].(string)
 		}
 	}
-	collectAllResources(digest.Modules, tfByAddress)
-
-	// Phase 1: Resource-level mappings (direct).
-	for tfAddr, pulumiName := range resourceMappings {
-		if r, ok := tfByAddress[tfAddr]; ok {
-			result[pulumiName] = r
-		}
-	}
-
-	// Digest resources matched by a mapping are taken; later phases must not
-	// hand them out again.
-	used := map[string]bool{}
-	for _, r := range result {
-		used[r.TerraformAddress] = true
-	}
-
-	// Phase 2: Module-level matching.
-	tfByModule := map[string][]ModuleResource{}
-	collectModuleResources(digest.Modules, tfByModule)
-
-	for _, tfModulePath := range sortedKeys(moduleMappings) {
-		componentName := moduleMappings[tfModulePath]
-		tfResources, ok := tfByModule[tfModulePath]
-		if !ok {
+	var targets []mappingTarget
+	for _, raw := range resourcesRaw {
+		r, _ := raw.(map[string]interface{})
+		if custom, _ := r["custom"].(bool); !custom {
 			continue
 		}
-		var children []stateResourceInfo
-		for _, info := range stateResourceNames {
-			if info.parentName == componentName {
-				children = append(children, info)
-			}
-		}
-		candidates := make([]*ModuleResource, 0, len(tfResources))
-		for i := range tfResources {
-			candidates = append(candidates, &tfResources[i])
-		}
-		matchByName(children, candidates, func(child stateResourceInfo) string {
-			return extractImportSuffix(child.name, componentName)
-		}, used, result)
-	}
-
-	// Phase 3: Root resources (parented to Stack).
-	var roots []stateResourceInfo
-	for _, info := range stateResourceNames {
-		if info.isRoot {
-			roots = append(roots, info)
-		}
-	}
-	rootCandidates := make([]*ModuleResource, 0, len(digest.RootResources))
-	for i := range digest.RootResources {
-		rootCandidates = append(rootCandidates, &digest.RootResources[i])
-	}
-	matchByName(roots, rootCandidates, func(child stateResourceInfo) string { return child.name }, used, result)
-
-	return result
-}
-
-// matchByName matches state resources to digest candidates of the same
-// Pulumi type. Name matches go first, for every state resource: the TF name,
-// the TF name without its instance-key wrapper, or the digest's translated
-// Pulumi name. Only then does the fallback run, and only where it is
-// unambiguous: exactly one unmatched state resource and exactly one unused
-// candidate of a type. State resources are visited in name order so the
-// result never depends on map iteration.
-func matchByName(
-	stateRes []stateResourceInfo,
-	candidates []*ModuleResource,
-	nameOf func(stateResourceInfo) string,
-	used map[string]bool,
-	result map[string]*ModuleResource,
-) {
-	sort.Slice(stateRes, func(i, j int) bool { return stateRes[i].name < stateRes[j].name })
-
-	byType := map[string][]*ModuleResource{}
-	for _, r := range candidates {
-		if r.Mode != "managed" {
-			continue
-		}
-		if pulumiType := extractTypeFromURN(r.TranslatedURN); pulumiType != "" {
-			byType[pulumiType] = append(byType[pulumiType], r)
-		}
-	}
-
-	unmatched := map[string][]stateResourceInfo{}
-	for _, info := range stateRes {
-		if _, already := result[info.name]; already {
-			continue
-		}
-		name := nameOf(info)
-		var hit *ModuleResource
-		for _, r := range byType[info.resourceType] {
-			if used[r.TerraformAddress] {
-				continue
-			}
-			tfName := extractResourceName(r.TerraformAddress)
-			if tfName == name || normalizeTFName(tfName) == name || urnName(r.TranslatedURN) == info.name {
-				hit = r
+		urn, _ := r["urn"].(string)
+		resType, _ := r["type"].(string)
+		t := mappingTarget{key: urn, resourceType: resType, path: []string{urnName(urn)}}
+		seen := map[string]bool{}
+		for parent := parents[urn]; parent != "" && !seen[parent]; parent = parents[parent] {
+			seen[parent] = true
+			if strings.Contains(parent, "::pulumi:pulumi:Stack::") {
 				break
 			}
+			t.path = append([]string{urnName(parent)}, t.path...)
 		}
-		if hit != nil {
-			result[info.name] = hit
-			used[hit.TerraformAddress] = true
-			continue
-		}
-		unmatched[info.resourceType] = append(unmatched[info.resourceType], info)
+		targets = append(targets, t)
 	}
-
-	for pulumiType, infos := range unmatched {
-		if len(infos) != 1 {
-			continue
-		}
-		var free []*ModuleResource
-		for _, r := range byType[pulumiType] {
-			if !used[r.TerraformAddress] {
-				free = append(free, r)
-			}
-		}
-		if len(free) == 1 {
-			result[infos[0].name] = free[0]
-			used[free[0].TerraformAddress] = true
-		}
-	}
-}
-
-func sortedKeys(m map[string]string) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
-}
-
-// stateResourceInfo holds the minimal info needed from a state resource for matching.
-type stateResourceInfo struct {
-	name         string
-	resourceType string
-	parentName   string
-	isRoot       bool // parented directly to Stack
+	return targets
 }
 
 // patchResourceFieldsResult holds the per-resource patching outcome.
@@ -839,11 +696,11 @@ func PatchState(
 	stateData []byte,
 	digest *ModuleMap,
 	fieldsFile *FieldsFile,
-	moduleMappings, resourceMappings map[string]string,
+	resourceMappings map[string]string,
 	configSecrets map[string]string,
 	configDir string,
 ) ([]byte, *PatchStateResult, error) {
-	return PatchStateWithArchiveOptions(stateData, digest, fieldsFile, moduleMappings, resourceMappings, configSecrets, configDir, ArchiveOptions{})
+	return PatchStateWithArchiveOptions(stateData, digest, fieldsFile, resourceMappings, configSecrets, configDir, ArchiveOptions{})
 }
 
 // ArchiveOptions supplies optional program evidence for artifact selection.
@@ -858,7 +715,7 @@ func PatchStateWithArchiveOptions(
 	stateData []byte,
 	digest *ModuleMap,
 	fieldsFile *FieldsFile,
-	moduleMappings, resourceMappings map[string]string,
+	resourceMappings map[string]string,
 	configSecrets map[string]string,
 	configDir string,
 	archiveOptions ArchiveOptions,
@@ -886,40 +743,15 @@ func PatchStateWithArchiveOptions(
 	// Build provider version map: provider URN → version string.
 	providerVersions := buildProviderVersions(resourcesRaw)
 
-	// Extract resource info from state for matching.
-	stateInfos := make(map[string]stateResourceInfo)
-	for _, raw := range resourcesRaw {
-		rMap, ok := raw.(map[string]interface{})
-		if !ok {
-			continue
-		}
-		custom, _ := rMap["custom"].(bool)
-		if !custom {
-			continue
-		}
-		urn, _ := rMap["urn"].(string)
-		resType, _ := rMap["type"].(string)
-		parent, _ := rMap["parent"].(string)
-
-		name := urnName(urn)
-		parentName := urnName(parent)
-		isRoot := strings.Contains(parent, "pulumi:pulumi:Stack") || parent == ""
-
-		stateInfos[name] = stateResourceInfo{
-			name:         name,
-			resourceType: resType,
-			parentName:   parentName,
-			isRoot:       isRoot,
-		}
+	paired, mappingWarnings, err := pairMapped(digest, resourceMappings, stateTargets(resourcesRaw), "state")
+	if err != nil {
+		return nil, nil, err
 	}
 
-	// Build digest name map.
-	nameMap := BuildDigestNameMap(digest, moduleMappings, resourceMappings, nil, stateInfos)
-
-	result := &PatchStateResult{DigestMapped: len(nameMap)}
+	result := &PatchStateResult{DigestMapped: len(paired), MappingWarnings: mappingWarnings}
 	patchOpts := newBridgedPatchOptions(fieldsFile, configSecrets, configDir, archiveOptions, providerVersions)
-	matchSource := func(_, name, _ string) providers.SourceRecord {
-		if r := nameMap[name]; r != nil {
+	matchSource := func(urn, _, _ string) providers.SourceRecord {
+		if r := paired[urn]; r != nil {
 			return TFSource{Resource: r}
 		}
 		return nil
@@ -1553,18 +1385,6 @@ func isNullSentinel(v interface{}) bool {
 		return !isStr || s == "" || s == "null" || s == `""`
 	}
 	return false
-}
-
-// normalizeTFName extracts the for_each key from a TF resource name.
-// resourceName["key"] → key (strips any resource name prefix and brackets/quotes)
-// resourceName[0] → 0
-// plain_name → plain_name (no for_each key)
-func normalizeTFName(name string) string {
-	instance, err := tfaddr.ParseName(name)
-	if err != nil || instance.Key == nil {
-		return name
-	}
-	return tfaddr.KeyValue(instance.Key)
 }
 
 // urnName extracts the last segment of a URN.

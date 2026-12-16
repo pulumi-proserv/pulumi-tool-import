@@ -286,8 +286,9 @@ args interface accordingly: keep naming fields plain `string`, keep value fields
 `Input<T>`.
 
 **When the component's resources will be imported from existing infrastructure,
-the suffix is not free** — it must match the source system's resource identifier
-so import tooling can pair the two up. See the
+base the suffix on the source system's resource identifier.** CloudFormation
+imports are matched by it; Terraform imports use a mappings file, which is
+easier to write and check when the names agree. See the
 **pulumi-terraform-module-to-component** and **cdk-construct-to-component**
 skills for the respective rules.
 

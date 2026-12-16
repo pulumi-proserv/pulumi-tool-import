@@ -22,7 +22,6 @@ import (
 	"strings"
 
 	"github.com/pulumi-proserv/pulumi-tool-import/importids/catalog"
-	"github.com/pulumi-proserv/pulumi-tool-import/internal/tfaddr"
 	"github.com/pulumi-proserv/pulumi-tool-import/pkg/importid"
 	"github.com/pulumi-proserv/pulumi-tool-import/pkg/providers"
 )
@@ -36,6 +35,16 @@ type ImportEntry struct {
 	Provider  string `json:"provider,omitempty"`
 	Component bool   `json:"component,omitempty"`
 	Version   string `json:"version,omitempty"`
+	// LogicalName is the resource's name in the program, set when Name had to
+	// differ from it to stay unique in the file.
+	LogicalName string `json:"logicalName,omitempty"`
+}
+
+func (e *ImportEntry) logicalName() string {
+	if e.LogicalName != "" {
+		return e.LogicalName
+	}
+	return e.Name
 }
 
 // ImportFile represents the top-level Pulumi import file structure.
@@ -49,7 +58,9 @@ type FillResult struct {
 	Filled    int
 	Skipped   int
 	Unmatched int
-	Warnings  []string
+	// UnmatchedEntries names the entries counted in Unmatched, one line each.
+	UnmatchedEntries []string `json:",omitempty"`
+	Warnings         []string
 	// NonImportable lists resources left out of the import file because their
 	// Terraform type declares no importer.
 	NonImportable []NonImportableResource
@@ -60,7 +71,7 @@ type FillResult struct {
 type NonImportableResource struct {
 	// Type is the Pulumi type token.
 	Type string `json:"type"`
-	// Name is the Pulumi resource name from the import file.
+	// Name is the resource's name in the Pulumi program.
 	Name string `json:"name"`
 	// Parent is the import-file parent component name, if any.
 	Parent string `json:"parent,omitempty"`
@@ -133,119 +144,30 @@ func collectTaggedPlaceholders(v interface{}, record func(path string)) {
 	}
 }
 
-// FillImportFile matches TF resources from a digest to Pulumi import file entries
-// and fills in placeholder import IDs. It modifies importFile in place.
-//
-// moduleMappings maps TF module paths to Pulumi component names (e.g., "module.core_rds" → "core_rds").
-// resourceMappings maps TF resource addresses to Pulumi resource names (e.g., "aws_s3_bucket.my_bucket" → "my_bucket").
-func FillImportFile(digest *ModuleMap, importFile *ImportFile, moduleMappings, resourceMappings map[string]string) *FillResult {
+// FillImportFile fills placeholder import IDs from the digest, in place. An
+// entry is filled only when resourceMappings (TF address to Pulumi resource)
+// names it; see pairMapped. Every other entry keeps its placeholder and is
+// listed in the result.
+func FillImportFile(digest *ModuleMap, importFile *ImportFile, resourceMappings map[string]string) (*FillResult, error) {
 	result := &FillResult{}
 	state := &fillState{result: result, dropped: map[*ImportEntry]bool{}}
 
-	// Build a lookup of all TF resources by address for resource-level mappings.
-	tfByAddress := map[string]*ModuleResource{}
-	for i := range digest.RootResources {
-		r := &digest.RootResources[i]
-		if r.Mode == "managed" {
-			tfByAddress[r.TerraformAddress] = r
-		}
+	targets := importFileTargets(importFile)
+	paired, warnings, err := pairMapped(digest, resourceMappings, targets, "import file")
+	if err != nil {
+		return nil, err
 	}
-	collectAllResources(digest.Modules, tfByAddress)
-
-	// Build a lookup of import entries by name for resource-level mappings.
-	importByName := map[string]*ImportEntry{}
-	for i := range importFile.Resources {
-		entry := &importFile.Resources[i]
-		if !entry.Component {
-			importByName[entry.Name] = entry
-		}
-	}
-
-	// Phase 1: Apply resource-level mappings (direct TF address → Pulumi name).
-	for tfAddr, pulumiName := range resourceMappings {
-		tfRes, tfOk := tfByAddress[tfAddr]
-		entry, importOk := importByName[pulumiName]
-		if !tfOk {
-			result.Warnings = append(result.Warnings,
-				fmt.Sprintf("TF resource %q from resource mapping not found in digest", tfAddr))
-			continue
-		}
-		if !importOk {
-			result.Warnings = append(result.Warnings,
-				fmt.Sprintf("Pulumi resource %q from resource mapping not found in import file", pulumiName))
-			continue
-		}
-		if entry.ID != "<PLACEHOLDER>" {
-			continue // already filled
-		}
-		if tfType := leafType(extractTypeFromURN(tfRes.TranslatedURN)); tfType != "" && tfType != entry.Type {
-			result.Warnings = append(result.Warnings,
-				fmt.Sprintf("resource mapping pairs %q (%s) with %q of type %s", tfAddr, tfType, pulumiName, entry.Type))
-		}
-		state.assign(entry, tfRes)
-	}
-
-	// Phase 2: Group remaining import entries by parent for module-level matching.
-	byParent := map[string][]*ImportEntry{} // parentName -> children
-	var orphans []*ImportEntry              // entries with no parent
-	componentNames := map[string]bool{}     // track component entries
+	result.Warnings = warnings
 
 	for i := range importFile.Resources {
 		entry := &importFile.Resources[i]
 		if entry.Component {
-			componentNames[entry.Name] = true
 			result.Skipped++
 			continue
 		}
-		if entry.ID != "<PLACEHOLDER>" {
-			continue // already filled by resource mapping
+		if tfRes := paired[entry.Name]; tfRes != nil && entry.ID == "<PLACEHOLDER>" {
+			state.assign(entry, tfRes)
 		}
-		if state.dropped[entry] {
-			continue // already handled as non-importable by resource mapping
-		}
-		if entry.Parent != "" {
-			byParent[entry.Parent] = append(byParent[entry.Parent], entry)
-		} else {
-			orphans = append(orphans, entry)
-		}
-	}
-
-	// Group TF resources by module path from digest.
-	tfByModule := map[string][]ModuleResource{}
-	collectModuleResources(digest.Modules, tfByModule)
-
-	// Match components to modules using module mappings.
-	for tfModulePath, componentName := range moduleMappings {
-		tfResources, tfOk := tfByModule[tfModulePath]
-		importEntries, importOk := byParent[componentName]
-
-		if !tfOk {
-			result.Warnings = append(result.Warnings,
-				fmt.Sprintf("TF module %q from mapping not found in digest", tfModulePath))
-			continue
-		}
-		if !importOk {
-			// All children may have been filled by resource mappings in Phase 1,
-			// or the component has no unfilled children. Only warn if the component
-			// name doesn't appear anywhere in the import file.
-			if !componentNames[componentName] {
-				result.Warnings = append(result.Warnings,
-					fmt.Sprintf("component %q from mapping not found in import file", componentName))
-			}
-			continue
-		}
-
-		warnings := matchChildren(tfResources, importEntries, state)
-		result.Warnings = append(result.Warnings, warnings...)
-
-		// Remove matched parent from byParent so it's not double-counted as unmatched.
-		delete(byParent, componentName)
-	}
-
-	// Handle root resources: match orphaned import entries against digest rootResources.
-	if len(orphans) > 0 && len(digest.RootResources) > 0 {
-		warnings := matchChildren(digest.RootResources, orphans, state)
-		result.Warnings = append(result.Warnings, warnings...)
 	}
 
 	// Drop entries that cannot be imported. Leaving them in would fail the
@@ -262,14 +184,60 @@ func FillImportFile(digest *ModuleMap, importFile *ImportFile, moduleMappings, r
 	}
 
 	// Count unmatched: entries still with <PLACEHOLDER> that aren't components.
+	paths := map[string]string{}
+	for _, t := range targets {
+		paths[t.key] = strings.Join(t.path, "/")
+	}
 	for i := range importFile.Resources {
 		entry := &importFile.Resources[i]
 		if !entry.Component && entry.ID == "<PLACEHOLDER>" {
 			result.Unmatched++
+			line := fmt.Sprintf("%s %s", entry.Type, paths[entry.Name])
+			if entry.logicalName() != entry.Name {
+				line += fmt.Sprintf(" (%q in the import file)", entry.Name)
+			}
+			result.UnmatchedEntries = append(result.UnmatchedEntries, line)
 		}
 	}
 
-	return result
+	return result, nil
+}
+
+// importFileTargets lists the import file's resources as mapping targets,
+// keyed by entry name, which is unique in the file.
+func importFileTargets(importFile *ImportFile) []mappingTarget {
+	byName := map[string]*ImportEntry{}
+	for i := range importFile.Resources {
+		byName[importFile.Resources[i].Name] = &importFile.Resources[i]
+	}
+	var targets []mappingTarget
+	for i := range importFile.Resources {
+		entry := &importFile.Resources[i]
+		if entry.Component {
+			continue
+		}
+		t := mappingTarget{key: entry.Name, resourceType: entry.Type, path: []string{entry.logicalName()}, alias: entry.Name}
+		seen := map[string]bool{}
+		for parent := entry.Parent; parent != "" && !seen[parent]; {
+			seen[parent] = true
+			if p, ok := byName[parent]; ok {
+				t.path = append([]string{p.logicalName()}, t.path...)
+				parent = p.Parent
+				continue
+			}
+			// The parent is already in the stack: the name table has its URN,
+			// but nothing has its own parents.
+			name := parent
+			if urn := importFile.NameTable[parent]; urn != "" {
+				name = urnName(urn)
+			}
+			t.path = append([]string{name}, t.path...)
+			t.partial = true
+			break
+		}
+		targets = append(targets, t)
+	}
+	return targets
 }
 
 // fillState carries the running result across the filler's phases.
@@ -284,19 +252,10 @@ type fillState struct {
 // unless that resource cannot be imported — in which case the entry is dropped
 // and recorded for state injection instead.
 func (s *fillState) assign(entry *ImportEntry, tfRes *ModuleResource) {
-	if s.dropped[entry] {
-		// Already dropped as non-importable. A dropped entry keeps its
-		// <PLACEHOLDER> ID, so the "already filled" guards elsewhere do not
-		// catch it; without this, a second mapping onto the same Pulumi name
-		// would refill the entry and count it as filled while it stays
-		// scheduled for removal — silently turning an importable resource
-		// into a create. First mapping wins, as it does for filled entries.
-		return
-	}
 	if tfRes.NonImportable {
 		s.result.NonImportable = append(s.result.NonImportable, NonImportableResource{
 			Type:                 entry.Type,
-			Name:                 entry.Name,
+			Name:                 entry.logicalName(),
 			Parent:               entry.Parent,
 			TerraformAddress:     tfRes.TerraformAddress,
 			ID:                   tfRes.ImportID,
@@ -328,90 +287,6 @@ func collectAllResources(modules map[string]*ModuleMapEntry, out map[string]*Mod
 			collectAllResources(entry.Modules, out)
 		}
 	}
-}
-
-// collectModuleResources walks the nested module map and flattens resources by their TF path.
-func collectModuleResources(modules map[string]*ModuleMapEntry, out map[string][]ModuleResource) {
-	for _, entry := range modules {
-		// Only include managed resources (skip data sources).
-		var managed []ModuleResource
-		for _, r := range entry.Resources {
-			if r.Mode == "managed" {
-				managed = append(managed, r)
-			}
-		}
-		if len(managed) > 0 {
-			out[entry.TerraformPath] = managed
-		}
-		if entry.Modules != nil {
-			collectModuleResources(entry.Modules, out)
-		}
-	}
-}
-
-// matchChildren matches TF resources to import entries within a single group
-// by type + resource name. The import entry name follows the convention
-// "${componentName}-${tfResourceName}" (set by the component skill), so we
-// extract the suffix after the parent prefix and match it against the TF
-// resource name (last segment of the terraform address).
-//
-// Falls back to type-only matching when there's exactly one unused candidate
-// of a given type (for components that predate the naming convention),
-// warning when more than one candidate makes the guess ambiguous.
-//
-// The guess is deliberate: a wrong import ID fails loudly at "pulumi import"
-// rather than corrupting state — the same stance as BuildDigestNameMap
-// (pkg/state_patcher.go), whose doc covers the asymmetry with injection and
-// the divergences between the two matchers (#37 tracks consolidating them).
-func matchChildren(tfResources []ModuleResource, importEntries []*ImportEntry, state *fillState) (warnings []string) {
-	// Index TF resources by type::name key for exact matching.
-	type typeNameKey struct{ pulumiType, tfName string }
-	byTypeName := map[typeNameKey]*ModuleResource{}
-	// Also index by type only for fallback.
-	byType := map[string][]ModuleResource{}
-
-	for i := range tfResources {
-		r := &tfResources[i]
-		pulumiType := extractTypeFromURN(r.TranslatedURN)
-		if pulumiType == "" {
-			continue
-		}
-		tfName := extractResourceName(r.TerraformAddress)
-		byTypeName[typeNameKey{pulumiType, tfName}] = r
-		byType[pulumiType] = append(byType[pulumiType], *r)
-	}
-
-	used := map[string]bool{}
-	for _, entry := range importEntries {
-		if entry.ID != "<PLACEHOLDER>" {
-			continue
-		}
-
-		// Extract the suffix from the import entry name.
-		suffix := extractImportSuffix(entry.Name, entry.Parent)
-
-		// Try exact match by type + name first.
-		if suffix != "" {
-			key := typeNameKey{entry.Type, suffix}
-			if r, ok := byTypeName[key]; ok && !used[r.TerraformAddress] {
-				state.assign(entry, r)
-				used[r.TerraformAddress] = true
-				continue
-			}
-		}
-
-		// Fallback: if exactly one unused candidate of this type, use it.
-		candidates := unusedOfType(byType, entry.Type, used)
-		if len(candidates) == 1 {
-			state.assign(entry, &candidates[0])
-			used[candidates[0].TerraformAddress] = true
-		} else if len(candidates) > 1 {
-			warnings = append(warnings,
-				fmt.Sprintf("no name match and %d type candidates for %s %q (suffix %q)",
-					len(candidates), entry.Type, entry.Name, suffix))
-		}
-	}
-	return warnings
 }
 
 // sharedStateIDOfType returns the one resource among those sharing a state ID
@@ -451,57 +326,6 @@ func extractTypeFromURN(urn string) string {
 		return ""
 	}
 	return parts[2]
-}
-
-// unusedOfType returns TF resources of the given Pulumi type that haven't been used yet.
-func unusedOfType(byType map[string][]ModuleResource, pulumiType string, used map[string]bool) []ModuleResource {
-	var result []ModuleResource
-	for _, r := range byType[pulumiType] {
-		if !used[r.TerraformAddress] {
-			result = append(result, r)
-		}
-	}
-	return result
-}
-
-// extractResourceName extracts the TF resource name from a terraform address.
-// "module.vpc.aws_vpc.main" → "main"
-// "module.vpc.aws_subnet.public[0]" → "public[0]"
-// "aws_s3_bucket.my_bucket" → "my_bucket"
-func extractResourceName(address string) string {
-	instance, err := tfaddr.ParseResource(address)
-	if err != nil {
-		return ""
-	}
-	return tfaddr.Name(instance.Resource.Resource.Name, instance.Resource.Key)
-}
-
-// extractImportSuffix extracts the resource name suffix from a Pulumi import
-// entry name by stripping the parent component name prefix.
-// ("core_rds-aurora_cluster", "core_rds") → "aurora_cluster"
-// ("my-bucket", "") → "my-bucket"
-func extractImportSuffix(name, parent string) string {
-	if parent == "" {
-		return name
-	}
-	prefix := parent + "-"
-	if strings.HasPrefix(name, prefix) {
-		return name[len(prefix):]
-	}
-	return name
-}
-
-// normalizeInstanceKey converts TF instance key notation to the format used in
-// Pulumi resource names (underscores instead of brackets).
-// "public[0]" → "public_0"
-// `params["my_key"]` → "params_my_key"
-// "main" → "main" (no key)
-func normalizeInstanceKey(s string) string {
-	instance, err := tfaddr.ParseName(s)
-	if err != nil || instance.Key == nil {
-		return s
-	}
-	return instance.Resource.Name + "_" + tfaddr.KeyValue(instance.Key)
 }
 
 // TranslateResult is what composing import IDs from the formats table did.

@@ -7,14 +7,10 @@
 // a ComponentResource, which blocks the component-parent coverage gap
 // (gap 7 in docs/superpowers/plans/2026-08-14-remaining-test-coverage.md).
 //
-// LOGICAL NAMES ARE THE CONTRACT. "resolve tf" matches a sidecar entry to an
-// import-file entry by the resource's logical (URN) name: for a resource with
-// no parent component, matchChildren (pkg/import_filler.go) matches on
-// extractResourceName(terraformAddress), which is the last dot-separated
-// segment of the Terraform address kept as-is -- brackets included for a
-// count-indexed resource ("aws_route_table.rt[0]" -> "rt[0]") and quotes
-// included for a for_each-keyed one ('aws_iot_certificate.each["alpha"]' ->
-// 'each["alpha"]'). See pkg/import_filler_test.go:TestExtractResourceName.
+// LOGICAL NAMES ARE THE CONTRACT. testdata/mappings.yaml pairs each Terraform
+// address with one of these names, for "resolve tf" and "patch-state tf" both.
+// They keep the Terraform name, with its brackets and quotes ("rt[0]",
+// 'each["alpha"]').
 //
 // The YAML fixture needed a workaround for those names: its expression parser
 // reads "rt[0]" as indexing a list-valued variable, so each bracket-named

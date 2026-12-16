@@ -278,13 +278,14 @@ pulumi plugin run import -- resolve tf \
   --out imports-ready.json
 ```
 
-**Matching algorithm.** Resources are matched by **type + name within each mapped
-module/component pair**. Module-to-component mappings tell the tool which Pulumi
-component instance corresponds to which Terraform module path; resource-level
-mappings handle individual resources that don't follow the naming convention and
-are applied first. Composite/derived import IDs (e.g. Lambda Permission
-`FunctionName/StatementId`, Route53 records, security-group rules) are composed
-from the digest's attributes via a shared resolver core.
+**Matching.** An entry is filled only when the mappings file pairs it with a
+Terraform resource. Nothing is matched by type or by similar names, because a
+wrong pairing imports the wrong resource without an error. Entries no mapping
+names keep their placeholder and are listed.
+
+Composite/derived import IDs (e.g. Lambda Permission `FunctionName/StatementId`,
+Route53 records, security-group rules) are composed from the digest's attributes
+via a shared resolver core.
 
 **Import-ID catalogs.** `resolve tf` selects a catalog per bridged package:
 `aws` (below) and `azure`, whose `importids/azure/v6` catalog imports every
@@ -314,16 +315,22 @@ does not prove all historical minor versions share identical import semantics.
 See [catalog maintenance](importids/README.md) for generation, compatibility tests,
 and independent module releases.
 
-**Mappings** may be passed inline (`--map 'module.X=componentName'`, repeatable) or
-via `--mapping-file`:
+**Mappings** are passed with `--mapping-file`, one line per resource, and
+`patch-state tf` reads the same file:
 
 ```yaml
-modules:
-  "module.core_rds": "core_rds"
-  "module.console_ui[\"mysvc\"]": "console_ui[\"mysvc\"]"
 resources:
+  # Terraform address: Pulumi resource name
   "aws_s3_bucket.my_bucket": "my_bucket"
+  # component/child, when several resources share a name
+  "module.certs[\"a\"].aws_iot_certificate.cert": "certs-a/cert"
 ```
+
+The value is the name the program gives the resource. Pulumi renames entries in
+the import file that share a name; map the program's name, so that the same line
+works for `patch-state tf`. Resources of different types can share a name
+without the component prefix. A value that still names several resources is an
+error, and so are two addresses mapped to the same resource.
 
 **Non-importable resources.** Resources the digest marked `nonImportable` are
 left out of the import file — an entry for them is guaranteed to fail — and

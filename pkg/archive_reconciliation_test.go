@@ -73,7 +73,7 @@ func TestArchiveScenarioA11TerraformPreservesBinaryZip(t *testing.T) {
 	require.NoError(t, err)
 	digest := &ModuleMap{RootResources: []ModuleResource{{Mode: "managed", TerraformAddress: "aws_lambda_function.fn", TranslatedURN: "urn:pulumi:dev::p::aws:lambda/function:Function::fn", Attributes: map[string]interface{}{"filename": "function.zip"}}}}
 	fields := &FieldsFile{Fields: map[string]FieldCategory{"aws:lambda/function:Function": {NotRead: map[string]FieldInfo{"code": {Asset: "FileArchive"}}}}}
-	patched, _, err := PatchState(raw, digest, fields, nil, map[string]string{"aws_lambda_function.fn": "fn"}, nil, dir)
+	patched, _, err := PatchState(raw, digest, fields, map[string]string{"aws_lambda_function.fn": "fn"}, nil, dir)
 	require.NoError(t, err)
 	var result map[string]interface{}
 	require.NoError(t, json.Unmarshal(patched, &result))
@@ -157,7 +157,7 @@ func TestArchiveScenarioA7ProgramArchiveOverridesStaleTerraformPath(t *testing.T
 	fields := &FieldsFile{Fields: map[string]FieldCategory{"aws:lambda/function:Function": {NotRead: map[string]FieldInfo{"code": {Asset: "FileArchive"}}}}}
 	preview := &PreviewDigest{Steps: []PreviewStep{{URN: urn, NewState: map[string]interface{}{"type": "aws:lambda/function:Function", "inputs": map[string]interface{}{"code": map[string]interface{}{sigKey: archiveSig, "path": "program.zip"}}}}}}
 	preview.Steps = append(preview.Steps, PreviewStep{URN: "unrelated", NewState: map[string]interface{}{"type": "aws:lambda/function:Function", "inputs": map[string]interface{}{"code": map[string]interface{}{sigKey: archiveSig, "assets": map[string]interface{}{}}}}})
-	patched, _, err := PatchStateWithArchiveOptions(state, digest, fields, nil, map[string]string{"aws_lambda_function.fn": "fn"}, nil, dir, ArchiveOptions{Preview: preview, ProjectDir: dir})
+	patched, _, err := PatchStateWithArchiveOptions(state, digest, fields, map[string]string{"aws_lambda_function.fn": "fn"}, nil, dir, ArchiveOptions{Preview: preview, ProjectDir: dir})
 	require.NoError(t, err)
 	assert.Contains(t, string(patched), filepath.Join(dir, "program.zip"))
 	assert.NotContains(t, string(patched), "source.zip")
@@ -321,7 +321,7 @@ func TestArchiveScenarioP4ImageLambdaDoesNotReconstructZip(t *testing.T) {
 	digest := &ModuleMap{RootResources: []ModuleResource{{Mode: "managed", TerraformAddress: "aws_lambda_function.fn", TranslatedURN: urn, Attributes: map[string]interface{}{"package_type": "Image", "image_uri": "image:tag"}}}}
 	fields := &FieldsFile{Fields: map[string]FieldCategory{"aws:lambda/function:Function": {NotRead: map[string]FieldInfo{"code": {Asset: "FileArchive"}}}}}
 	preview := &PreviewDigest{Steps: []PreviewStep{{URN: urn, NewState: map[string]interface{}{"type": "aws:lambda/function:Function", "inputs": map[string]interface{}{"packageType": "Image", "imageUri": "image:tag"}}}}}
-	patched, result, err := PatchStateWithArchiveOptions(state, digest, fields, nil, map[string]string{"aws_lambda_function.fn": "fn"}, nil, t.TempDir(), ArchiveOptions{Preview: preview})
+	patched, result, err := PatchStateWithArchiveOptions(state, digest, fields, map[string]string{"aws_lambda_function.fn": "fn"}, nil, t.TempDir(), ArchiveOptions{Preview: preview})
 	require.NoError(t, err)
 	assert.Zero(t, result.Patched)
 	assert.JSONEq(t, string(state), string(patched))
@@ -546,7 +546,7 @@ func TestArchiveScenariosA1S1S6S7PatchStateShapes(t *testing.T) {
 			state := archiveScenarioState(t, inputs, outputs)
 			digest := archiveScenarioDigest("code.zip")
 			mappings := map[string]string{"aws_lambda_function.fn": "fn"}
-			patched, result, err := PatchState(state, digest, archiveScenarioFields(), nil, mappings, nil, dir)
+			patched, result, err := PatchState(state, digest, archiveScenarioFields(), mappings, nil, dir)
 			require.NoError(t, err)
 			assert.Equal(t, 1, result.Patched)
 			newInputs, newOutputs := archiveScenarioPatchedResource(t, patched)
@@ -563,7 +563,7 @@ func TestArchiveScenariosA1S1S6S7PatchStateShapes(t *testing.T) {
 				assert.Zero(t, result.DeltaValidated)
 				assert.NotContains(t, newOutputs, rawStateDeltaKey, "do not invent a delta for the legacy path")
 			}
-			again, againResult, err := PatchState(patched, digest, archiveScenarioFields(), nil, mappings, nil, dir)
+			again, againResult, err := PatchState(patched, digest, archiveScenarioFields(), mappings, nil, dir)
 			require.NoError(t, err)
 			assert.Zero(t, againResult.Patched, "S2: a second patch must be a no-op")
 			assert.JSONEq(t, string(patched), string(again))
@@ -582,7 +582,7 @@ func TestArchiveScenariosA3A4RecoveryUsesDeployedZip(t *testing.T) {
 				require.NoError(t, os.WriteFile(filepath.Join(dir, "code.zip"), []byte("not a ZIP"), 0o600))
 			}
 			state := archiveScenarioState(t, map[string]interface{}{}, map[string]interface{}{"codeSha256": base64.StdEncoding.EncodeToString(hash[:])})
-			patched, result, err := PatchState(state, archiveScenarioDigest("code.zip"), archiveScenarioFields(), nil, map[string]string{"aws_lambda_function.fn": "fn"}, nil, dir)
+			patched, result, err := PatchState(state, archiveScenarioDigest("code.zip"), archiveScenarioFields(), map[string]string{"aws_lambda_function.fn": "fn"}, nil, dir)
 			require.NoError(t, err)
 			assert.Equal(t, 1, result.Patched)
 			inputs, outputs := archiveScenarioPatchedResource(t, patched)
@@ -643,7 +643,7 @@ func TestArchiveScenariosA10S8ProgramEvidenceCannotHideMismatch(t *testing.T) {
 			state := archiveScenarioState(t, map[string]interface{}{}, map[string]interface{}{"codeSha256": base64.StdEncoding.EncodeToString(hash[:])})
 			digest := archiveScenarioDigest("source.zip")
 			preview := &PreviewDigest{Steps: []PreviewStep{{URN: archiveScenarioURN, NewState: map[string]interface{}{"type": "aws:lambda/function:Function", "inputs": map[string]interface{}{"code": tc.code}}}}}
-			patched, _, err := PatchStateWithArchiveOptions(state, digest, archiveScenarioFields(), nil, map[string]string{"aws_lambda_function.fn": "fn"}, nil, dir, ArchiveOptions{Preview: preview, ProjectDir: dir})
+			patched, _, err := PatchStateWithArchiveOptions(state, digest, archiveScenarioFields(), map[string]string{"aws_lambda_function.fn": "fn"}, nil, dir, ArchiveOptions{Preview: preview, ProjectDir: dir})
 			require.ErrorContains(t, err, tc.want)
 			assert.Nil(t, patched, "a failed patch must not yield candidate state")
 			assert.Equal(t, "source.zip", digest.RootResources[0].Attributes["filename"])
@@ -658,7 +658,7 @@ func TestArchiveScenarioA13SeparateProgramAndSourceDirectories(t *testing.T) {
 	hash := sha256.Sum256(contents)
 	state := archiveScenarioState(t, map[string]interface{}{}, map[string]interface{}{"codeSha256": base64.StdEncoding.EncodeToString(hash[:])})
 	preview := &PreviewDigest{Steps: []PreviewStep{{URN: archiveScenarioURN, NewState: map[string]interface{}{"type": "aws:lambda/function:Function", "inputs": map[string]interface{}{"code": map[string]interface{}{sigKey: archiveSig, "path": "code.zip"}}}}}}
-	patched, _, err := PatchStateWithArchiveOptions(state, archiveScenarioDigest("code.zip"), archiveScenarioFields(), nil, map[string]string{"aws_lambda_function.fn": "fn"}, nil, sourceDir, ArchiveOptions{Preview: preview, ProjectDir: programDir})
+	patched, _, err := PatchStateWithArchiveOptions(state, archiveScenarioDigest("code.zip"), archiveScenarioFields(), map[string]string{"aws_lambda_function.fn": "fn"}, nil, sourceDir, ArchiveOptions{Preview: preview, ProjectDir: programDir})
 	require.NoError(t, err)
 	inputs, _ := archiveScenarioPatchedResource(t, patched)
 	assert.Equal(t, filepath.Join(programDir, "code.zip"), inputs["code"].(map[string]interface{})["path"])

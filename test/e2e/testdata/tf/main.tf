@@ -315,9 +315,8 @@ output "kms_key_id" {
   value = aws_kms_key.secrets.key_id
 }
 
-# See modules/certs: a module exists here so the migration has a
-# module -> Pulumi component mapping to resolve, which is the shape real
-# migrations take.
+# See modules/certs: a module exists here so the migration has a component's
+# child to map, which is the shape real migrations take.
 module "certs" {
   source = "./modules/certs"
 }

@@ -67,7 +67,10 @@ func TestGolden_PatchStateTF(t *testing.T) {
 	readGoldenFixture(t, "digest.json", &digest)
 	fields := BuiltinFieldsFor("aws")
 
-	out, result, err := PatchStateWithArchiveOptions(state, &digest, fields, nil, nil, nil, "", ArchiveOptions{})
+	out, result, err := PatchStateWithArchiveOptions(state, &digest, fields, map[string]string{
+		"aws_s3_bucket.matched_bucket":        "matched-bucket",
+		"aws_secretsmanager_secret.my_secret": "my-secret",
+	}, nil, "", ArchiveOptions{})
 	require.NoError(t, err)
 	sort.Strings(result.NoMatchNotes)
 

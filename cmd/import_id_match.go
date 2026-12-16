@@ -18,12 +18,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"strings"
 
 	"github.com/pulumi-proserv/pulumi-tool-import/pkg"
 	"github.com/pulumi-proserv/pulumi-tool-import/pkg/importid"
 	"github.com/spf13/cobra"
-	"gopkg.in/yaml.v3"
 )
 
 // buildImportIDMatchCommand builds the import-id-match (TF resolve) command body.
@@ -31,7 +29,6 @@ import (
 func buildImportIDMatchCommand(use string, hidden bool) *cobra.Command {
 	var digestPath string
 	var importFilePath string
-	var mapFlags []string
 	var mappingFile string
 	var outPath string
 	var formatsPath string
@@ -39,42 +36,29 @@ func buildImportIDMatchCommand(use string, hidden bool) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:    use,
 		Hidden: hidden,
-		Short:  "Fill Pulumi import file IDs by matching TF digest resources to Pulumi components",
-		Long: `Match Terraform resources from a tf-digest.json to Pulumi import file
-entries and fill in placeholder import IDs.
+		Short:  "Fill Pulumi import file IDs from a TF digest, using a mappings file",
+		Long: `Fill the placeholder IDs in a Pulumi import file from a Terraform digest.
 
-The command takes:
-  - A TF digest (from "digest tf" command) containing TF modules and resources
-  - A Pulumi import file (from "pulumi preview --import-file") with placeholder IDs
-  - Mappings from TF module paths to Pulumi component instance names
-  - Optional resource-level mappings from TF addresses to Pulumi resource names
+An entry is filled only when the mappings file pairs it with a Terraform
+resource. Nothing is matched by type or by similar names. Entries no mapping
+names keep their placeholder and are listed in the output.
 
-It matches resources by type + name within each mapped module/component pair
-and writes a filled import file. Resource-level mappings are applied first for
-individual resources that don't follow the naming convention.
+Example:
 
-Examples:
-
-  # Basic usage with CLI map flags
-  pulumi plugin run import -- resolve tf \
-    --digest tf-digest.json \
-    --import-file import.json \
-    --map 'module.core_rds=core_rds' \
-    --map 'module.console_ui["mysvc"]=console_ui["mysvc"]' \
-    --out filled-import.json
-
-  # Using a mapping file (supports both module and resource mappings)
   pulumi plugin run import -- resolve tf \
     --digest tf-digest.json \
     --import-file import.json \
     --mapping-file mappings.yaml \
     --out filled-import.json
 
-  # Mapping file format:
-  #   modules:
-  #     "module.core_rds": "core_rds"
-  #   resources:
-  #     "aws_s3_bucket.my_bucket": "my_bucket"
+Mapping file format, Terraform address to Pulumi resource:
+
+  resources:
+    "aws_s3_bucket.my_bucket": "my_bucket"
+    "module.certs[\"a\"].aws_iot_certificate.cert": "certs-a/cert"
+
+The value is the name the program gives the resource. When several resources
+share that name, put the component's name in front of it: component/child.
 `,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// Load TF digest.
@@ -94,46 +78,21 @@ Examples:
 				return fmt.Errorf("parsing import file: %w", err)
 			}
 
-			// Build mappings: start from file, then override with CLI flags.
-			moduleMappings := make(map[string]string)
-			resourceMappings := make(map[string]string)
-
+			var resourceMappings map[string]string
+			var mappingWarnings []string
 			if mappingFile != "" {
-				mfData, err := os.ReadFile(mappingFile)
+				resourceMappings, mappingWarnings, err = pkg.LoadResourceMappings(mappingFile)
 				if err != nil {
-					return fmt.Errorf("reading mapping file: %w", err)
+					return err
 				}
-				var mf struct {
-					Modules   map[string]string `yaml:"modules"`
-					Mappings  map[string]string `yaml:"mappings"` // deprecated alias for modules
-					Resources map[string]string `yaml:"resources"`
-				}
-				if err := yaml.Unmarshal(mfData, &mf); err != nil {
-					return fmt.Errorf("parsing mapping file: %w", err)
-				}
-				// "mappings" is the deprecated key; "modules" takes precedence.
-				for k, v := range mf.Mappings {
-					moduleMappings[k] = v
-				}
-				for k, v := range mf.Modules {
-					moduleMappings[k] = v
-				}
-				for k, v := range mf.Resources {
-					resourceMappings[k] = v
-				}
-			}
-
-			for _, m := range mapFlags {
-				parts := strings.SplitN(m, "=", 2)
-				if len(parts) != 2 {
-					return fmt.Errorf("invalid --map flag %q: expected format 'module.X=componentName'", m)
-				}
-				moduleMappings[parts[0]] = parts[1]
 			}
 
 			// Run the fill logic (provider fields and nameTable are preserved
 			// automatically since ImportEntry has Provider and ImportFile has NameTable).
-			result := pkg.FillImportFile(&digest, &importFile, moduleMappings, resourceMappings)
+			result, err := pkg.FillImportFile(&digest, &importFile, resourceMappings)
+			if err != nil {
+				return err
+			}
 
 			// Translate TF import IDs to Pulumi-expected formats.
 			var formats *importid.Formats
@@ -166,6 +125,12 @@ Examples:
 			fmt.Fprintf(os.Stderr, "Filled:    %d\n", result.Filled)
 			fmt.Fprintf(os.Stderr, "Skipped:   %d (components)\n", result.Skipped)
 			fmt.Fprintf(os.Stderr, "Unmatched: %d\n", result.Unmatched)
+			for _, entry := range result.UnmatchedEntries {
+				fmt.Fprintf(os.Stderr, "  %s\n", entry)
+			}
+			if result.Unmatched > 0 {
+				fmt.Fprintln(os.Stderr, "Map each of these under \"resources\" in the mappings file, or remove it from the program if Terraform does not manage it.")
+			}
 			if translated > 0 {
 				fmt.Fprintf(os.Stderr, "Translated: %d IDs\n", translated)
 			}
@@ -173,7 +138,7 @@ Examples:
 				fmt.Fprintf(os.Stderr, "Unverified: %d IDs retained without successful catalog composition; verify their import formats before importing.\n", translation.Unverified)
 			}
 			fmt.Fprintln(os.Stderr, "Filled counts matched IDs, not verified imports; catalog composition does not validate against the live provider.")
-			for _, w := range result.Warnings {
+			for _, w := range append(mappingWarnings, result.Warnings...) {
 				fmt.Fprintf(os.Stderr, "  WARNING: %s\n", w)
 			}
 			fmt.Fprintf(os.Stderr, "Output written to %s\n", outPath)
@@ -201,8 +166,7 @@ Examples:
 
 	cmd.Flags().StringVar(&digestPath, "digest", "", "Path to tf-digest.json")
 	cmd.Flags().StringVar(&importFilePath, "import-file", "", "Path to Pulumi import file (from pulumi preview --import-file)")
-	cmd.Flags().StringArrayVar(&mapFlags, "map", nil, "TF module to Pulumi component mapping (repeatable, format: module.X=componentName)")
-	cmd.Flags().StringVar(&mappingFile, "mapping-file", "", "Path to YAML mapping file")
+	cmd.Flags().StringVar(&mappingFile, "mapping-file", "", "YAML file mapping Terraform addresses to Pulumi resources; unmapped entries are not filled")
 	cmd.Flags().StringVarP(&outPath, "out", "o", "", "Output path for the filled import file")
 	cmd.Flags().StringVar(&formatsPath, "import-id-formats", "",
 		"Override a provider-major catalog table with a file declaring its provider, pulumiVersion, and upstream version")

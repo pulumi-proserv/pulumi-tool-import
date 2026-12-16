@@ -21,37 +21,33 @@ program code for a node *before* generating its import entries.
 
 ## Write `mappings.yaml`
 
-Two sections:
+The mappings file is the only source of pairings. `resolve tf` and
+`patch-state tf` never match by type or by similar names, so write one line for
+every Terraform resource that the program declares:
 
 ```yaml
-modules:
-  # TF module path → Pulumi component instance name
-  "module.my_rds": "my_rds"
-  "module.my_ui[\"app\"]": "my_ui[\"app\"]"
 resources:
-  # TF resource address → Pulumi resource name (only where the names differ)
+  # TF resource address → name the Pulumi program gives the resource
+  "aws_s3_bucket.assets": "assets"
   "module.my_rds.aws_rds_cluster.aurora_cluster": "my_rds-cluster"
-  "aws_s3_bucket_acl.my_bucket": "my_bucketBucketAcl"
+  # component/child, when two components have a child with the same name
+  "module.certs[\"a\"].aws_iot_certificate.cert": "certs-a/cert"
+  "module.certs[\"b\"].aws_iot_certificate.cert": "certs-b/cert"
 ```
 
-**Module mappings** come from the digest's module keys. They are often identical
-to the component instance name — watch for bracket-to-dash differences
-(TF `module.vpc["app"]` → Pulumi `vpc-app`).
-
-**Resource mappings** are needed when the Pulumi resource name suffix doesn't
-match the TF resource name — which happens for:
-
-- **Component children with generic names.** A component may name a child
-  `cluster` / `sg` / `instance-0` where TF has `aurora_cluster` /
-  `db_security_group` / `this[0]`. Read the component source, compare to the
-  digest, and write the mapping. Better: rename the child to match the TF
-  resource name — see the **pulumi-terraform-module-to-component** skill.
-- **Root resources with auto-suffixed names.** Pulumi appends the type name to
-  resources created at root level without a parent (`my_bucketBucketAcl`,
-  `cf["app"]ApiMapping`, `rds["admin"]Secret`). Map these to their TF addresses.
-- **Resources with no TF equivalent.** Look up the import ID format in the Pulumi
-  registry and set it manually (e.g. bucket ownership controls import by bucket
-  name; `RolePolicyAttachment` imports as `<role-name>/<policy-arn>`).
+- **Take each pairing from the source.** Compare the component's source with the
+  Terraform module. Two resources having the same type is not evidence that they
+  are the same resource.
+- **Use the program's name, not the skeleton's.** Pulumi adds a type suffix to
+  skeleton names that collide (`route` becomes `routeVpnConnectionRoute`, with
+  `"logicalName": "route"`). Map to `route`; the resource types separate them,
+  and the same line then works for `patch-state tf`.
+- **Leave out resources with no TF equivalent.** If one exists in the cloud,
+  look up the import ID format in the Pulumi registry and set the ID by hand
+  (e.g. `RolePolicyAttachment` imports as `<role-name>/<policy-arn>`).
+- **Don't map `random_password`.** Its state ID is `none`, and importing that
+  records the password as `none`. Read the value from the stack secret that
+  `digest tf` wrote instead.
 
 ## Fill IDs with `import-id-match`
 
@@ -63,14 +59,14 @@ pulumi plugin run import -- import-id-match \
   --out .import/imports-ready.json
 ```
 
-The command fills placeholder IDs from the digest using the module + resource
-mappings, translates TF import IDs into Pulumi format for many resource types
+The command fills placeholder IDs from the digest for the resources the mappings
+name, lists every entry it left unfilled, translates TF import IDs into Pulumi format for many resource types
 (S3 BucketObject, WAFv2, ECS, Lambda, IAM, …), and preserves `provider` fields
 and the `nameTable` from the input file. The output is ready to import — no
 post-processing.
 
-Review the fill rate and iterate on the mappings and the program until it is
-high. Common causes of a low rate:
+Add a mapping for each unfilled entry, or remove the resource from the program,
+until none are left. Common causes:
 
 - **Type mismatch.** Use the current AWS provider major version and the
   non-`V2` types — TF `aws_s3_bucket` maps to `aws:s3/bucket:Bucket`, not

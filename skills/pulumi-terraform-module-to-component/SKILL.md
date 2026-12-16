@@ -107,10 +107,11 @@ source result into the module as a variable, the component should accept it as a
 
 Remember that provider functions need `{ parent: this }` (authoring skill).
 
-## Phase 4 — Resource logical names MUST match TF resource names
+## Phase 4 — Name resources after their TF resources
 
-This is the rule that makes automated import work, and it is specific to this
-migration path.
+The mappings file pairs each Terraform resource with a Pulumi one; names are
+never matched automatically. Keeping the Terraform name makes each mapping line
+easy to write and check.
 
 Build each child's logical name from the component's `name` parameter plus the
 **Terraform resource name** as the suffix. The TF address format is
@@ -123,15 +124,11 @@ const cluster = new aws.rds.Cluster(`${name}-aurora_cluster`, { ... }, { parent:
 const sg      = new aws.ec2.SecurityGroup(`${name}-rds`, { ... }, { parent: this });
 ```
 
-**Why:** `import-id-match` fills import-file IDs by extracting the resource-name
-suffix from both the TF address and the Pulumi import entry. Matching suffixes
-mean IDs are filled deterministically by type + name, with no heuristic
-disambiguation:
+Each resource then needs one line in the migration's mappings file:
 
-```
-TF digest:   module.data_rds.aws_rds_cluster.aurora_cluster  → name: "aurora_cluster"
-Import file: name: "data_rds-aurora_cluster", parent: "data_rds" → suffix: "aurora_cluster"
-                                                                    ✓ match
+```yaml
+resources:
+  "module.data_rds.aws_rds_cluster.aurora_cluster": "data_rds-aurora_cluster"
 ```
 
 **For indexed resources** (`count` / `for_each`), include the instance key:
@@ -149,7 +146,7 @@ for (const [key, value] of Object.entries(args.parameters)) {
 ```
 
 **For resources with no TF counterpart** (new resources the component adds), any
-descriptive suffix works — they will not be import-matched. But see the next
+descriptive suffix works; leave them out of the mappings file. But see the next
 point.
 
 **Don't create resources the TF module doesn't manage.** A component that creates
@@ -174,7 +171,7 @@ in every other workspace.
 
 | Issue | Solution |
 |-------|----------|
-| `import-id-match` reports unmatched entries | The child's logical-name suffix doesn't equal the TF resource name. Fix the suffix, or add an explicit entry to the mappings file. |
+| `import-id-match` reports unmatched entries | The mappings file has no line for the resource. Add one under `resources:`, using `component/child` when several components have a child with that name. |
 | Component type error against digest inputs | Verify the args interface matches `interface.inputs` — check for a TF `list(object)` that should be a TS `Record`. |
 | Import file shows a type mismatch | Use the current, non-`V2` Pulumi resource types (e.g. TF `aws_s3_bucket` → `aws:s3/bucket:Bucket`, not `BucketV2`). |
 | A resource in the program isn't in TF state | It was never applied. It will be created on first `pulumi up` rather than imported — confirm that's intended. |

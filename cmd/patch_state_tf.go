@@ -27,7 +27,6 @@ import (
 	"github.com/pulumi-proserv/pulumi-tool-import/pkg/providermap"
 	"github.com/pulumi/pulumi/sdk/v3/go/auto"
 	"github.com/spf13/cobra"
-	"gopkg.in/yaml.v3"
 )
 
 // patchStateFlags is the flag combination patchStateMode judges.
@@ -233,29 +232,12 @@ diffs may remain. Inspect the final preview before declaring migration complete.
 			digest := *digestPtr
 
 			// Load mappings.
-			moduleMappings := make(map[string]string)
-			resourceMappings := make(map[string]string)
+			var resourceMappings map[string]string
+			var mappingWarnings []string
 			if mappingFile != "" {
-				mfData, err := os.ReadFile(mappingFile)
+				resourceMappings, mappingWarnings, err = pkg.LoadResourceMappings(mappingFile)
 				if err != nil {
-					return fmt.Errorf("reading mapping file: %w", err)
-				}
-				var mf struct {
-					Modules   map[string]string `yaml:"modules"`
-					Mappings  map[string]string `yaml:"mappings"`
-					Resources map[string]string `yaml:"resources"`
-				}
-				if err := yaml.Unmarshal(mfData, &mf); err != nil {
-					return fmt.Errorf("parsing mapping file: %w", err)
-				}
-				for k, v := range mf.Mappings {
-					moduleMappings[k] = v
-				}
-				for k, v := range mf.Modules {
-					moduleMappings[k] = v
-				}
-				for k, v := range mf.Resources {
-					resourceMappings[k] = v
+					return err
 				}
 			}
 
@@ -305,7 +287,7 @@ diffs may remain. Inspect the final preview before declaring migration complete.
 			if err != nil {
 				return err
 			}
-			patched, result, err = pkg.PatchStateWithArchiveOptions(stateData, &digest, fieldsFile, moduleMappings, resourceMappings, configSecrets, configDir, pkg.ArchiveOptions{Preview: baseline, ProjectDir: projectDir})
+			patched, result, err = pkg.PatchStateWithArchiveOptions(stateData, &digest, fieldsFile, resourceMappings, configSecrets, configDir, pkg.ArchiveOptions{Preview: baseline, ProjectDir: projectDir})
 			if err != nil {
 				return err
 			}
@@ -432,11 +414,15 @@ diffs may remain. Inspect the final preview before declaring migration complete.
 			}
 			fmt.Fprintf(os.Stderr, "  No fields to patch: %d\n", result.NoFields)
 			fmt.Fprintf(os.Stderr, "  Digest mapped:      %d\n", result.DigestMapped)
+			for _, w := range append(mappingWarnings, result.MappingWarnings...) {
+				fmt.Fprintf(os.Stderr, "  WARNING: %s\n", w)
+			}
 			if result.NoMatch > 0 {
 				fmt.Fprintf(os.Stderr, "  No digest match:    %d resource(s) with fields to patch matched no digest entry and were left unpatched:\n", result.NoMatch)
 				for _, note := range result.NoMatchNotes {
 					fmt.Fprintf(os.Stderr, "    %s\n", note)
 				}
+				fmt.Fprintln(os.Stderr, "    Only resources named under \"resources\" in the mappings file are matched.")
 			}
 			fmt.Fprintf(os.Stderr, "  Deltas validated (imported): %d\n", result.DeltaValidated)
 			if result.DeltaFailed > 0 {
@@ -490,7 +476,7 @@ diffs may remain. Inspect the final preview before declaring migration complete.
 	cmd.Flags().StringVar(&statePath, "state", "", "Exported stack state (from pulumi stack export)")
 	cmd.Flags().StringVar(&digestPath, "digest", "", "TF digest (tf-digest.json)")
 	cmd.Flags().StringVar(&fieldsPath, "fields", "", fieldsOverrideHelp)
-	cmd.Flags().StringVar(&mappingFile, "mapping-file", "", "Path to YAML mapping file")
+	cmd.Flags().StringVar(&mappingFile, "mapping-file", "", "YAML file mapping Terraform addresses to Pulumi resources; unmapped resources are not matched")
 	cmd.Flags().StringVarP(&outPath, "out", "o", "", "Output path for patched state (required in file mode; in stack mode, also writes the state here after verification passes)")
 	cmd.Flags().StringVar(&projectDir, "project-dir", "", "Pulumi project directory. Selects stack mode "+
 		"(mutates the live stack: export, patch, import, verify with preview, auto-revert on failure) "+

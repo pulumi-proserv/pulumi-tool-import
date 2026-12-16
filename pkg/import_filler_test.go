@@ -25,6 +25,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func fillImportFile(t *testing.T, digest *ModuleMap, importFile *ImportFile, mappings map[string]string) *FillResult {
+	t.Helper()
+	result, err := FillImportFile(digest, importFile, mappings)
+	require.NoError(t, err)
+	return result
+}
+
 func TestFillImportFile_SingleMatch(t *testing.T) {
 	t.Parallel()
 
@@ -53,17 +60,17 @@ func TestFillImportFile_SingleMatch(t *testing.T) {
 	importFile := &ImportFile{
 		Resources: []ImportEntry{
 			{Type: "example:network:Vpc", Name: "vpc", Component: true},
-			// Names follow ${parent}-${tfResourceName} convention
 			{Type: "aws:ec2/vpc:Vpc", Name: "vpc-main", ID: "<PLACEHOLDER>", Parent: "vpc"},
 			{Type: "aws:ec2/subnet:Subnet", Name: `vpc-public[0]`, ID: "<PLACEHOLDER>", Parent: "vpc"},
 		},
 	}
 
 	mappings := map[string]string{
-		"module.vpc": "vpc",
+		"module.vpc.aws_vpc.main":         "vpc-main",
+		"module.vpc.aws_subnet.public[0]": "vpc-public[0]",
 	}
 
-	result := FillImportFile(digest, importFile, mappings, nil)
+	result := fillImportFile(t, digest, importFile, mappings)
 
 	assert.Equal(t, 2, result.Filled)
 	assert.Equal(t, 1, result.Skipped)
@@ -72,146 +79,6 @@ func TestFillImportFile_SingleMatch(t *testing.T) {
 
 	assert.Equal(t, "vpc-12345", importFile.Resources[1].ID)
 	assert.Equal(t, "subnet-aaa", importFile.Resources[2].ID)
-}
-
-func TestFillImportFile_NameMatchMultipleSameType(t *testing.T) {
-	t.Parallel()
-
-	// Two resources of the same type — matched by name, not disambiguation.
-	digest := &ModuleMap{
-		Modules: map[string]*ModuleMapEntry{
-			"rds": {
-				TerraformPath: "module.rds",
-				Resources: []ModuleResource{
-					{
-						Mode:             "managed",
-						TranslatedURN:    "urn:pulumi:dev::proj::aws:rds/cluster:Cluster::rds-primary",
-						TerraformAddress: "module.rds.aws_rds_cluster.primary",
-						ImportID:         "cluster-primary",
-					},
-					{
-						Mode:             "managed",
-						TranslatedURN:    "urn:pulumi:dev::proj::aws:rds/cluster:Cluster::rds-replica",
-						TerraformAddress: "module.rds.aws_rds_cluster.replica",
-						ImportID:         "cluster-replica",
-					},
-				},
-			},
-		},
-	}
-
-	importFile := &ImportFile{
-		Resources: []ImportEntry{
-			{Type: "example:data:RdsCluster", Name: "rds", Component: true},
-			{Type: "aws:rds/cluster:Cluster", Name: "rds-primary", ID: "<PLACEHOLDER>", Parent: "rds"},
-			{Type: "aws:rds/cluster:Cluster", Name: "rds-replica", ID: "<PLACEHOLDER>", Parent: "rds"},
-		},
-	}
-
-	mappings := map[string]string{
-		"module.rds": "rds",
-	}
-
-	result := FillImportFile(digest, importFile, mappings, nil)
-
-	assert.Equal(t, 2, result.Filled)
-	assert.Equal(t, 0, result.Unmatched)
-	assert.Empty(t, result.Warnings)
-	assert.Equal(t, "cluster-primary", importFile.Resources[1].ID)
-	assert.Equal(t, "cluster-replica", importFile.Resources[2].ID)
-}
-
-func TestFillImportFile_TypeOnlyFallback(t *testing.T) {
-	t.Parallel()
-
-	// Names don't match convention but there's only one of each type → fallback works.
-	digest := &ModuleMap{
-		Modules: map[string]*ModuleMapEntry{
-			"vpc": {
-				TerraformPath: "module.vpc",
-				Resources: []ModuleResource{
-					{
-						Mode:             "managed",
-						TranslatedURN:    "urn:pulumi:dev::proj::aws:ec2/vpc:Vpc::vpc-main",
-						TerraformAddress: "module.vpc.aws_vpc.main",
-						ImportID:         "vpc-12345",
-					},
-				},
-			},
-		},
-	}
-
-	importFile := &ImportFile{
-		Resources: []ImportEntry{
-			{Type: "example:network:Vpc", Name: "vpc", Component: true},
-			// Name doesn't follow convention (legacy component)
-			{Type: "aws:ec2/vpc:Vpc", Name: "vpc-my-custom-name", ID: "<PLACEHOLDER>", Parent: "vpc"},
-		},
-	}
-
-	mappings := map[string]string{
-		"module.vpc": "vpc",
-	}
-
-	result := FillImportFile(digest, importFile, mappings, nil)
-
-	assert.Equal(t, 1, result.Filled)
-	assert.Equal(t, 0, result.Unmatched)
-	assert.Equal(t, "vpc-12345", importFile.Resources[1].ID)
-}
-
-func TestFillImportFile_RootResources(t *testing.T) {
-	t.Parallel()
-
-	digest := &ModuleMap{
-		Modules: map[string]*ModuleMapEntry{},
-		RootResources: []ModuleResource{
-			{
-				Mode:             "managed",
-				TranslatedURN:    "urn:pulumi:dev::proj::aws:s3/bucket:Bucket::my_bucket",
-				TerraformAddress: "aws_s3_bucket.my_bucket",
-				ImportID:         "my-bucket-id",
-			},
-		},
-	}
-
-	importFile := &ImportFile{
-		Resources: []ImportEntry{
-			{Type: "aws:s3/bucket:Bucket", Name: "my_bucket", ID: "<PLACEHOLDER>"},
-		},
-	}
-
-	result := FillImportFile(digest, importFile, nil, nil)
-
-	assert.Equal(t, 1, result.Filled)
-	assert.Equal(t, 0, result.Unmatched)
-	assert.Equal(t, "my-bucket-id", importFile.Resources[0].ID)
-}
-
-func TestFillImportFile_MissingModule(t *testing.T) {
-	t.Parallel()
-
-	digest := &ModuleMap{
-		Modules: map[string]*ModuleMapEntry{},
-	}
-
-	importFile := &ImportFile{
-		Resources: []ImportEntry{
-			{Type: "example:data:Rds", Name: "rds", Component: true},
-			{Type: "aws:rds/cluster:Cluster", Name: "rds-aurora_cluster", ID: "<PLACEHOLDER>", Parent: "rds"},
-		},
-	}
-
-	mappings := map[string]string{
-		"module.rds": "rds",
-	}
-
-	result := FillImportFile(digest, importFile, mappings, nil)
-
-	assert.Equal(t, 0, result.Filled)
-	assert.Equal(t, 1, result.Unmatched)
-	require.Len(t, result.Warnings, 1)
-	assert.Contains(t, result.Warnings[0], "not found in digest")
 }
 
 func TestFillImportFile_DataSourcesSkipped(t *testing.T) {
@@ -247,10 +114,10 @@ func TestFillImportFile_DataSourcesSkipped(t *testing.T) {
 	}
 
 	mappings := map[string]string{
-		"module.vpc": "vpc",
+		"module.vpc.aws_vpc.main": "vpc-main",
 	}
 
-	result := FillImportFile(digest, importFile, mappings, nil)
+	result := fillImportFile(t, digest, importFile, mappings)
 
 	assert.Equal(t, 1, result.Filled)
 	assert.Equal(t, 0, result.Unmatched)
@@ -284,52 +151,14 @@ func TestFillImportFile_PrefilledIDsUntouched(t *testing.T) {
 	}
 
 	mappings := map[string]string{
-		"module.vpc": "vpc",
+		"module.vpc.aws_vpc.main": "vpc-main",
 	}
 
-	result := FillImportFile(digest, importFile, mappings, nil)
+	result := fillImportFile(t, digest, importFile, mappings)
 
 	assert.Equal(t, 0, result.Filled)
 	assert.Equal(t, 0, result.Unmatched)
 	assert.Equal(t, "vpc-already-set", importFile.Resources[1].ID)
-}
-
-func TestFillImportFile_ForEachMapping(t *testing.T) {
-	t.Parallel()
-
-	digest := &ModuleMap{
-		Modules: map[string]*ModuleMapEntry{
-			`console_ui["mysvc"]`: {
-				TerraformPath: `module.console_ui["mysvc"]`,
-				Resources: []ModuleResource{
-					{
-						Mode:             "managed",
-						TranslatedURN:    `urn:pulumi:dev::proj::aws:s3/bucket:Bucket::console_ui["mysvc"]-ui`,
-						TerraformAddress: `module.console_ui["mysvc"].aws_s3_bucket.ui`,
-						ImportID:         "mysvc-ui-bucket",
-					},
-				},
-			},
-		},
-	}
-
-	importFile := &ImportFile{
-		Resources: []ImportEntry{
-			{Type: "example:compute:ConsoleUi", Name: `console_ui["mysvc"]`, Component: true},
-			// Name follows convention: ${parent}-${tfResourceName}
-			{Type: "aws:s3/bucket:Bucket", Name: `console_ui["mysvc"]-ui`, ID: "<PLACEHOLDER>", Parent: `console_ui["mysvc"]`},
-		},
-	}
-
-	mappings := map[string]string{
-		`module.console_ui["mysvc"]`: `console_ui["mysvc"]`,
-	}
-
-	result := FillImportFile(digest, importFile, mappings, nil)
-
-	assert.Equal(t, 1, result.Filled)
-	assert.Equal(t, 0, result.Unmatched)
-	assert.Equal(t, "mysvc-ui-bucket", importFile.Resources[1].ID)
 }
 
 func TestFillImportFile_ResourceMappings(t *testing.T) {
@@ -355,9 +184,8 @@ func TestFillImportFile_ResourceMappings(t *testing.T) {
 
 	importFile := &ImportFile{
 		Resources: []ImportEntry{
-			// Root resource with a name that doesn't match TF convention
 			{Type: "aws:s3/bucketV2:BucketV2", Name: `cm_cfn["my-service-develop"]`, ID: "<PLACEHOLDER>"},
-			// Root resource that matches by name (handled by root matching)
+			// Same type and name as a TF resource, but not mapped.
 			{Type: "aws:s3/bucketV2:BucketV2", Name: "other_bucket", ID: "<PLACEHOLDER>"},
 		},
 	}
@@ -366,18 +194,17 @@ func TestFillImportFile_ResourceMappings(t *testing.T) {
 		`aws_s3_bucket.cm_cfn["my-service-develop"]`: `cm_cfn["my-service-develop"]`,
 	}
 
-	result := FillImportFile(digest, importFile, nil, resourceMappings)
+	result := fillImportFile(t, digest, importFile, resourceMappings)
 
-	assert.Equal(t, 2, result.Filled) // 1 from resource mapping + 1 from root matching
-	assert.Equal(t, 0, result.Unmatched)
+	assert.Equal(t, 1, result.Filled)
+	assert.Equal(t, 1, result.Unmatched)
+	assert.Equal(t, []string{"aws:s3/bucketV2:BucketV2 other_bucket"}, result.UnmatchedEntries)
 	assert.Equal(t, "my-service-develop-bucket", importFile.Resources[0].ID)
-	assert.Equal(t, "other-bucket-id", importFile.Resources[1].ID)
+	assert.Equal(t, "<PLACEHOLDER>", importFile.Resources[1].ID)
 }
 
-// Pulumi renames colliding skeleton entries in registration order, so a
-// mapping can name an entry of another type ("sql" became the private DNS
-// zone, not the SQL server). The fill still follows the mapping, since a
-// provider major can rename a type, but the mismatch must be reported.
+// A mapping may cross types, since a provider major can rename one, but the
+// mismatch must be reported.
 func TestFillImportFile_ResourceMappingTypeMismatchWarns(t *testing.T) {
 	t.Parallel()
 
@@ -394,7 +221,7 @@ func TestFillImportFile_ResourceMappingTypeMismatchWarns(t *testing.T) {
 		{Type: "azure:privatedns/zone:Zone", Name: "sql", ID: "<PLACEHOLDER>"},
 	}}
 
-	result := FillImportFile(digest, importFile, nil, map[string]string{"azurerm_mssql_server.sql": "sql"})
+	result := fillImportFile(t, digest, importFile, map[string]string{"azurerm_mssql_server.sql": "sql"})
 
 	require.Len(t, result.Warnings, 1)
 	assert.Equal(t, `resource mapping pairs "azurerm_mssql_server.sql" (azure:mssql/server:Server) `+
@@ -432,7 +259,7 @@ func TestFillImportFile_ResourceMappingsFromModule(t *testing.T) {
 		`module.rds.aws_rds_cluster_instance.instance["writer"]`: "rds-instance-0",
 	}
 
-	result := FillImportFile(digest, importFile, nil, resourceMappings)
+	result := fillImportFile(t, digest, importFile, resourceMappings)
 
 	assert.Equal(t, 1, result.Filled)
 	assert.Equal(t, 0, result.Unmatched)
@@ -456,73 +283,6 @@ func TestExtractTypeFromURN(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.urn, func(t *testing.T) {
 			assert.Equal(t, tt.expected, extractTypeFromURN(tt.urn))
-		})
-	}
-}
-
-func TestExtractResourceName(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		address  string
-		expected string
-	}{
-		{"module.vpc.aws_vpc.main", "main"},
-		{"module.vpc.aws_subnet.public[0]", "public[0]"},
-		{`module.vpc.aws_ssm_parameter.params["my_key"]`, `params["my_key"]`},
-		{"aws_s3_bucket.my_bucket", "my_bucket"},
-		{`module.console_ui["mysvc"].aws_s3_bucket.ui`, "ui"},
-		{`module.network["prod].eu"].data.aws_subnet.public["key].part\""]`, `public["key].part\""]`},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.address, func(t *testing.T) {
-			assert.Equal(t, tt.expected, extractResourceName(tt.address))
-		})
-	}
-}
-
-func TestExtractImportSuffix(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name     string
-		parent   string
-		expected string
-	}{
-		{"vpc-main", "vpc", "main"},
-		{"rds-aurora_cluster", "rds", "aurora_cluster"},
-		{`console_ui["mysvc"]-ui`, `console_ui["mysvc"]`, "ui"},
-		{"my_bucket", "", "my_bucket"},
-		// Name doesn't have parent prefix — return as-is
-		{"unrelated-name", "vpc", "unrelated-name"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.expected, extractImportSuffix(tt.name, tt.parent))
-		})
-	}
-}
-
-func TestNormalizeInstanceKey(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		input    string
-		expected string
-	}{
-		{"main", "main"},
-		{"public[0]", "public_0"},
-		{`params["my_key"]`, "params_my_key"},
-		{"instances[1]", "instances_1"},
-		{`params["a].b\"\\c"]`, `params_a].b"\c`},
-		{"params[", "params["},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.input, func(t *testing.T) {
-			assert.Equal(t, tt.expected, normalizeInstanceKey(tt.input))
 		})
 	}
 }
@@ -1038,7 +798,7 @@ func TestProviderAndNameTablePreserved(t *testing.T) {
 		"aws_vpc.main": "my-vpc",
 	}
 
-	result := FillImportFile(digest, importFile, nil, resourceMappings)
+	result := fillImportFile(t, digest, importFile, resourceMappings)
 	require.Equal(t, 1, result.Filled)
 
 	// ID was filled
