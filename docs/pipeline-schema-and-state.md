@@ -293,9 +293,8 @@ outputs, deltas — none of it is in the import file, because `ImportEntry`
 the spec's first finding: `ImportStep.Apply` calls `prov.Read` and writes the
 *provider's* values).
 
-Matching is by Pulumi type plus name suffix, with a "exactly one candidate of
-this type" fallback (`matchChildren`, [:339](https://github.com/pulumi-proserv/pulumi-tool-import/blob/0c081c8e253a0932da742e1ec7d94c82606cf0ca/pkg/import_filler.go#L339), fallback at [:377](https://github.com/pulumi-proserv/pulumi-tool-import/blob/0c081c8e253a0932da742e1ec7d94c82606cf0ca/pkg/import_filler.go#L377)). The fallback
-is the only place where a wrong resource can be silently assigned an ID.
+Matching is only by the mappings file (`pairMapped`, `pkg/resource_mappings.go`),
+which `patch-state tf` shares. An entry no mapping names keeps its placeholder.
 
 `TranslateImportIDs` ([:465](https://github.com/pulumi-proserv/pulumi-tool-import/blob/0c081c8e253a0932da742e1ec7d94c82606cf0ca/pkg/import_filler.go#L465)) then rewrites IDs for ~16 hardcoded AWS types
 whose Pulumi import format differs from Terraform's, reading fields back out of

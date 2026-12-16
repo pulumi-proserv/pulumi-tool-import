@@ -49,6 +49,11 @@ func vpnDigest() *ModuleMap {
 	}
 }
 
+var vpnMappings = map[string]string{
+	"module.net.aws_route_table.rtb":                           "net-rtb",
+	"module.net.aws_vpn_gateway_route_propagation.route_prop0": "net-route_prop0",
+}
+
 func vpnImportFile() *ImportFile {
 	return &ImportFile{
 		Resources: []ImportEntry{
@@ -68,7 +73,7 @@ func TestFillImportFileDropsNonImportableEntry(t *testing.T) {
 	t.Parallel()
 
 	importFile := vpnImportFile()
-	FillImportFile(vpnDigest(), importFile, map[string]string{"module.net": "net"}, nil)
+	fillImportFile(t, vpnDigest(), importFile, vpnMappings)
 
 	for _, entry := range importFile.Resources {
 		assert.NotEqual(t, "net-route_prop0", entry.Name,
@@ -81,7 +86,7 @@ func TestFillImportFileDropsNonImportableEntry(t *testing.T) {
 func TestFillImportFileReportsNonImportableEntry(t *testing.T) {
 	t.Parallel()
 
-	result := FillImportFile(vpnDigest(), vpnImportFile(), map[string]string{"module.net": "net"}, nil)
+	result := fillImportFile(t, vpnDigest(), vpnImportFile(), vpnMappings)
 
 	require.Len(t, result.NonImportable, 1)
 	dropped := result.NonImportable[0]
@@ -95,93 +100,52 @@ func TestFillImportFileReportsNonImportableEntry(t *testing.T) {
 func TestFillImportFileCountsExcludeNonImportable(t *testing.T) {
 	t.Parallel()
 
-	result := FillImportFile(vpnDigest(), vpnImportFile(), map[string]string{"module.net": "net"}, nil)
+	result := fillImportFile(t, vpnDigest(), vpnImportFile(), vpnMappings)
 
 	assert.Equal(t, 1, result.Filled)
 	assert.Equal(t, 0, result.Unmatched)
 }
 
-// Resource-level mappings take a different path through the filler than module
-// matching, and must drop the entry too.
-func TestFillImportFileDropsNonImportableMatchedByResourceMapping(t *testing.T) {
+// Two mappings name one entry: the address whose type matches gets it, and the
+// other, which is non-importable, must not drop it from the import file.
+func TestFillImportFileNeverFillsAndDropsTheSameEntry(t *testing.T) {
 	t.Parallel()
 
 	digest := &ModuleMap{
 		RootResources: []ModuleResource{
 			{
-				Mode: "managed",
-				TranslatedURN: "urn:pulumi:prod::proj::aws:ec2/vpnConnectionRoute:" +
-					"VpnConnectionRoute::vpn_route",
-				TerraformAddress: "aws_vpn_connection_route.vpn_route",
+				Mode:             "managed",
+				TranslatedURN:    "urn:pulumi:prod::proj::aws:ec2/vpnConnectionRoute:VpnConnectionRoute::shared",
+				TerraformAddress: "aws_vpn_connection_route.blocked",
 				ImportID:         "10.0.0.10/32:vpn-0a1b2c3d4e5f60718",
 				NonImportable:    true,
+			},
+			{
+				Mode:             "managed",
+				TranslatedURN:    "urn:pulumi:prod::proj::aws:ec2/routeTable:RouteTable::shared",
+				TerraformAddress: "aws_route_table.fine",
+				ImportID:         "rtb-0a1b2c3d4e5f60001",
 			},
 		},
 	}
 	importFile := &ImportFile{
 		Resources: []ImportEntry{
-			{Type: "aws:ec2/vpnConnectionRoute:VpnConnectionRoute", Name: "vpn_route", ID: "<PLACEHOLDER>"},
+			{Type: "aws:ec2/routeTable:RouteTable", Name: "shared", ID: "<PLACEHOLDER>"},
 		},
 	}
 
-	result := FillImportFile(digest, importFile,
-		nil, map[string]string{"aws_vpn_connection_route.vpn_route": "vpn_route"})
-
-	assert.Empty(t, importFile.Resources)
-	require.Len(t, result.NonImportable, 1)
-	assert.Equal(t, 0, result.Filled)
-	assert.Equal(t, 0, result.Unmatched)
-}
-
-// Two resource mappings pointing at the same Pulumi name is an authoring
-// mistake, but it must not lose a resource. A dropped entry keeps its
-// <PLACEHOLDER> ID, so without a guard the second mapping refills it: the
-// entry is counted as filled *and* removed from the import file, which is the
-// exact silent-create hazard this feature exists to prevent.
-//
-// Map iteration order decides which mapping is seen first, so both orders are
-// exercised by repetition. Either outcome is acceptable; the invariant is that
-// the entry is filled or dropped, never both.
-func TestFillImportFileNeverFillsAndDropsTheSameEntry(t *testing.T) {
-	t.Parallel()
-
-	for i := 0; i < 50; i++ {
-		digest := &ModuleMap{
-			RootResources: []ModuleResource{
-				{
-					Mode:             "managed",
-					TranslatedURN:    "urn:pulumi:prod::proj::aws:ec2/vpnConnectionRoute:VpnConnectionRoute::shared",
-					TerraformAddress: "aws_vpn_connection_route.blocked",
-					ImportID:         "10.0.0.10/32:vpn-0a1b2c3d4e5f60718",
-					NonImportable:    true,
-				},
-				{
-					Mode:             "managed",
-					TranslatedURN:    "urn:pulumi:prod::proj::aws:ec2/routeTable:RouteTable::shared",
-					TerraformAddress: "aws_route_table.fine",
-					ImportID:         "rtb-0a1b2c3d4e5f60001",
-				},
-			},
-		}
-		importFile := &ImportFile{
-			Resources: []ImportEntry{
-				{Type: "aws:ec2/routeTable:RouteTable", Name: "shared", ID: "<PLACEHOLDER>"},
-			},
-		}
-
-		result := FillImportFile(digest, importFile, nil, map[string]string{
+	result := fillImportFile(t, digest, importFile,
+		map[string]string{
 			"aws_vpn_connection_route.blocked": "shared",
 			"aws_route_table.fine":             "shared",
 		})
 
-		require.Equal(t, 1, result.Filled+len(result.NonImportable),
-			"entry was both filled and dropped (iteration %d)", i)
-		if result.Filled == 1 {
-			assert.Len(t, importFile.Resources, 1, "a filled entry must stay in the import file")
-		} else {
-			assert.Empty(t, importFile.Resources, "a dropped entry must leave the import file")
-		}
-	}
+	assert.Equal(t, 1, result.Filled)
+	assert.Empty(t, result.NonImportable)
+	require.Len(t, importFile.Resources, 1)
+	assert.Equal(t, "rtb-0a1b2c3d4e5f60001", importFile.Resources[0].ID)
+	require.Len(t, result.Warnings, 1)
+	assert.Contains(t, result.Warnings[0], "mapping ignored")
 }
 
 // The digest redacts sensitive top-level attributes to the literal
@@ -210,7 +174,7 @@ func TestFillImportFileFlagsRedactedAttributes(t *testing.T) {
 		},
 	}
 
-	result := FillImportFile(digest, importFile, nil,
+	result := fillImportFile(t, digest, importFile,
 		map[string]string{"aws_vpn_connection_route.route": "route"})
 
 	require.Len(t, result.NonImportable, 1)
@@ -224,7 +188,7 @@ func TestFillImportFileFlagsRedactedAttributes(t *testing.T) {
 func TestFillImportFileReportsNoRedactionWhenNoneIsPresent(t *testing.T) {
 	t.Parallel()
 
-	result := FillImportFile(vpnDigest(), vpnImportFile(), map[string]string{"module.net": "net"}, nil)
+	result := fillImportFile(t, vpnDigest(), vpnImportFile(), vpnMappings)
 
 	require.Len(t, result.NonImportable, 1)
 	assert.Empty(t, result.NonImportable[0].RedactedAttributes)

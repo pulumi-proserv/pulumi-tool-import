@@ -1,14 +1,10 @@
 # Explicit pairing of every Terraform resource in testdata/tf with its entry in
 # the import skeleton pulumi generates from testdata/pulumi-ts. The value is
-# the skeleton entry's name — the program's logical name, unless pulumi
-# renamed the entry to break a name collision (see #83).
+# the program's logical name.
 #
 # aws_kms_key.secrets and aws_kms_alias.secrets are harness infrastructure
 # (the awskms secrets-provider scenario) and have no Pulumi counterpart, so
 # they are deliberately unmapped; "resolve tf" reports them as unmatched.
-modules:
-  "module.certs": "certs"
-
 resources:
   "aws_iot_policy.pp[0]": "pp[0]"
   "aws_iot_policy.pp[1]": "pp[1]"

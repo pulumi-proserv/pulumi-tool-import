@@ -31,7 +31,7 @@ func TestPatchState_NonAWSFieldsFileKeyStillPatched(t *testing.T) {
 
 	for name, run := range map[string]func() ([]byte, *PatchStateResult, error){
 		"tf": func() ([]byte, *PatchStateResult, error) {
-			return PatchState(state, &ModuleMap{}, ff, nil, nil, nil, "")
+			return PatchState(state, &ModuleMap{}, ff, nil, nil, "")
 		},
 		"cfn": func() ([]byte, *PatchStateResult, error) { return PatchStateFromCFN(state, nil, ff, nil, "") },
 	} {

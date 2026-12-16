@@ -109,8 +109,10 @@ func TestArchiveScenarioV1FileModeWritesOnlySuccessfulCandidate(t *testing.T) {
 			digestPath := archiveCommandJSON(t, dir, "digest.json", &pkg.ModuleMap{RootResources: []pkg.ModuleResource{{Mode: "managed", TerraformAddress: "aws_lambda_function.fn", TranslatedURN: "urn:pulumi:dev::p::aws:lambda/function:Function::fn", ImportID: "fn", Attributes: map[string]interface{}{"filename": "code.zip"}}}})
 			out := filepath.Join(dir, "patched.json")
 			require.NoError(t, os.WriteFile(out, []byte("existing output"), 0o600))
+			mappings := filepath.Join(dir, "mappings.yaml")
+			require.NoError(t, os.WriteFile(mappings, []byte("resources:\n  aws_lambda_function.fn: fn\n"), 0o600))
 			command := newPatchStateTfCmd()
-			command.SetArgs([]string{"--state", statePath, "--out", out, "--digest", digestPath, "--fields", archiveCommandFields(t, dir), "--config-dir", dir})
+			command.SetArgs([]string{"--state", statePath, "--out", out, "--digest", digestPath, "--mapping-file", mappings, "--fields", archiveCommandFields(t, dir), "--config-dir", dir})
 			log, err := archiveCommandStderr(t, command.Execute)
 			if stale {
 				require.ErrorContains(t, err, "does not match deployed codeSha256")

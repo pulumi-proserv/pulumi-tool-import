@@ -131,7 +131,7 @@ func TestPatchState_V2_FileAsset_BridgeRecover(t *testing.T) {
 		}},
 	}
 
-	patched, result, err := PatchState(stateData, digest, ff, nil, map[string]string{"aws_s3_object.my_obj": "my-obj"}, nil, tmpDir)
+	patched, result, err := PatchState(stateData, digest, ff, map[string]string{"aws_s3_object.my_obj": "my-obj"}, nil, tmpDir)
 	require.NoError(t, err)
 	assert.GreaterOrEqual(t, result.Patched, 1)
 
@@ -191,7 +191,7 @@ func TestPatchState_V2_FileArchive_BridgeRecover(t *testing.T) {
 		}},
 	}
 
-	patched, result, err := PatchState(stateData, digest, ff, nil, map[string]string{"aws_lambda_function.my_fn": "my-fn"}, nil, tmpDir)
+	patched, result, err := PatchState(stateData, digest, ff, map[string]string{"aws_lambda_function.my_fn": "my-fn"}, nil, tmpDir)
 	require.NoError(t, err)
 	assert.GreaterOrEqual(t, result.Patched, 1)
 
@@ -246,7 +246,7 @@ func TestPatchState_V2_DefaultApplication_BridgeRecover(t *testing.T) {
 		}},
 	}
 
-	patched, result, err := PatchState(stateData, digest, ff, nil, map[string]string{"aws_s3_object.my_obj": "my-obj"}, nil, "")
+	patched, result, err := PatchState(stateData, digest, ff, map[string]string{"aws_s3_object.my_obj": "my-obj"}, nil, "")
 	require.NoError(t, err)
 	assert.GreaterOrEqual(t, result.FieldsFromDefaults, 1)
 
@@ -298,7 +298,7 @@ func TestPatchState_V2_RecoverFailure_RevertsOutputs(t *testing.T) {
 		}},
 	}
 
-	patched, result, err := PatchState(stateData, digest, ff, nil, map[string]string{"aws_s3_object.my_obj": "my-obj"}, nil, "")
+	patched, result, err := PatchState(stateData, digest, ff, map[string]string{"aws_s3_object.my_obj": "my-obj"}, nil, "")
 	require.NoError(t, err)
 
 	assert.Equal(t, 1, result.DeltaFailed, "expected 1 delta failure")
@@ -435,7 +435,7 @@ func TestPatchState_FalsyDefaultSuppression(t *testing.T) {
 
 	digest := &ModuleMap{}
 
-	patched, result, err := PatchState([]byte(stateJSON), digest, ff, nil, nil, nil, "")
+	patched, result, err := PatchState([]byte(stateJSON), digest, ff, nil, nil, "")
 	require.NoError(t, err)
 
 	assert.Equal(t, 2, result.SkippedFalsySuppressed, "should skip 2 falsy defaults")
@@ -495,7 +495,7 @@ func TestPatchState_FalsyDefaultSuppression_OldProvider(t *testing.T) {
 
 	digest := &ModuleMap{}
 
-	_, result, err := PatchState([]byte(stateJSON), digest, ff, nil, nil, nil, "")
+	_, result, err := PatchState([]byte(stateJSON), digest, ff, nil, nil, "")
 	require.NoError(t, err)
 
 	assert.Equal(t, 0, result.SkippedFalsySuppressed)
@@ -551,7 +551,7 @@ func TestPatchState_FalsyDefaultSuppression_DigestOverridesDefault(t *testing.T)
 		}},
 	}
 
-	patched, result, err := PatchState([]byte(stateJSON), digest, ff, nil,
+	patched, result, err := PatchState([]byte(stateJSON), digest, ff,
 		map[string]string{"aws_s3_bucket.my_bucket": "my-bucket"}, nil, "")
 	require.NoError(t, err)
 
@@ -619,7 +619,7 @@ func TestPatchState_FalsyDefaultSuppression_DigestMatchesDefault_Skipped(t *test
 		}},
 	}
 
-	patched, result, err := PatchState([]byte(stateJSON), digest, ff, nil,
+	patched, result, err := PatchState([]byte(stateJSON), digest, ff,
 		map[string]string{"aws_security_group.my_sg": "my-sg"}, nil, "")
 	require.NoError(t, err)
 
@@ -690,7 +690,7 @@ func TestPatchState_FalsyDefaultSuppression_NumericDigestMatchesDefault_Skipped(
 	dec.UseNumber()
 	require.NoError(t, dec.Decode(&digest))
 
-	patched, result, err := PatchState([]byte(stateJSON), &digest, ff, nil,
+	patched, result, err := PatchState([]byte(stateJSON), &digest, ff,
 		map[string]string{"aws_secretsmanager_secret.my_secret": "my-secret"}, nil, "")
 	require.NoError(t, err)
 
@@ -749,7 +749,7 @@ func TestPatchState_FalsyDefaultSuppression_NoDigest_NoFallback(t *testing.T) {
 	// No digest match — empty digest.
 	digest := &ModuleMap{}
 
-	patched, result, err := PatchState([]byte(stateJSON), digest, ff, nil, nil, nil, "")
+	patched, result, err := PatchState([]byte(stateJSON), digest, ff, nil, nil, "")
 	require.NoError(t, err)
 
 	assert.Equal(t, 1, result.SkippedFalsySuppressed)

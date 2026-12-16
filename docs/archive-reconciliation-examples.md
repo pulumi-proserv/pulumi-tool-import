@@ -503,7 +503,8 @@ must not turn ordinary S3 object file inputs into archives.
 ```bash
 pulumi plugin run import -- patch-state tf \
   --state "$TMP/state.json" --out "$TMP/patched.json" \
-  --digest "$TMP/digest.json" --fields "$TMP/fields.json" --config-dir "$TMP"
+  --digest "$TMP/digest.json" --mapping-file "$TMP/mappings.yaml" \
+  --fields "$TMP/fields.json" --config-dir "$TMP"
 ```
 
 The fixture pre-populates `patched.json` with `"existing output"`.

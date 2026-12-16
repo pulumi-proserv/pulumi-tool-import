@@ -68,7 +68,7 @@ func TestPatchState_DigestResolvesFieldsOutsideTheHandTable(t *testing.T) {
 		},
 	}
 
-	patched, result, err := PatchState(stateData, digest, fields, nil,
+	patched, result, err := PatchState(stateData, digest, fields,
 		map[string]string{"aws_db_instance.db": "db"}, nil, "")
 	require.NoError(t, err)
 	assert.Equal(t, 1, result.FieldsFromDigest,
@@ -98,7 +98,7 @@ func TestPatchState_FullTypeKeyDoesNotMatchOtherTypeWithSameSuffix(t *testing.T)
 		},
 	}
 
-	patched, result, err := PatchState(stateData, &ModuleMap{}, fields, nil, nil, nil, "")
+	patched, result, err := PatchState(stateData, &ModuleMap{}, fields, nil, nil, "")
 	require.NoError(t, err)
 	assert.Equal(t, 0, result.Patched,
 		"a fields-file entry keyed by full type must not match a different type sharing its suffix")
@@ -128,7 +128,7 @@ func TestPatchState_AuthoredShortKeyStillMatchesBySuffix(t *testing.T) {
 		},
 	}
 
-	patched, result, err := PatchState(stateData, &ModuleMap{}, fields, nil, nil, nil, "")
+	patched, result, err := PatchState(stateData, &ModuleMap{}, fields, nil, nil, "")
 	require.NoError(t, err)
 	assert.Equal(t, 1, result.Patched)
 

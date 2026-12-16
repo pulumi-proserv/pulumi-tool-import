@@ -338,8 +338,7 @@ func provisionStackWith(t *testing.T, ctx context.Context, fx *fixture, secretsP
 		"--stack", stackName, "--import-file", importSkeletonPath)
 
 	// Every resource is paired through testdata/mappings.yaml, the way the
-	// migration skill has agents work; nothing here relies on resolve's
-	// name-based fallback (#83 removes it).
+	// migration skill has agents work.
 	filledImportPath := filepath.Join(t.TempDir(), "filled-import.json")
 	runTool(t, ctx, fx.binPath, fx.repoRoot, fx.env, "resolve", "tf",
 		"--digest", digestPath,
@@ -423,6 +422,7 @@ func assertSidecarMatches(t *testing.T, sidecar *pkg.NonImportableFile, want map
 func patchStateArgs(fx *fixture, p *provisioned) []string {
 	return []string{"patch-state", "tf",
 		"--digest", p.digestPath,
+		"--mapping-file", filepath.Join(fx.repoRoot, "test", "e2e", "testdata", "mappings.yaml"),
 		"--config-dir", p.tfDir,
 	}
 }

@@ -96,7 +96,7 @@ func TestPatchState_TerraformLeavesNativeResourcesUnsupported(t *testing.T) {
 	}}}
 	stateData, err := json.Marshal(state)
 	require.NoError(t, err)
-	_, result, err := PatchStateWithArchiveOptions(stateData, &ModuleMap{}, &FieldsFile{}, nil, nil, nil, "", ArchiveOptions{})
+	_, result, err := PatchStateWithArchiveOptions(stateData, &ModuleMap{}, &FieldsFile{}, nil, nil, "", ArchiveOptions{})
 	require.NoError(t, err)
 	assert.Equal(t, []string{vnetURN + ": azure-native state patching not supported from Terraform state; " +
 		"state left as imported"}, result.Unsupported)

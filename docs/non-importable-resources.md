@@ -132,6 +132,7 @@ sidecar and a preview of the program.
 ```bash
 pulumi plugin run import -- patch-state tf \
   --digest tf-digest.json \
+  --mapping-file mappings.yaml \
   --config-dir ./terraform \
   --non-importable imports-ready.non-importable.json \
   --project-dir . --stack my-org/myproject/dev
@@ -196,6 +197,7 @@ pulumi stack export --stack my-org/myproject/dev --show-secrets > state.json
 pulumi plugin run import -- patch-state tf \
   --state state.json --out injected.json \
   --digest tf-digest.json \
+  --mapping-file mappings.yaml \
   --config-dir ./terraform \
   --project-dir . --stack my-org/myproject/dev \
   --non-importable imports-ready.non-importable.json \

@@ -19,6 +19,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Breaking: `resolve tf` and `patch-state tf` pair resources only through the
+  mappings file** (#83). Both used to fall back to matching by name and then to
+  the one remaining resource of a type, which could import or patch the wrong
+  resource without an error. Each Terraform resource now needs a line under
+  `resources:`; unmapped entries keep their placeholder and are listed.
+  - `modules:` sections are ignored with a warning, and `--map` is removed from
+    `resolve tf`.
+  - A value can be `component/child` when several resources share a name. An
+    ambiguous value, or two addresses mapped to one resource, is an error.
+
 - **`resolve program` and `patch-state program`** replace `resolve
   import-file` and `patch-state import-file`. The source is the program,
   read from its preview; the import file is only what gets filled. The old
@@ -33,6 +43,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   built-in field data with a JSON file. `--spec-fields` and `--azurerm-fields`
   are removed. The generators write the Go files, and
   `make merge-azure-native-write-results` folds write-test results in.
+
+### Fixed
+
+- `resolve tf` keeps an import entry's `logicalName`. Entries Pulumi had renamed
+  to keep names unique were imported under the new name.
+- `patch-state tf` no longer confuses resources that share a name.
 
 ## [0.4.0] - 2026-12-07
 
