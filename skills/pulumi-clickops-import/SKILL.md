@@ -1,0 +1,130 @@
+---
+name: pulumi-clickops-import
+description: Bring cloud resources built by hand (Azure portal, CLI, scripts) under a hand-authored Pulumi program when there is no Terraform state, CloudFormation stack or ARM deployment to migrate from, and drive the import to an honest zero-diff preview. Covers deciding with the user which live resources the program should manage, choosing pulumi-azure over azure-native for imports, filling import IDs from the program with `resolve program`, importing, correcting imported state with `patch-state program`, the program changes its reports call for, and what a quiet preview still hides. Use when adopting portal-built or otherwise hand-built Azure resources into Pulumi. Companion skill - pulumi-component-authoring, for the components the program uses.
+---
+
+# Click-ops resources → Pulumi program
+
+Brings resources built by hand under a Pulumi program that you write, and
+imports them so the first preview shows only real differences.
+
+**Core principle:** the program is the source. With no Terraform or
+CloudFormation state, the program's inputs say what each resource is, and
+pulumi-tool-import builds import IDs and corrects imported state from them.
+The tool doesn't decide what the program should contain; you and the user do.
+
+## 1. Decide what the program manages
+
+List what's live in scope and go through it with the user before writing
+code:
+
+```bash
+az resource list -g <resource-group> -o table
+# or, for a tag across resource groups, Azure Resource Graph:
+az graph query -q "resources | where tags.app == 'web' | project id, type, name"
+```
+
+These lists leave out child resources (subnets, a database's TDE setting) and
+the resource group itself; the program declares those too.
+
+- **Manage** resources the portal created for the user that hold
+  configuration: Application Insights and Log Analytics workspaces from the
+  web app wizard, managed identities, diagnostic settings, a private
+  endpoint's DNS zone group, firewall rules. Left out, they stay unmanaged,
+  and a rebuild in a new environment loses them.
+- **Leave out** resources Azure creates and runs itself, which can't be
+  managed on their own: a private endpoint's network interface, network
+  watchers, an AKS cluster's node resource group.
+- **Record** what's left out and why (a short list in the program's README is
+  enough), so the next reviewer doesn't redo the analysis.
+
+To draft code for a resource you don't know how to express, run
+`pulumi import --generate-code` for it in a scratch stack and move the result
+into the program or a component.
+
+## 2. Choose the provider: prefer pulumi-azure
+
+Write the program against `@pulumi/azure` (the bridged provider) unless a
+resource needs something only azure-native has. Imported pulumi-azure
+resources preview far quieter: the provider's schema defaults,
+Optional+Computed fields and azurerm's read code keep a resource quiet when
+the program leaves a field out. azure-native copies every field Azure returns
+into the resource's inputs, so each one the program omits is a potential
+difference.
+
+Before settling on pulumi-azure, check:
+
+- **Permissions.** Reading a web app calls `config/list` actions, which
+  Azure's built-in Reader role lacks, so import and refresh fail with a 403
+  for a read-only identity. Grant `Microsoft.Web/sites/config/list/action`
+  (and the slot equivalent). Set `azure:resourceProviderRegistrations: none`
+  where the identity can't register resource providers.
+- **Defaults that differ from Azure's.** azurerm defaults basic-auth
+  publishing (`ftpPublishBasicAuthenticationEnabled`,
+  `webdeployPublishBasicAuthenticationEnabled`) to `true`; declare `false`,
+  or an `up` turns it on.
+- **Settings azurerm can't express.** The web app `kind`, service endpoint
+  `locations` and the private DNS zone config name have no inputs. Each
+  azurerm release pins one API version per service, often older than
+  azure-native's default, so newer settings may be missing (for example
+  `outboundVnetRouting` on web apps, where azurerm offers
+  `vnetRouteAllEnabled`). Use azure-native for a resource that needs one.
+
+## 3. Import
+
+```bash
+pulumi preview --json > preview.json               # the program's inputs
+pulumi preview --import-file import.json           # the import skeleton
+pulumi plugin run import -- resolve program \
+  --import-file import.json --preview-json preview.json -o imports-ready.json
+pulumi import --file imports-ready.json --yes --generate-code=false
+```
+
+`resolve program` builds each ARM ID from the program's inputs (`name`,
+`resourceGroupName`, parent IDs such as a slot's `appServiceId`), the IDs of
+resources it depends on, and the subscription (`--subscription` or
+`$ARM_SUBSCRIPTION_ID`). An entry it can't fill is reported with the input it
+needed: set that input to the resource's real name, or put the ID in the
+file. Create the program's explicit providers first
+(`pulumi up --target <provider URN>`), so the import refers to them.
+
+## 4. Correct the imported state
+
+```bash
+pulumi stack export > state.json
+pulumi preview --json --show-sames > preview.json
+pulumi plugin run import -- patch-state program \
+  --state state.json --preview-json preview.json -o patched.json
+pulumi stack import --file patched.json
+pulumi preview --diff
+```
+
+`patch-state program` fills fields the cloud never returns from the program's
+inputs, and for azure-native drops import-only fields only where there is
+evidence Azure keeps them. What it can't settle it reports, with a `fix:`
+where one program change would clear it. Make those changes in the program:
+
+- **Tags.** azure-native sends `tags` whole, so an `up` deletes any tag the
+  program leaves out, such as the `hidden-link: …` tags the portal adds to
+  link a web app to Application Insights. Declare them.
+- **Create-only and path values.** Values such as a TDE or auditing policy
+  name (`Current`, `Default`) must match Azure's case exactly, or the
+  resource is replaced.
+- **Secrets.** Values Azure never returns, such as a SQL administrator
+  password, have to come from the operator: put them in stack config as
+  secrets or in an ESC environment.
+- Use `ignoreChanges` only for a value the program can't declare, scoped to
+  that key and with a comment saying why: it hides what the program manages.
+
+Pass `--strict` to make resources the tool can't handle an error instead of
+an `UNSUPPORTED:` line.
+
+## 5. What a quiet preview hides
+
+A zero-diff preview means nothing the program declares will change. It
+doesn't mean the program describes the resource:
+
+- An Optional+Computed field the program omits never shows a difference, so
+  a live setting in it stays unmanaged. Review the imported state for
+  settings that matter (security, scaling, networking) and declare them.
+- Fields the provider doesn't model are invisible to it.

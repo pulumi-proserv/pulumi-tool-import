@@ -58,7 +58,9 @@ agent (e.g. Claude Code) loads the one matching the source —
 [`pulumi-terraform-workspace-migration`](skills/pulumi-terraform-workspace-migration/SKILL.md)
 for Terraform/OpenTofu,
 [`cdk-to-pulumi-classic`](skills/cdk-to-pulumi-classic/SKILL.md) for
-CDK/CloudFormation — and the skill orchestrates the pipeline while writing the
+CDK/CloudFormation,
+[`pulumi-clickops-import`](skills/pulumi-clickops-import/SKILL.md) for
+resources built by hand (Azure portal, CLI) — and the skill orchestrates the pipeline while writing the
 Pulumi program the migration lands on. Every command also runs standalone, and
 the reference below documents each one for manual use.
 

@@ -347,7 +347,8 @@ Terraform state can't feed `azure-native`, `aws-native` or any other native
 package: `resolve` and `patch-state` print an `UNSUPPORTED:` line for each such
 resource and leave it alone. Pass `--strict` to make that an error. For
 resources built outside Terraform (for example in the Azure portal), the
-program is the source: use `resolve program` and `patch-state program`,
+program is the source: follow the pulumi-clickops-import skill, which uses
+`resolve program` and `patch-state program`,
 preferably targeting the bridged `azure` package, whose imports preview far
 quieter than `azure-native`'s. The tool's `docs/support-matrix.md` lists what
 each package supports.

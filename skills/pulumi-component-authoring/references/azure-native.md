@@ -241,48 +241,12 @@ leaves a field out. azure-native has none of that, so every field Azure returns
 and the program omits is a potential difference. pulumi-tool-import supports
 both.
 
-To adopt resources built by hand (portal, CLI, scripts) into the component,
-with no Terraform state to migrate from, the program is the source.
+To adopt resources built by hand (portal, CLI, scripts) into a program that
+uses the component, follow the **pulumi-clickops-import** skill: it covers
+deciding what the program manages, the import commands and correcting the
+imported state.
 
-First decide what the program manages. List what's live in scope
-(`az resource list -g <rg> -o table`, or Azure Resource Graph for a tag) and
-go through it with the user:
-
-- **Manage** resources the portal created for the user that hold
-  configuration: Application Insights and Log Analytics workspaces from the
-  web app wizard, managed identities, diagnostic settings, a private
-  endpoint's DNS zone group, firewall rules. Left out, they stay unmanaged,
-  and a rebuild in a new environment loses them.
-- **Leave out** resources Azure creates and runs itself, which can't be
-  managed on their own: a private endpoint's network interface, network
-  watchers, an AKS cluster's node resource group.
-- Record what's left out and why, so the next reviewer doesn't redo the
-  analysis. To write code for a resource to manage, draft it with
-  `pulumi import --generate-code` and move it into the component.
-
-Then import:
-
-```bash
-pulumi preview --json > preview.json               # the program's inputs
-pulumi preview --import-file import.json           # the import skeleton
-pulumi plugin run import -- resolve program \
-  --import-file import.json --preview-json preview.json -o imports-ready.json
-pulumi import --file imports-ready.json --yes --generate-code=false
-pulumi stack export > state.json
-pulumi preview --json --show-sames > preview.json
-pulumi plugin run import -- patch-state program \
-  --state state.json --preview-json preview.json -o patched.json
-pulumi stack import --file patched.json
-```
-
-`resolve program` builds each ARM ID from the program's inputs (`name`,
-`resourceGroupName`, parent IDs such as a slot's `appServiceId`) and the
-subscription (`--subscription` or `$ARM_SUBSCRIPTION_ID`). An entry it can't
-fill is reported with the input it needed: set that input to the resource's
-real name, or put the ID in the file. Create the program's explicit providers
-first (`pulumi up --target <provider URN>`), so the import refers to them.
-
-Before choosing `@pulumi/azure`, check:
+Before choosing `@pulumi/azure` for a component, check:
 
 - **Permissions.** Reading a web app calls `config/list` actions, which
   Azure's built-in Reader role lacks, so import and refresh fail with a 403

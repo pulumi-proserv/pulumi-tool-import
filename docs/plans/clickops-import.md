@@ -97,7 +97,10 @@ real configuration (Application Insights, a managed identity, diagnostic
 settings, firewall rules); others Azure creates and runs itself and can't be
 managed on their own (a private endpoint's network interface, network
 watchers, an AKS node resource group). The user and the agent writing the
-program make that call, so it lives in the skills, not in the tool:
+program make that call, so it lives in the program-level
+`pulumi-clickops-import` skill, not in the tool. That skill also holds the
+click-ops flow that was in the component-authoring skill (provider choice,
+import, patch-state, what a quiet preview hides):
 
 - list what's live in scope: `az resource list` or Azure Resource Graph for
   a resource group or tag; for AWS, Resource Explorer, the Resource Groups
@@ -105,7 +108,7 @@ program make that call, so it lives in the skills, not in the tool:
 - decide, for each resource, whether the program manages it, and record why
   the rest are left out;
 - draft code for a resource to manage with `pulumi import --generate-code`
-  and move it into the component.
+  and move it into the program or a component.
 
 A `check coverage` command that compared the program with an inventory was
 prototyped and dropped: the comparison is easy for an agent, and the tool
