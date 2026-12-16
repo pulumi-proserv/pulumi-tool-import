@@ -651,6 +651,46 @@ pulumi plugin run import -- set-secrets \
 
 `--map configKey=terraform.address:attribute` is repeatable.
 
+## `check coverage`
+
+An optional review: does the program declare every live resource it should
+manage? It compares the program's resources with a list of live resources
+and never imports, writes state or edits the program. The portal creates
+resources nobody names (a private endpoint's network interface, the
+Application Insights behind a `hidden-link` tag, default SQL firewall
+rules), and these are the ones a hand-written program tends to miss.
+
+```bash
+# Azure, before import: IDs come from the program
+az resource list -g my-rg --query "[].id" -o tsv > live.txt
+pulumi preview --import-file import.json --json > preview.json
+pulumi plugin run import -- check coverage \
+  --import-file import.json --preview-json preview.json --inventory live.txt
+
+# AWS, after import: AWS assigns most IDs, so match against state
+aws resourcegroupstaggingapi get-resources --tag-filters Key=app,Values=web > live.json
+pulumi stack export > state.json
+pulumi plugin run import -- check coverage --state state.json --inventory live.json
+```
+
+- `--inventory` takes one ID per line, or the JSON from Azure Resource
+  Graph, `az resource list`, AWS Resource Explorer or the Resource Groups
+  Tagging API. Each of those misses something (untagged resources, types it
+  doesn't index), so check what your source covers.
+- `--exclude` lists live resources left unmanaged on purpose, in the same
+  formats. `*` matches within one path segment; a trailing `/**` matches
+  everything under a path. With exclusions in place, a rerun is a drift
+  check.
+- `--fail-on-gaps` exits non-zero when anything is undeclared or a declared
+  resource has no live match; `--json` writes the report.
+
+The report lists undeclared live resources, declared resources with no
+live match (usually a wrong name or input), declared Azure resources the
+inventory leaves out by design (children such as subnets, and resource
+groups), declared resources with no ID yet, and matches. To write code for
+an undeclared resource, draft it with `pulumi import --generate-code` and
+move it into the component.
+
 ## `show-state` (debug)
 
 Loads Terraform/OpenTofu state (via `tofu show -json`) and pretty-prints it as

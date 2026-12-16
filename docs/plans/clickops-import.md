@@ -89,7 +89,7 @@ can be composed from inputs the program already sets.
 - Skills: the migration and component-authoring skills describe the
   click-ops flow end to end.
 
-### 3. Coverage check: does the program cover what's live? (#128)
+### 3. Coverage check: does the program cover what's live? (#128, first cut in #187)
 
 The user (or an LLM) decides what should be managed and writes the program;
 the import flow only imports what the program declares. The coverage check is

@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`check coverage`** (#128). Compares the resources a program declares
+  with a list of live resources and reports undeclared live resources,
+  declared resources with no live match, and matches. It reads Azure
+  Resource Graph, `az resource list`, AWS Resource Explorer and Tagging API
+  output, matches Azure before import from the program's ARM IDs and AWS
+  after import from state, and never changes anything.
 - **`resolve import-file` fills pulumi-azure import IDs** (#128). For
   resources built by hand, each `azure:` entry's ARM ID is composed from the
   program's inputs, the ARM IDs the resource refers to (parent, dependency,
