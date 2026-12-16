@@ -332,6 +332,7 @@ backup if any injected resource does not preview as unchanged:
 
     pulumi plugin run import -- patch-state tf \
       --digest tf-digest.json \
+      --mapping-file <workspace>-mappings.yaml \
       --config-dir ./terraform \
       --non-importable imports-ready.non-importable.json \
       --project-dir . --stack "<org>/<project>/<stack>"

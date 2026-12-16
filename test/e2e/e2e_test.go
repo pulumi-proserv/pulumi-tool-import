@@ -422,6 +422,7 @@ func assertSidecarMatches(t *testing.T, sidecar *pkg.NonImportableFile, want map
 func patchStateArgs(fx *fixture, p *provisioned) []string {
 	return []string{"patch-state", "tf",
 		"--digest", p.digestPath,
+		"--mapping-file", filepath.Join(fx.repoRoot, "test", "e2e", "testdata", "mappings.yaml"),
 		"--config-dir", p.tfDir,
 	}
 }

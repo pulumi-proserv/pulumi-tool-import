@@ -131,11 +131,12 @@ func TestAzurermBridgedImport(t *testing.T) {
 	runPulumi(t, ctx, pulumiDir, env, "preview", "--stack", stackName, "--import-file", skeletonPath)
 
 	filledPath := filepath.Join(t.TempDir(), "filled-import.json")
+	mappingsPath := filepath.Join(repoRoot, "test", "e2e", "testdata", "azurerm-mappings.yaml")
 	out, err := runToolAllowFail(t, ctx, binPath, repoRoot, env, "resolve", "tf",
 		"--digest", digestPath,
 		"--import-file", skeletonPath,
 		"--out", filledPath,
-		"--mapping-file", filepath.Join(repoRoot, "test", "e2e", "testdata", "azurerm-mappings.yaml"),
+		"--mapping-file", mappingsPath,
 	)
 	if err != nil {
 		t.Fatalf("resolve tf: %v\n%s", err, out)
@@ -157,6 +158,7 @@ func TestAzurermBridgedImport(t *testing.T) {
 
 	out, err = runToolAllowFail(t, ctx, binPath, repoRoot, env, "patch-state", "tf",
 		"--digest", digestPath,
+		"--mapping-file", mappingsPath,
 		// No --fields: the azure field data is built into the binary.
 		"--config-dir", digestTFDir,
 		"--project-dir", pulumiDir,
