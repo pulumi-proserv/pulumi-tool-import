@@ -59,10 +59,16 @@ Before settling on pulumi-azure, check:
   for a read-only identity. Grant `Microsoft.Web/sites/config/list/action`
   (and the slot equivalent). Set `azure:resourceProviderRegistrations: none`
   where the identity can't register resource providers.
-- **Defaults that differ from Azure's.** azurerm defaults basic-auth
-  publishing (`ftpPublishBasicAuthenticationEnabled`,
-  `webdeployPublishBasicAuthenticationEnabled`) to `true`; declare `false`,
-  or an `up` turns it on.
+- **Defaults that differ from Azure's.** Where the program leaves these out,
+  the preview shows an update, and an `up` changes the live resource. Declare
+  the live value:
+  - web apps: basic-auth publishing (`ftpPublishBasicAuthenticationEnabled`,
+    `webdeployPublishBasicAuthenticationEnabled`) is `false` on new sites,
+    `clientAffinityEnabled` is `true`, and in `siteConfig` `alwaysOn` is
+    `false` on Basic plans and `ftpsState` is `FtpsOnly`;
+  - subnets: `defaultOutboundAccessEnabled` is `false` on new subnets.
+
+  pulumi-azure's defaults are the opposite for each.
 - **Settings azurerm can't express.** The web app `kind`, service endpoint
   `locations` and the private DNS zone config name have no inputs. Each
   azurerm release pins one API version per service, often older than

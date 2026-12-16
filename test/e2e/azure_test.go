@@ -38,6 +38,7 @@ import (
 const azurePulumiProject = "tool-import-azure-e2e"
 
 func TestAzurermBridgedImport(t *testing.T) {
+	t.Parallel() // alongside TestAzureClickOpsImport in the Azure e2e job
 	ctx := context.Background()
 
 	creds := azureCredentialsFromEnv()

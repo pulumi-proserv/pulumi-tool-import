@@ -1,0 +1,5 @@
+name: tool-import-azure-clickops-e2e
+runtime: nodejs
+description: >
+  Pulumi azure v6 program that adopts resources built with az CLI commands,
+  for TestAzureClickOpsImport (test/e2e/azure_clickops_test.go).
