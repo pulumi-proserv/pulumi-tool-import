@@ -242,7 +242,25 @@ and the program omits is a potential difference. pulumi-tool-import supports
 both.
 
 To adopt resources built by hand (portal, CLI, scripts) into the component,
-with no Terraform state to migrate from, the program is the source:
+with no Terraform state to migrate from, the program is the source.
+
+First decide what the program manages. List what's live in scope
+(`az resource list -g <rg> -o table`, or Azure Resource Graph for a tag) and
+go through it with the user:
+
+- **Manage** resources the portal created for the user that hold
+  configuration: Application Insights and Log Analytics workspaces from the
+  web app wizard, managed identities, diagnostic settings, a private
+  endpoint's DNS zone group, firewall rules. Left out, they stay unmanaged,
+  and a rebuild in a new environment loses them.
+- **Leave out** resources Azure creates and runs itself, which can't be
+  managed on their own: a private endpoint's network interface, network
+  watchers, an AKS cluster's node resource group.
+- Record what's left out and why, so the next reviewer doesn't redo the
+  analysis. To write code for a resource to manage, draft it with
+  `pulumi import --generate-code` and move it into the component.
+
+Then import:
 
 ```bash
 pulumi preview --json > preview.json               # the program's inputs
