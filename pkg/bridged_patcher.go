@@ -100,14 +100,14 @@ func (p bridgedPatcher) Compare(_ context.Context, req providers.CompareRequest)
 	var digResource *ModuleResource
 	tfNames := false
 	var fromProgram map[string]bool
-	var programNotes []string
+	var programDiffs []providers.Difference
 	switch src := m.Source.(type) {
 	case TFSource:
 		digResource, tfNames = src.Resource, true
 	case CFNSource:
 		digResource = src.Resource
 	case providers.ImportFileSource:
-		digResource, fromProgram, programNotes = programRecord(src.Inputs, notReadFields)
+		digResource, fromProgram, programDiffs = programRecord(src.Inputs, notReadFields)
 	}
 
 	archiveRequested := m.Type == "aws:lambda/function:Function" && notReadFields["code"].Asset == "FileArchive"
@@ -201,7 +201,7 @@ func (p bridgedPatcher) Compare(_ context.Context, req providers.CompareRequest)
 		}
 	}
 	sort.Slice(c.Adds, func(i, j int) bool { return c.Adds[i].Path < c.Adds[j].Path })
-	c.Notes = append(c.Notes, programNotes...)
+	c.Differences = append(c.Differences, programDiffs...)
 	actionAdds, actionNotes := webAppDefaultActions(m.Type, sourceKind, inputs, outputs)
 	c.Adds = append(c.Adds, actionAdds...)
 	c.Notes = append(c.Notes, actionNotes...)
@@ -231,17 +231,28 @@ func copyOrEmpty(m map[string]interface{}) map[string]interface{} {
 // nor a schema default lands in state.
 type unknownProgramValue struct{}
 
+// unreturnedWhy explains a field Read never returns whose program value
+// can't be checked against the cloud.
+const unreturnedWhy = "the cloud never returns this field, so the program's value can't be checked " +
+	"against it; left unset, so preview shows an update and up sends the program's value. " +
+	"Supply the current value (the update re-sets it), or rotate it on purpose"
+
 // programRecord turns the program's preview inputs into the value record
 // the bridged patch reads for an import-file source. Only fields Read never
-// returns are taken: the cloud is the source for everything else. A secret
-// (preview --json always redacts it as "[secret]") becomes the sensitive
-// marker, so it is counted and reported, never written. fromProgram names
-// the fields whose value can come from the program.
+// returns are considered: the cloud is the source for everything else.
+//
+// Nothing checks a program value against the cloud for these fields, so a
+// value is written only when it equals the schema default, the value the
+// patch writes when the program leaves the field out. Any other value, and
+// every secret (preview --json redacts it as "[secret]"), is left unset and
+// reported: writing it would hide a program value that differs from the
+// cloud's, with no way to notice. fromProgram names the fields whose value
+// comes from the program.
 func programRecord(program map[string]interface{}, notRead map[string]notReadFieldMeta,
-) (*ModuleResource, map[string]bool, []string) {
+) (*ModuleResource, map[string]bool, []providers.Difference) {
 	attrs := map[string]interface{}{}
 	fromProgram := map[string]bool{}
-	var notes []string
+	var diffs []providers.Difference
 	for _, field := range sortedNotReadFields(notRead) {
 		value, ok := program[field]
 		if !ok || value == nil {
@@ -251,18 +262,22 @@ func programRecord(program map[string]interface{}, notRead map[string]notReadFie
 			switch s {
 			case secretPlaceholder:
 				attrs[field] = "(sensitive)"
-				notes = append(notes, field+": Read never returns it and the program's value is secret, "+
-					"which preview --json redacts; left unset, so preview shows the program setting it")
+				diffs = append(diffs, providers.Difference{Path: field, Program: secretPlaceholder, Why: unreturnedWhy})
 				continue
 			case unknownPlaceholder:
 				attrs[field] = unknownProgramValue{}
 				continue
 			}
 		}
-		attrs[field] = value
-		fromProgram[field] = true
+		if def := notRead[field].Default; def != nil && equalValues(value, def) {
+			attrs[field] = value
+			fromProgram[field] = true
+			continue
+		}
+		attrs[field] = unknownProgramValue{}
+		diffs = append(diffs, providers.Difference{Path: field, Program: value, Why: unreturnedWhy})
 	}
-	return &ModuleResource{Attributes: attrs}, fromProgram, notes
+	return &ModuleResource{Attributes: attrs}, fromProgram, diffs
 }
 
 func sortedNotReadFields(m map[string]notReadFieldMeta) []string {

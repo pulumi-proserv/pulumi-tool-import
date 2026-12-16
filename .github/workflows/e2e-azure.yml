@@ -1,7 +1,9 @@
 name: Azure E2E
 
-# TestAzurermBridgedImport creates real Azure infrastructure, including an
-# Azure SQL server, and takes about 11 minutes. It is kept out of the
+# TestAzurermBridgedImport (from Terraform state) and TestAzureClickOpsImport
+# (resources built with az CLI, adopted from the program) create real Azure
+# infrastructure, including Azure SQL servers. They run in parallel, in about
+# 11 minutes. They are kept out of the
 # required "AWS e2e" check: it runs on pull requests that touch the Azure
 # code paths, nightly to catch regressions from shared code, and on demand.
 # Not a required check: a path-filtered workflow that never starts would
@@ -13,12 +15,18 @@ on:
       - 'pkg/zz_azure_fields.go'
       - 'pkg/builtin_fields.go'
       - 'pkg/bridged_strategy*.go'
+      - 'pkg/bridged_patcher.go'
+      - 'pkg/azure_arm_ids.go'
+      - 'pkg/zz_azure_arm_ids.go'
+      - 'pkg/import_file_source.go'
+      - 'cmd/import_file.go'
       - 'pkg/importid/**'
       - 'pkg/providers/**'
       - 'pkg/providermap/**'
       - 'test/e2e/azure*.go'
       - 'test/e2e/testdata/azurerm/**'
       - 'test/e2e/testdata/pulumi-azure-ts/**'
+      - 'test/e2e/testdata/pulumi-azure-clickops-ts/**'
       - '.github/workflows/e2e-azure.yml'
   schedule:
     - cron: '17 6 * * *'
@@ -151,7 +159,7 @@ jobs:
           # Under timeout-minutes, so the Go timeout prints the recovery path
           # and t.Cleanup's destroy runs before the job is killed.
           E2E_TIMEOUT: 35m
-        run: make test-e2e E2E_RUN=TestAzurermBridgedImport
+        run: make test-e2e E2E_RUN='TestAzurermBridgedImport|TestAzureClickOpsImport'
 
       - name: Upload leaked fixture state
         if: always() && steps.e2e.outcome != 'success' && steps.e2e.outcome != 'skipped'
@@ -164,8 +172,8 @@ jobs:
       # A failed or cancelled run can leave billable resources (the SQL server)
       # behind. Opens the ESC environment again for a fresh OIDC token, since
       # the one loaded above may have expired, then destroys best-effort and
-      # deletes the run's resource group as a backstop. The test names it
-      # pti-e2e-<run ID>, and in CI the run ID is gh<run>-<attempt>.
+      # deletes the run's resource groups as a backstop: pti-e2e-<run ID> and
+      # pti-co-<run ID>-co, where in CI the run ID is gh<run>-<attempt>.
       - name: Emergency teardown of leaked fixtures
         if: always() && steps.e2e.outcome != 'success' && steps.e2e.outcome != 'skipped'
         env:
@@ -180,11 +188,13 @@ jobs:
             az login --service-principal --username "$ARM_CLIENT_ID" --tenant "$ARM_TENANT_ID" \
               --federated-token "$ARM_OIDC_TOKEN" --output none
             az account set --subscription "$ARM_SUBSCRIPTION_ID"
-            for rg in $(az group list --query "[?tags.run_id==\`$RUN_ID\`].name" --output tsv); do
+            # TestAzureClickOpsImport tags its group with <run ID>-co.
+            q="[?tags.run_id==\`$RUN_ID\` || tags.run_id==\`$RUN_ID-co\`].name"
+            for rg in $(az group list --query "$q" --output tsv); do
               echo "deleting resource group $rg"
               az group delete --name "$rg" --yes || true
             done
-            left=$(az group list --query "[?tags.run_id==\`$RUN_ID\`].name" --output tsv)
+            left=$(az group list --query "$q" --output tsv)
             if [ -n "$left" ]; then
               echo "::error::resource groups for run $RUN_ID remain: $left. Delete them by hand."
               exit 1

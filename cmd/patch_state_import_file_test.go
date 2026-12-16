@@ -27,7 +27,8 @@ import (
 
 // A pulumi-azure SQL server imported from an import file: Read never returns
 // the password or its write-only version, so the built-in field data names
-// both, and the program supplies the values.
+// both. Nothing can check the program's values for them against Azure, so
+// both are reported and left unset.
 func TestPatchStateImportFile_PulumiAzureNotReadFieldsFromProgram(t *testing.T) {
 	dir := t.TempDir()
 	const stack = "urn:pulumi:dev::app::"
@@ -69,8 +70,8 @@ func TestPatchStateImportFile_PulumiAzureNotReadFieldsFromProgram(t *testing.T) 
 	var out map[string]interface{}
 	require.NoError(t, json.Unmarshal(data, &out))
 	sql := out["deployment"].(map[string]interface{})["resources"].([]interface{})[1].(map[string]interface{})
-	assert.Equal(t, map[string]interface{}{"name": "sql", "administratorLogin": "admin",
-		"administratorLoginPasswordWoVersion": float64(2)}, sql["inputs"])
+	assert.Equal(t, map[string]interface{}{"name": "sql", "administratorLogin": "admin"}, sql["inputs"])
 	assert.NotContains(t, stderr.String(), "UNSUPPORTED")
-	assert.Contains(t, stderr.String(), "administratorLoginPassword: Read never returns it and the program's value is secret")
+	assert.Contains(t, stderr.String(), "report  administratorLoginPassword: the cloud never returns this field")
+	assert.Contains(t, stderr.String(), "report  administratorLoginPasswordWoVersion: the cloud never returns this field")
 }

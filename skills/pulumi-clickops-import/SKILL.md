@@ -59,10 +59,16 @@ Before settling on pulumi-azure, check:
   for a read-only identity. Grant `Microsoft.Web/sites/config/list/action`
   (and the slot equivalent). Set `azure:resourceProviderRegistrations: none`
   where the identity can't register resource providers.
-- **Defaults that differ from Azure's.** azurerm defaults basic-auth
-  publishing (`ftpPublishBasicAuthenticationEnabled`,
-  `webdeployPublishBasicAuthenticationEnabled`) to `true`; declare `false`,
-  or an `up` turns it on.
+- **Defaults that differ from Azure's.** Where the program leaves these out,
+  the preview shows an update, and an `up` changes the live resource. Declare
+  the live value:
+  - web apps: basic-auth publishing (`ftpPublishBasicAuthenticationEnabled`,
+    `webdeployPublishBasicAuthenticationEnabled`) is `false` on new sites,
+    `clientAffinityEnabled` is `true`, and in `siteConfig` `alwaysOn` is
+    `false` on Basic plans and `ftpsState` is `FtpsOnly`;
+  - subnets: `defaultOutboundAccessEnabled` is `false` on new subnets.
+
+  pulumi-azure's defaults are the opposite for each.
 - **Settings azurerm can't express.** The web app `kind`, service endpoint
   `locations` and the private DNS zone config name have no inputs. Each
   azurerm release pins one API version per service, often older than
@@ -110,9 +116,19 @@ where one program change would clear it. Make those changes in the program:
 - **Create-only and path values.** Values such as a TDE or auditing policy
   name (`Current`, `Default`) must match Azure's case exactly, or the
   resource is replaced.
-- **Secrets.** Values Azure never returns, such as a SQL administrator
-  password, have to come from the operator: put them in stack config as
-  secrets or in an ESC environment.
+- **Values Azure never returns**, such as a SQL administrator password. The
+  tool reports them (`the cloud never returns this field`) and leaves them
+  out of state, because nothing can check the program's value against
+  Azure. The preview shows an update for each, and `up` sends the program's
+  value to Azure. Ask the user which they want:
+  - supply the current value (secrets in stack config or an ESC
+    environment), so the update re-sets what Azure already has;
+  - rotate it on purpose, after checking what else uses it;
+  - or manage it outside Pulumi (for example in Key Vault) and leave it out
+    of the program.
+
+  Don't copy the value into state to quiet the preview: if it's wrong,
+  state and Azure disagree, and nothing shows it.
 - Use `ignoreChanges` only for a value the program can't declare, scoped to
   that key and with a comment saying why: it hides what the program manages.
 
