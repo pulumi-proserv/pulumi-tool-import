@@ -1,0 +1,12 @@
+{
+  "name": "neo-migration-agent",
+  "main": "index.ts",
+  "devDependencies": {
+    "@types/node": "^22",
+    "typescript": "^5"
+  },
+  "dependencies": {
+    "@pulumi/pulumi": "^3.277.0",
+    "@pulumi/pulumiservice": "^1.11.0"
+  }
+}

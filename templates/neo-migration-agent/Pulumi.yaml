@@ -1,0 +1,29 @@
+name: ${PROJECT}
+description: ${DESCRIPTION}
+runtime:
+  name: nodejs
+  options:
+    packagemanager: npm
+template:
+  displayName: Neo Terraform migration agent
+  description: A Neo agent that migrates a Terraform workspace into one Pulumi stack, with access to only that stack
+  config:
+    targetStack:
+      description: The existing stack to migrate into, as project/stack
+    cloudEnvironment:
+      description: The ESC environment with read-only cloud credentials, as project/environment
+    secretsEnvironment:
+      description: The ESC environment with the secrets from Terraform, as project/environment (leave empty if there are none)
+      default: ""
+    terraformDir:
+      description: The Terraform root directory in the repository being migrated
+      default: terraform
+    pulumiDir:
+      description: The Pulumi project directory in that repository
+      default: pulumi
+    mappingFile:
+      description: The file in that repository that pairs Terraform addresses with Pulumi names
+      default: migration/mappings.yaml
+    toolRef:
+      description: The pulumi-tool-import branch, tag or commit to run
+      default: main

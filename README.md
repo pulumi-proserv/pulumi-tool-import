@@ -64,6 +64,9 @@ resources built by hand (Azure portal, CLI) — and the skill orchestrates the p
 Pulumi program the migration lands on. Every command also runs standalone, and
 the reference below documents each one for manual use.
 
+To run a Terraform migration with Pulumi Neo, see the experimental
+[Neo migration agent template](templates/neo-migration-agent/README.md).
+
 For general migration guidance, see the
 [official Pulumi migration docs](https://www.pulumi.com/docs/iac/guides/migration/migrating-to-pulumi/from-terraform/).
 

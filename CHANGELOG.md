@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   value the program doesn't declare, which preview never shows changing.
   It reads the schema from the provider version each resource uses, needs
   no Terraform digest, and changes nothing.
+- **Neo migration agent template** (experimental).
+  `templates/neo-migration-agent` creates a custom Pulumi Neo agent that
+  migrates a Terraform workspace into one stack, with a role limited to that
+  stack and the migration's ESC environments.
 
 ### Changed
 
