@@ -396,6 +396,12 @@ from:
 | `azure` (pulumi-azure) | Built in, from the azurerm release pulumi-azure bridges (`pkg/zz_azure_arm_ids.go`, `make update-azure-arm-ids`) |
 | `azure-native` | The provider's ARM path templates, extracted from the installed plugin for the exact version and cached; nothing is downloaded |
 
+pulumi-azure diagnostic settings and management locks attach to a resource of
+any type, so their ID is built from that resource's ID and their name. When
+the program builds the target ID from another resource's ID, such as
+`<server ID>/databases/master`, preview can't show it before the import: the
+entry is reported. Import the rest first, then resolve again.
+
 Provider entries carry inputs, not IDs, and are left alone. Entries for
 other packages are reported as unsupported and left without an ID, as are
 types without a template; an entry whose template can't be filled is

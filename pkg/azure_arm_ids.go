@@ -110,6 +110,9 @@ func (r azureARMIDResolver) ImportID(_ context.Context, m providers.Match) (prov
 	if !ok {
 		return providers.ImportID{}, false, nil
 	}
+	if st, ok := azureScopedTypes[m.Type]; ok {
+		return scopedImportID(m, src, st)
+	}
 	t, ok := r.ids.Types[m.Type]
 	if !ok {
 		return providers.ImportID{}, false, nil
@@ -146,6 +149,66 @@ func (r azureARMIDResolver) ImportID(_ context.Context, m providers.Match) (prov
 			"%s: cannot compose import ID %s: no value for %s", armMatchName(m), t.Template, strings.Join(missing, ", "))}
 	}
 	return providers.ImportID{ID: strings.Join(segs, "/"), Evidence: "arm-id:" + t.Resource}, true, nil
+}
+
+// azureScopedType is a type that attaches to another resource of any kind:
+// its import ID is that resource's whole ARM ID, a separator and its name.
+// The generated templates can't hold these, because the scope spans a
+// varying number of path segments.
+type azureScopedType struct {
+	resource   string // the azurerm resource
+	scopeInput string
+	separator  string
+	// notScopes are types that can't be the scope. An input that depends on
+	// one addresses something below it.
+	notScopes map[string]bool
+}
+
+var azureScopedTypes = map[string]azureScopedType{
+	// ParseMonitorDiagnosticId: "<target resource ID>|<name>".
+	"azure:monitoring/diagnosticSetting:DiagnosticSetting": {
+		resource: "azurerm_monitor_diagnostic_setting", scopeInput: "targetResourceId", separator: "|",
+		// A logical SQL server takes no diagnostic settings. Its auditing
+		// uses its master database: <server ID>/databases/master.
+		notScopes: map[string]bool{"azure:mssql/server:Server": true},
+	},
+	"azure:management/lock:Lock": {
+		resource: "azurerm_management_lock", scopeInput: "scope",
+		separator: "/providers/Microsoft.Authorization/locks/",
+	},
+}
+
+// scopedImportID composes an azureScopedType's ID. The scope is the input
+// itself or, when the preview doesn't know it, the resolved ID of the one
+// resource it depends on. With several, the program builds the scope from
+// them in a way the preview doesn't show, so it is reported, not guessed.
+func scopedImportID(m providers.Match, src providers.ImportFileSource, st azureScopedType) (providers.ImportID, bool, error) {
+	scope, _ := src.Inputs[st.scopeInput].(string)
+	if scope == previewUnknown {
+		scope = ""
+		if deps := src.InputDeps[st.scopeInput]; len(deps) == 1 && !st.notScopes[deps[0].Type] {
+			if ds, ok := deps[0].Source.(providers.ImportFileSource); ok {
+				scope = ds.ID
+			}
+		}
+	}
+	name, _ := src.Inputs["name"].(string)
+	if name == previewUnknown {
+		name = ""
+	}
+	var missing []string
+	if name == "" {
+		missing = append(missing, armMissing("name", "name"))
+	}
+	if scope == "" {
+		missing = append(missing, armMissing("scope", st.scopeInput))
+	}
+	if len(missing) > 0 {
+		return providers.ImportID{}, false, errImportIDNote{fmt.Sprintf(
+			"%s: cannot compose import ID {scope}%s{name}: no value for %s",
+			armMatchName(m), st.separator, strings.Join(missing, ", "))}
+	}
+	return providers.ImportID{ID: scope + st.separator + name, Evidence: "arm-id:" + st.resource}, true, nil
 }
 
 func armMissing(seg, input string) string {

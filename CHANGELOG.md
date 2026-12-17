@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   value the program doesn't declare, which preview never shows changing.
   It reads the schema from the provider version each resource uses, needs
   no Terraform digest, and changes nothing.
+- **`resolve program` fills import IDs for diagnostic settings and management
+  locks** in pulumi-azure (`monitoring.DiagnosticSetting`, `management.Lock`).
+  Their IDs hold the whole ID of the resource they attach to, so they have no
+  generated template.
 
 ### Changed
 
