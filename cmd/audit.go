@@ -47,8 +47,9 @@ func newAuditUnmanagedCmd() *cobra.Command {
 		Long: `List the settings on imported resources that have a value in the cloud
 but not in the program.
 
-In pulumi-azure and aws, the program can leave out an Optional+Computed
-field, and preview then shows no difference for it, whatever its value.
+In Terraform-bridged providers (supported: pulumi-azure and aws), the
+program can leave out an Optional+Computed field, and preview then shows no
+difference for it, whatever its value.
 Nothing manages such a setting: a change made outside Pulumi never shows.
 Declare the ones that matter with their current value.
 
