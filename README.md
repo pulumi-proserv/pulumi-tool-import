@@ -151,7 +151,16 @@ pulumi plugin run import -- patch-state tf \
 
 # 6. Inspect remaining differences; completion requires a clean full preview
 pulumi preview --stack "$STACK" --diff
+
+# 7. Once preview is clean: list live settings the program leaves unmanaged.
+#    Declare the ones that matter, then re-run steps 6 and 7.
+pulumi stack export --stack "$STACK" > state.json
+pulumi preview --stack "$STACK" --json --show-sames > preview.json
+pulumi plugin run import -- audit unmanaged --state state.json --preview-json preview.json
 ```
+
+Step 7 is read-only and needs only the program and the stack, so rerun it
+after changing the program; `patch-state` doesn't need to run again.
 
 `--stack` selects a backend stack; use its fully qualified `org/project/stack`
 name. The digest's `--pulumi-project` and `--pulumi-stack` construct URNs and take
@@ -605,6 +614,11 @@ pulumi plugin run import -- patch-state program \
   -o patched-state.json
 pulumi stack import --file patched-state.json
 pulumi preview --diff
+
+# Once preview is clean, list the live settings the program leaves unmanaged
+pulumi stack export > state.json
+pulumi preview --json --show-sames > preview.json
+pulumi plugin run import -- audit unmanaged --state state.json --preview-json preview.json
 ```
 
 Pass `--show-sames` to the preview: without it, `pulumi preview --json` leaves
@@ -671,6 +685,10 @@ pulumi plugin run import -- set-secrets \
 `--map configKey=terraform.address:attribute` is repeatable.
 
 ## `audit unmanaged`
+
+The last step of the pipeline, for any source (Terraform, CloudFormation or
+the program): run it once preview is clean, and again after changing the
+program.
 
 Lists the settings on imported resources that have a value in the cloud
 but not in the program. In Terraform-bridged providers (supported:
