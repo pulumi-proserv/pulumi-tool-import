@@ -30,12 +30,15 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/pulumi-proserv/pulumi-tool-import/pkg"
 )
 
 // clickOpsUnreturned are the inputs the program sets that Azure never
@@ -170,6 +173,55 @@ func TestAzureClickOpsImport(t *testing.T) {
 		t.Logf("patch-state program output:\n%s", out)
 		diff, _ := runPulumiAllowFail(t, ctx, pulumiDir, env, "preview", "--diff", "--stack", stackName)
 		t.Logf("pulumi preview --diff:\n%s", diff)
+	}
+
+	assertUnmanagedAudit(t, ctx, binPath, repoRoot, pulumiDir, env, stackName)
+}
+
+// assertUnmanagedAudit runs audit unmanaged on the adopted stack: it loads
+// pulumi-azure's real schema, checks every resource, and lists the
+// Optional+Computed settings the program leaves to Azure.
+func assertUnmanagedAudit(t *testing.T, ctx context.Context, binPath, repoRoot, pulumiDir string,
+	env []string, stackName string,
+) {
+	t.Helper()
+	statePath := filepath.Join(t.TempDir(), "state.json")
+	if err := os.WriteFile(statePath, pulumiOutput(t, ctx, pulumiDir, env, "stack", "export", "--stack", stackName), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	previewPath := writePreviewJSON(t, ctx, pulumiDir, env, stackName, true)
+	reportPath := filepath.Join(t.TempDir(), "unmanaged.json")
+	out, err := runToolAllowFail(t, ctx, binPath, repoRoot, env, "audit", "unmanaged",
+		"--state", statePath,
+		"--preview-json", previewPath,
+		"--json", reportPath,
+		"--strict",
+	)
+	if err != nil {
+		t.Fatalf("audit unmanaged: %v\n%s", err, out)
+	}
+	t.Logf("audit unmanaged:\n%s", out)
+	data, err := os.ReadFile(reportPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rep pkg.UnmanagedReport
+	if err := json.Unmarshal(data, &rep); err != nil {
+		t.Fatalf("parsing audit report: %v", err)
+	}
+	if rep.Count() == 0 {
+		t.Errorf("audit unmanaged found no unmanaged settings; the web app leaves several to Azure")
+	}
+	for _, res := range rep.Resources {
+		for _, s := range res.Settings {
+			switch s.Path {
+			case "administratorLoginPassword", "name":
+				t.Errorf("audit unmanaged lists %s on %s, which the program declares", s.Path, res.URN)
+			case "subnets":
+				t.Errorf("audit unmanaged lists %s's inline subnets; the program manages them as Subnet resources",
+					res.URN)
+			}
+		}
 	}
 }
 
