@@ -43,23 +43,17 @@ func newAuditUnmanagedCmd() *cobra.Command {
 	var failOnUnmanaged bool
 	cmd := &cobra.Command{
 		Use:   "unmanaged",
-		Short: "List live settings the program doesn't declare that preview can never show",
-		Long: `List, per imported resource, the settings that hold a live value the
-program doesn't declare and that preview will never show changing.
+		Short: "List live settings the program doesn't manage",
+		Long: `List the settings on imported resources that have a value in the cloud
+but not in the program.
 
-For Terraform-bridged packages (pulumi-azure, aws), an Optional+Computed
-field the program leaves out keeps whatever value the cloud holds: preview
-shows no difference, a change made outside Pulumi stays unseen, and
-removing the field from the program doesn't reset it. A clean preview after
-import can hide settings someone made by hand. Declare the ones that matter
-(security, scaling, networking) with their current value.
+In pulumi-azure and aws, the program can leave out an Optional+Computed
+field, and preview then shows no difference for it, whatever its value.
+Nothing manages such a setting: a change made outside Pulumi never shows.
+Declare the ones that matter with their current value.
 
-Fields the program leaves out whose value is the schema default are only
-counted: a change to them would show in preview.
-
-The schema comes from the bridged provider version each resource uses, so
-the provider plugin must be installed (pulumi import installs it). Nothing
-in state or the cloud changes.
+Read-only. Needs the provider plugin each resource uses (pulumi import
+installs it).
 
   pulumi stack export > state.json
   pulumi preview --json --show-sames > preview.json
@@ -122,7 +116,7 @@ func printUnmanaged(w io.Writer, r *pkg.UnmanagedReport) {
 		}
 	}
 	if r.Count() > 0 {
-		fmt.Fprintln(w, "\nPreview never shows these changing. Declare the ones that matter with their")
-		fmt.Fprintln(w, "current value, so the program describes the resource and changes show up.")
+		fmt.Fprintln(w, "\nPreview never shows a change to these. Declare the ones that matter with")
+		fmt.Fprintln(w, "their current value.")
 	}
 }

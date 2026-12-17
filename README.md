@@ -672,12 +672,11 @@ pulumi plugin run import -- set-secrets \
 
 ## `audit unmanaged`
 
-Lists, per imported resource, the live settings the program doesn't
-declare and that preview will never show changing. For Terraform-bridged
-packages (pulumi-azure, aws), an Optional+Computed field the program leaves
-out keeps whatever the cloud holds: a clean preview can hide settings made
-by hand, a later change made outside Pulumi stays unseen, and removing the
-field from the program doesn't reset it.
+Lists the settings on imported resources that have a value in the cloud
+but not in the program. In pulumi-azure and aws, the program can leave out
+an Optional+Computed field, and preview then shows no difference for it,
+whatever its value. Nothing manages such a setting: a change made outside
+Pulumi never shows. Declare the ones that matter with their current value.
 
 ```bash
 pulumi stack export > state.json
@@ -692,12 +691,12 @@ urn:pulumi:dev::app::azure:appservice/linuxWebApp:LinuxWebApp::web
   (4 more left out at the schema default)
 ```
 
-It reads the Terraform schema from the bridged provider version each
-resource uses, walking into single nested blocks such as `siteConfig`.
-Fields left out at their schema default are only counted, since a change
-to them would show in preview. Nothing in state or the cloud changes.
-`--fail-on-unmanaged` exits non-zero when anything is listed, `--json`
-writes the report, and `--strict` makes resources it can't check an error.
+Fields left out at their default are only counted, since preview would
+show a change to them. The command is read-only.
+
+- `--fail-on-unmanaged`: exit non-zero if anything is listed.
+- `--json <file>`: also write the report as JSON.
+- `--strict`: exit non-zero if a resource can't be checked.
 
 ## `show-state` (debug)
 
