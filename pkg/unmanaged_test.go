@@ -130,6 +130,24 @@ func TestAuditUnmanagedWholeBlockWhenProgramOmitsIt(t *testing.T) {
 		rep.Resources[0].Settings)
 }
 
+// AWS inline rules and routes count as managed when the stack has any of the
+// separate resource types that can hold them.
+func TestManagedSeparatelyAWS(t *testing.T) {
+	t.Parallel()
+	const sg = "aws:ec2/securityGroup:SecurityGroup"
+	assert.False(t, managedSeparately(sg, "ingress", map[string]bool{}))
+	assert.True(t, managedSeparately(sg, "ingress",
+		map[string]bool{"aws:vpc/securityGroupIngressRule:SecurityGroupIngressRule": true}))
+	assert.True(t, managedSeparately(sg, "egress",
+		map[string]bool{"aws:ec2/securityGroupRule:SecurityGroupRule": true}))
+	assert.True(t, managedSeparately("aws:ec2/defaultRouteTable:DefaultRouteTable", "routes",
+		map[string]bool{"aws:ec2/route:Route": true}))
+	assert.True(t, managedSeparately("aws:ec2/networkAcl:NetworkAcl", "egress",
+		map[string]bool{"aws:ec2/networkAclRule:NetworkAclRule": true}))
+	assert.False(t, managedSeparately(sg, "tags",
+		map[string]bool{"aws:ec2/securityGroupRule:SecurityGroupRule": true}))
+}
+
 // A virtual network's inline subnets aren't unmanaged when the stack manages
 // subnets as separate resources; without one, they are.
 func TestAuditUnmanagedSkipsInlineChildrenManagedSeparately(t *testing.T) {

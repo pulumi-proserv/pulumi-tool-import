@@ -54,7 +54,7 @@ Nothing manages such a setting: a change made outside Pulumi never shows.
 Declare the ones that matter with their current value.
 
 Read-only. Needs the provider plugin each resource uses (pulumi import
-installs it).
+installs it). docs/support-matrix.md lists what each provider supports.
 
   pulumi stack export > state.json
   pulumi preview --json --show-sames > preview.json

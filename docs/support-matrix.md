@@ -13,7 +13,7 @@ any package.
 | Package | Terraform (`resolve tf`) | CloudFormation (`resolve cfn`) | Program (`resolve program`) |
 |---|---|---|---|
 | `aws` | Catalog for the Pulumi major: `importids/aws/v6`, `importids/aws/v7` | Composed from the CloudFormation spec (`--provider classic`) | Unsupported |
-| `azure` (azurerm) | Catalog `importids/azure/v6`. Every type imports by its state `id`. There is no v7 catalog | Not applicable | Unsupported |
+| `azure` (azurerm) | Catalog `importids/azure/v6`. Every type imports by its state `id`. There is no v7 catalog | Not applicable | The ARM ID template generated from azurerm (1,009 types), filled from program inputs, the ARM IDs the resource refers to and the subscription |
 | `aws-native` | Unsupported | Cloud Control IDs (`--provider native`) | Unsupported |
 | `azure-native` | Unsupported | Not applicable | The type's ARM path from the provider metadata, filled from program inputs, an ARM ancestor's ID and the subscription |
 | Any other package | The Terraform state ID is kept, silently. It is the import ID for most bridged providers | The digest's ID chain | Unsupported |
@@ -30,11 +30,20 @@ any package.
 
 | Package | Terraform (`patch-state tf`) | CloudFormation (`patch-state cfn`) | Program (`patch-state program`) |
 |---|---|---|---|
-| `aws` | Built-in field data, asset sentinels, Lambda code, raw-state deltas. Stack or file mode | Same field data, plus Lambda code download. File mode only | Unsupported |
-| `azure` (azurerm) | Built-in field data. It covers only the fixture's types so far | Not applicable | Unsupported |
+| `aws` | Built-in field data, asset sentinels, Lambda code, raw-state deltas. Stack or file mode | Same field data, plus Lambda code download. File mode only | Built-in field data: fields Read never returns get the schema default; other program values and secrets are reported, not written |
+| `azure` (azurerm) | Built-in field data. It covers only the fixture's types so far | Not applicable | As for `aws`, plus the web app access-restriction default action |
 | `aws-native` | Unsupported | Unsupported | Unsupported |
 | `azure-native` | Unsupported | Not applicable | Compared with the program's checked inputs from `pulumi preview --json`, using the built-in field data, spec classes and azurerm data. Inputs only |
-| Any other package | Patched only for types the field data names. Otherwise counted as "No fields to patch" | Same as Terraform | Unsupported |
+| Any other package | Patched only for types the field data names. Otherwise counted as "No fields to patch" | Same as Terraform | Bridged: as for Terraform. Others: unsupported |
+
+## Unmanaged settings (`audit unmanaged`)
+
+| Package | What it does |
+|---|---|
+| `azure` (azurerm) | Lists Optional+Computed settings the program doesn't declare, from the provider's schema. Inline subnets, NSG rules and routes are skipped when the stack manages them as separate resources |
+| `aws` | The same, skipping inline security group rules, network ACL rules and routes when the stack manages them as separate resources |
+| Other bridged packages | The same check from the provider's schema. Inline blocks the stack manages as separate resources are listed, because no pairs are recorded for them |
+| `azure-native`, `aws-native` and other non-bridged packages | Not checked: preview shows every live value the program leaves out |
 
 ## Unsupported resources and `--strict`
 

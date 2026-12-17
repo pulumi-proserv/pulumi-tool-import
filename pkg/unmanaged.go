@@ -77,12 +77,39 @@ type TFSchemaSource func(pkg, version, pulumiType string) (s TFResourceSchema, o
 // resource type can also manage, such as a virtual network's subnets. When
 // the stack has a resource of that type, the field reflects it, not a
 // setting someone left unmanaged.
-var inlineChildren = map[string]map[string]string{
-	"azure:network/virtualNetwork:VirtualNetwork": {"subnets": "azure:network/subnet:Subnet"},
-	"azure:network/networkSecurityGroup:NetworkSecurityGroup": {
-		"securityRules": "azure:network/networkSecurityRule:NetworkSecurityRule",
-	},
-	"azure:network/routeTable:RouteTable": {"routes": "azure:network/route:Route"},
+var inlineChildren = func() map[string]map[string][]string {
+	sgRules := []string{
+		"aws:ec2/securityGroupRule:SecurityGroupRule",
+		"aws:vpc/securityGroupIngressRule:SecurityGroupIngressRule",
+		"aws:vpc/securityGroupEgressRule:SecurityGroupEgressRule",
+	}
+	aclRules := []string{"aws:ec2/networkAclRule:NetworkAclRule"}
+	routes := []string{"aws:ec2/route:Route"}
+	return map[string]map[string][]string{
+		"azure:network/virtualNetwork:VirtualNetwork": {"subnets": {"azure:network/subnet:Subnet"}},
+		"azure:network/networkSecurityGroup:NetworkSecurityGroup": {
+			"securityRules": {"azure:network/networkSecurityRule:NetworkSecurityRule"},
+		},
+		"azure:network/routeTable:RouteTable": {"routes": {"azure:network/route:Route"}},
+
+		"aws:ec2/securityGroup:SecurityGroup":               {"ingress": sgRules, "egress": sgRules},
+		"aws:ec2/defaultSecurityGroup:DefaultSecurityGroup": {"ingress": sgRules, "egress": sgRules},
+		"aws:ec2/networkAcl:NetworkAcl":                     {"ingress": aclRules, "egress": aclRules},
+		"aws:ec2/defaultNetworkAcl:DefaultNetworkAcl":       {"ingress": aclRules, "egress": aclRules},
+		"aws:ec2/routeTable:RouteTable":                     {"routes": routes},
+		"aws:ec2/defaultRouteTable:DefaultRouteTable":       {"routes": routes},
+	}
+}()
+
+// managedSeparately reports whether the stack manages a resource's inline
+// field through one of the separate resource types that can also hold it.
+func managedSeparately(typ, path string, inStack map[string]bool) bool {
+	for _, child := range inlineChildren[typ][path] {
+		if inStack[child] {
+			return true
+		}
+	}
+	return false
 }
 
 // notBridged are packages with no Terraform schema behind them.
@@ -148,7 +175,7 @@ func AuditUnmanaged(stateData []byte, preview *PreviewDigest, schemas TFSchemaSo
 		walkUnmanaged(s.Schema, s.Fields, inputs, declared, "", &res)
 		kept := res.Settings[:0]
 		for _, set := range res.Settings {
-			if child := inlineChildren[typ][set.Path]; child == "" || !inStack[child] {
+			if !managedSeparately(typ, set.Path, inStack) {
 				kept = append(kept, set)
 			}
 		}

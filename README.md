@@ -692,7 +692,9 @@ urn:pulumi:dev::app::azure:appservice/linuxWebApp:LinuxWebApp::web
 ```
 
 Fields left out at their default are only counted, since preview would
-show a change to them. The command is read-only.
+show a change to them. The command is read-only. The
+[support matrix](docs/support-matrix.md#unmanaged-settings-audit-unmanaged)
+lists what each provider supports.
 
 - `--fail-on-unmanaged`: exit non-zero if anything is listed.
 - `--json <file>`: also write the report as JSON.
