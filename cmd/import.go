@@ -16,6 +16,8 @@ package cmd
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/pulumi-proserv/pulumi-tool-import/pkg/batchimport"
@@ -29,6 +31,7 @@ func newImportCmd() *cobra.Command {
 	var batchSize int
 	var noResume bool
 	var dryRun bool
+	var check bool
 
 	cmd := &cobra.Command{
 		Use:   "import",
@@ -70,6 +73,10 @@ Examples:
   pulumi plugin run import -- import \
     --file imports-ready.json --project-dir . --stack my-org/myproject/dev --dry-run
 
+  # Check that every resource can be read (permissions, IDs) without importing
+  pulumi plugin run import -- import \
+    --file imports-ready.json --project-dir . --stack my-org/myproject/dev --check
+
   # Import, 50 resources per batch
   pulumi plugin run import -- import \
     --file imports-ready.json --project-dir . --stack my-org/myproject/dev --batch-size 50
@@ -89,6 +96,10 @@ Examples:
 			imp, err := batchimport.NewStackImporter(ctx, projectDir, stack)
 			if err != nil {
 				return err
+			}
+
+			if check {
+				return runImportCheck(cmd, imp, file, batchSize, !noResume)
 			}
 
 			res, err := batchimport.Run(ctx, imp, file, batchimport.Options{
@@ -126,6 +137,8 @@ Examples:
 	cmd.Flags().IntVar(&batchSize, "batch-size", batchimport.DefaultBatchSize, "Resources per batch")
 	cmd.Flags().BoolVar(&noResume, "no-resume", false, "Import resources even if already in stack state")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "Print the batch plan without importing")
+	cmd.Flags().BoolVar(&check, "check", false,
+		"Read every resource with pulumi import --preview-only and report reads that fail, such as missing permissions; nothing is imported")
 
 	cmd.MarkFlagRequired("file")
 	cmd.MarkFlagRequired("stack")
@@ -282,3 +295,53 @@ func capErrorLines(lines []string, max int) (kept []string, suppressed int) {
 }
 
 func init() { rootCmd.AddCommand(newImportCmd()) }
+
+// runImportCheck reads every resource not yet in the stack with a
+// preview-only import and reports the ones whose read fails.
+func runImportCheck(cmd *cobra.Command, imp batchimport.Importer, file *batchimport.ImportFile,
+	batchSize int, resume bool,
+) error {
+	p, ok := imp.(batchimport.Previewer)
+	if !ok {
+		return fmt.Errorf("this importer cannot run a preview-only import")
+	}
+	if resume {
+		existing, err := imp.ExistingResources(cmd.Context())
+		if err != nil {
+			return fmt.Errorf("reading stack state: %w", err)
+		}
+		kept := file.Resources[:0:0]
+		for _, r := range file.Resources {
+			if r.Component || !existing[batchimport.KeyOf(r)] {
+				kept = append(kept, r)
+			}
+		}
+		file.Resources = kept
+	}
+	failures := batchimport.Check(cmd.Context(), p, file, batchSize, cmd.ErrOrStderr())
+	w := cmd.OutOrStdout()
+	if len(failures) == 0 {
+		fmt.Fprintln(w, "Check passed: every resource can be read.")
+		return nil
+	}
+	fmt.Fprintf(w, "Reads that failed: %d\n", len(failures))
+	perms := map[string]bool{}
+	for _, f := range failures {
+		fmt.Fprintf(w, "  %s %s (%s)\n", f.Key.Type, f.Key.Name, f.ID)
+		if f.Permission != "" {
+			fmt.Fprintf(w, "    missing permission: %s\n", f.Permission)
+			perms[f.Permission] = true
+		} else {
+			fmt.Fprintf(w, "    %s\n", f.Err)
+		}
+	}
+	if len(perms) > 0 {
+		fmt.Fprintln(w, "\nGrant the importing identity these actions, then check again:")
+		for _, p := range slices.Sorted(maps.Keys(perms)) {
+			fmt.Fprintf(w, "  %s\n", p)
+		}
+	}
+	cmd.SilenceUsage = true
+	cmd.SilenceErrors = true
+	return fmt.Errorf("%d resource(s) cannot be read", len(failures))
+}

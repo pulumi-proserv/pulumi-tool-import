@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`import --check`**. Reads every resource with `pulumi import
+  --preview-only` and lists the reads that fail, naming the missing
+  permission when the cloud's error gives one, so a read-only identity's gaps
+  (such as Azure Reader lacking `Microsoft.Web/sites/config/list/action`)
+  show up before import. Nothing is imported.
 - **`audit unmanaged`** (#180). Lists, per imported resource of a
   Terraform-bridged package, the Optional+Computed settings that hold a live
   value the program doesn't declare, which preview never shows changing.

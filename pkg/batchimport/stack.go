@@ -63,6 +63,24 @@ func (s *stackImporter) ImportBatch(
 	return err
 }
 
+// PreviewBatch runs pulumi import --preview-only for the given resources. The
+// provider reads each one; state is unchanged. The error carries pulumi's
+// output, including the provider's read errors.
+func (s *stackImporter) PreviewBatch(
+	ctx context.Context,
+	rs []*optimport.ImportResource,
+	nameTable map[string]string,
+) error {
+	_, err := s.stack.ImportResources(ctx,
+		optimport.Resources(rs),
+		optimport.NameTable(nameTable),
+		optimport.Protect(false),
+		optimport.GenerateCode(false),
+		optimport.PreviewOnly(true),
+	)
+	return err
+}
+
 // ExistingResources reads the stack's current resources.
 func (s *stackImporter) ExistingResources(ctx context.Context) (map[ResourceKey]bool, error) {
 	dep, err := s.stack.Export(ctx)

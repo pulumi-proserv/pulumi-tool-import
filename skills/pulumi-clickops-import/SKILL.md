@@ -57,7 +57,8 @@ Before settling on pulumi-azure, check:
 - **Permissions.** Reading a web app calls `config/list` actions, which
   Azure's built-in Reader role lacks, so import and refresh fail with a 403
   for a read-only identity. Grant `Microsoft.Web/sites/config/list/action`
-  (and the slot equivalent). Set `azure:resourceProviderRegistrations: none`
+  (and the slot equivalent); `import --check` (step 3) finds any other
+  missing action before import. Set `azure:resourceProviderRegistrations: none`
   where the identity can't register resource providers.
 - **Defaults that differ from Azure's.** Where the program leaves these out,
   the preview shows an update, and an `up` changes the live resource. Declare
@@ -83,8 +84,14 @@ pulumi preview --json > preview.json               # the program's inputs
 pulumi preview --import-file import.json           # the import skeleton
 pulumi plugin run import -- resolve program \
   --import-file import.json --preview-json preview.json -o imports-ready.json
+pulumi plugin run import -- import \
+  --file imports-ready.json --project-dir . --stack <stack> --check
 pulumi import --file imports-ready.json --yes --generate-code=false
 ```
+
+`import --check` reads every resource as the import will, without importing.
+If a read fails, it names the resource, and the missing permission when the
+cloud's error gives one. Fix those before importing.
 
 `resolve program` builds each ARM ID from the program's inputs (`name`,
 `resourceGroupName`, parent IDs such as a slot's `appServiceId`), the IDs of

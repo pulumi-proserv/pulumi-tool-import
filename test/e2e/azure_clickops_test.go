@@ -124,6 +124,7 @@ func TestAzureClickOpsImport(t *testing.T) {
 		t.Errorf("resolve program left IDs unresolved:\n%s", out)
 	}
 	assertEveryImportIDFilled(t, filledPath, resourceGroup)
+	assertImportCheck(t, ctx, binPath, repoRoot, pulumiDir, env, stackName, filledPath)
 
 	runPulumi(t, ctx, pulumiDir, env, "import",
 		"--file", filledPath,
@@ -176,6 +177,50 @@ func TestAzureClickOpsImport(t *testing.T) {
 	}
 
 	assertUnmanagedAudit(t, ctx, binPath, repoRoot, pulumiDir, env, stackName)
+}
+
+// assertImportCheck runs import --check: it must pass on the resolved file,
+// and must name the resource whose read fails when one ID points at nothing.
+func assertImportCheck(t *testing.T, ctx context.Context, binPath, repoRoot, pulumiDir string,
+	env []string, stackName, filledPath string,
+) {
+	t.Helper()
+	out, err := runToolAllowFail(t, ctx, binPath, repoRoot, env, "import",
+		"--file", filledPath, "--project-dir", pulumiDir, "--stack", stackName, "--check")
+	if err != nil || !strings.Contains(out, "Check passed") {
+		t.Fatalf("import --check on the resolved file: %v\n%s", err, out)
+	}
+
+	data, err := os.ReadFile(filledPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var file map[string]any
+	if err := json.Unmarshal(data, &file); err != nil {
+		t.Fatal(err)
+	}
+	var broken string
+	for _, r := range file["resources"].([]any) {
+		e := r.(map[string]any)
+		if e["type"] == "azure:appservice/linuxWebApp:LinuxWebApp" {
+			e["id"] = e["id"].(string) + "-missing"
+			broken = e["name"].(string)
+		}
+	}
+	if broken == "" {
+		t.Fatal("no LinuxWebApp entry in the resolved file")
+	}
+	brokenPath := filepath.Join(t.TempDir(), "broken.json")
+	data, _ = json.Marshal(file)
+	if err := os.WriteFile(brokenPath, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out, err = runToolAllowFail(t, ctx, binPath, repoRoot, env, "import",
+		"--file", brokenPath, "--project-dir", pulumiDir, "--stack", stackName, "--check")
+	t.Logf("import --check with a missing web app:\n%s", out)
+	if err == nil || !strings.Contains(out, "Reads that failed: 1") || !strings.Contains(out, " "+broken+" (") {
+		t.Errorf("import --check did not report the web app whose ID points at nothing")
+	}
 }
 
 // assertUnmanagedAudit runs audit unmanaged on the adopted stack: it loads
