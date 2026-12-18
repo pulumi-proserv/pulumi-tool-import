@@ -54,7 +54,7 @@ func (s *Strategy) Package() string { return Package }
 
 // Accepts: azure-native works from an import file and the program's preview.
 // Terraform azurerm state is follow-up work.
-func (s *Strategy) Accepts(kind string) bool { return kind == providers.SourceImportFile }
+func (s *Strategy) Accepts(kind string) bool { return kind == providers.SourceProgram }
 
 // Open loads the metadata for the version the request names, or the
 // version pinned for azure-native in req.Providers.
@@ -128,7 +128,7 @@ func (p *Provider) ImportID(_ context.Context, m providers.Match) (providers.Imp
 	if res == nil {
 		return providers.ImportID{}, false, nil
 	}
-	src, ok := m.Source.(providers.ImportFileSource)
+	src, ok := m.Source.(providers.ProgramSource)
 	if !ok {
 		return providers.ImportID{}, false, nil
 	}
@@ -192,7 +192,7 @@ func (p *Provider) ancestorValues(tmpl string, parent *providers.Match) map[stri
 func (p *Provider) armValues(tmpl string, ms []*providers.Match) map[string]string {
 	out := map[string]string{}
 	for _, a := range ms {
-		src, ok := a.Source.(providers.ImportFileSource)
+		src, ok := a.Source.(providers.ProgramSource)
 		if !ok || src.ID == "" {
 			continue
 		}

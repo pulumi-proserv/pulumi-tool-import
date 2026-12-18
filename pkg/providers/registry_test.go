@@ -76,7 +76,7 @@ func (tfOnly) Accepts(kind string) bool { return kind == SourceTF }
 
 func TestAccepts(t *testing.T) {
 	t.Parallel()
-	assert.True(t, Accepts(Unsupported{}, SourceImportFile), "a strategy without SourceAware accepts every source")
+	assert.True(t, Accepts(Unsupported{}, SourceProgram), "a strategy without SourceAware accepts every source")
 	assert.True(t, Accepts(tfOnly{}, SourceTF))
-	assert.False(t, Accepts(tfOnly{}, SourceImportFile))
+	assert.False(t, Accepts(tfOnly{}, SourceProgram))
 }

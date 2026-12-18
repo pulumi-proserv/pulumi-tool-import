@@ -18,6 +18,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"sort"
 	"strings"
 
@@ -51,10 +52,10 @@ func (d *PreviewDigest) ProgramInputsByURN() map[string]map[string]interface{} {
 	return out
 }
 
-// ImportFileMatches pairs each import-file entry with the preview step of
+// ProgramMatches pairs each import-file entry with the preview step of
 // the same type and name, and links parents. Entries whose (type, name) is
 // shared by more than one preview step get no inputs, with a note.
-func ImportFileMatches(importFile *ImportFile, preview *PreviewDigest) ([]*providers.Match, []string) {
+func ProgramMatches(importFile *ImportFile, preview *PreviewDigest) ([]*providers.Match, []string) {
 	type key struct{ typ, name string }
 	steps := map[key][]PreviewStep{}
 	if preview != nil {
@@ -80,7 +81,7 @@ func ImportFileMatches(importFile *ImportFile, preview *PreviewDigest) ([]*provi
 	for i := range importFile.Resources {
 		e := &importFile.Resources[i]
 		m := &providers.Match{Type: e.Type, Name: e.Name}
-		src := providers.ImportFileSource{ID: placeholderFree(e.ID)}
+		src := providers.ProgramSource{ID: placeholderFree(e.ID)}
 		switch found := steps[key{e.Type, e.Name}]; len(found) {
 		case 0:
 		case 1:
@@ -112,7 +113,7 @@ func ImportFileMatches(importFile *ImportFile, preview *PreviewDigest) ([]*provi
 		matches[i].Parent = parent
 	}
 	for m, d := range deps {
-		src := m.Source.(providers.ImportFileSource)
+		src := m.Source.(providers.ProgramSource)
 		for input, urns := range d {
 			list, _ := urns.([]interface{})
 			for _, u := range list {
@@ -145,8 +146,8 @@ func placeholderFree(id string) string {
 	return id
 }
 
-// ImportFileResolveResult reports ResolveImportFileIDs.
-type ImportFileResolveResult struct {
+// ProgramResolveResult reports ResolveProgramIDs.
+type ProgramResolveResult struct {
 	Filled, AlreadySet, Unresolved int
 	Notes                          []string
 	// Unsupported has one line per entry whose provider cannot compose its
@@ -154,16 +155,16 @@ type ImportFileResolveResult struct {
 	Unsupported []string
 }
 
-// ResolveImportFileIDs fills missing import IDs through each entry's
+// ResolveProgramIDs fills missing import IDs through each entry's
 // provider strategy. Parents are resolved before their children so a child
 // can compose its ID from its ARM ancestor's. defaultVersions supplies a
 // provider version by package for entries without one.
-func ResolveImportFileIDs(importFile *ImportFile, preview *PreviewDigest, reg *providers.Registry,
+func ResolveProgramIDs(importFile *ImportFile, preview *PreviewDigest, reg *providers.Registry,
 	defaultVersions map[string]string,
-) ImportFileResolveResult {
+) ProgramResolveResult {
 	ctx := context.Background()
-	matches, notes := ImportFileMatches(importFile, preview)
-	res := ImportFileResolveResult{Notes: notes}
+	matches, notes := ProgramMatches(importFile, preview)
+	res := ProgramResolveResult{Notes: notes}
 	noted := map[string]bool{}
 	note := func(s string) {
 		if s != "" && !noted[s] {
@@ -213,7 +214,7 @@ func ResolveImportFileIDs(importFile *ImportFile, preview *PreviewDigest, reg *p
 		if j, ok := index[m.Parent]; ok {
 			resolve(j)
 		}
-		if src, ok := m.Source.(providers.ImportFileSource); ok {
+		if src, ok := m.Source.(providers.ProgramSource); ok {
 			for _, ds := range src.InputDeps {
 				for _, d := range ds {
 					if j, ok := index[d]; ok {
@@ -231,11 +232,11 @@ func ResolveImportFileIDs(importFile *ImportFile, preview *PreviewDigest, reg *p
 			res.AlreadySet++
 			return
 		}
-		if s := reg.Lookup(e.Type); !providers.Accepts(s, providers.SourceImportFile) {
+		if s := reg.Lookup(e.Type); !providers.Accepts(s, providers.SourceProgram) {
 			res.Unresolved++
 			res.Unsupported = append(res.Unsupported, fmt.Sprintf(
 				"%s %s: %s import IDs not supported %s; supply them in the import file",
-				e.Type, e.Name, providers.PackageOf(e.Type), providers.DescribeSource(providers.SourceImportFile)))
+				e.Type, e.Name, providers.PackageOf(e.Type), providers.DescribeSource(providers.SourceProgram)))
 			return
 		}
 		p, err := open(e)
@@ -264,7 +265,7 @@ func ResolveImportFileIDs(importFile *ImportFile, preview *PreviewDigest, reg *p
 		}
 		note(id.Warning)
 		e.ID = id.ID
-		src, _ := m.Source.(providers.ImportFileSource)
+		src, _ := m.Source.(providers.ProgramSource)
 		src.ID = id.ID
 		m.Source = src
 		res.Filled++
@@ -275,17 +276,17 @@ func ResolveImportFileIDs(importFile *ImportFile, preview *PreviewDigest, reg *p
 	return res
 }
 
-// NewImportFileRegistry is the shared registry with the given azure-native
+// NewProgramRegistry is the shared registry with the given azure-native
 // strategy, for the import-file source.
-func NewImportFileRegistry(an *azurenative.Strategy) *providers.Registry {
+func NewProgramRegistry(an *azurenative.Strategy) *providers.Registry {
 	return newRegistry(bridgedOptions{azureNative: an})
 }
 
-// NewImportFilePatchRegistry is the import-file registry for patch-state:
-// azure-native as in NewImportFileRegistry, and bridged packages patched
+// NewProgramPatchRegistry is the import-file registry for patch-state:
+// azure-native as in NewProgramRegistry, and bridged packages patched
 // from the given field data, with the program's inputs as the values of
 // fields Read never returns.
-func NewImportFilePatchRegistry(an *azurenative.Strategy, fields *FieldsFile) *providers.Registry {
+func NewProgramPatchRegistry(an *azurenative.Strategy, fields *FieldsFile) *providers.Registry {
 	return newPatchRegistryWith(bridgedOptions{azureNative: an,
 		patch: newBridgedPatchOptions(fields, nil, "", ArchiveOptions{}, nil)})
 }
@@ -314,17 +315,17 @@ func NewAzureNativeStrategy(fieldsPath, subscriptionID string) (*azurenative.Str
 // are reported as unsupported.
 func ResolveProgramImportIDs(importFile *ImportFile, preview *PreviewDigest, an *azurenative.Strategy,
 	subscription, azureNativeVersion string,
-) ImportFileResolveResult {
+) ProgramResolveResult {
 	reg := newRegistry(bridgedOptions{azureNative: an,
 		armIDs: &azureARMIDResolver{ids: BuiltinAzureARMIDs(), subscription: subscription}})
-	return ResolveImportFileIDs(importFile, preview, reg, map[string]string{azurenative.Package: azureNativeVersion})
+	return ResolveProgramIDs(importFile, preview, reg, map[string]string{azurenative.Package: azureNativeVersion})
 }
 
-// ResolveImportFileIDsAzureNative fills azure-native import IDs.
-func ResolveImportFileIDsAzureNative(importFile *ImportFile, preview *PreviewDigest, s *azurenative.Strategy,
+// ResolveProgramIDsAzureNative fills azure-native import IDs.
+func ResolveProgramIDsAzureNative(importFile *ImportFile, preview *PreviewDigest, s *azurenative.Strategy,
 	version string,
-) ImportFileResolveResult {
-	return ResolveImportFileIDs(importFile, preview, NewImportFileRegistry(s),
+) ProgramResolveResult {
+	return ResolveProgramIDs(importFile, preview, NewProgramRegistry(s),
 		map[string]string{azurenative.Package: version})
 }
 
@@ -359,13 +360,13 @@ func PatchStateFromPreview(stateData []byte, preview *PreviewDigest, reg *provid
 		}
 	}
 	matchSource := func(urn, _, _ string) providers.SourceRecord {
-		return providers.ImportFileSource{ID: ids[urn], Inputs: program[urn]}
+		return providers.ProgramSource{ID: ids[urn], Inputs: program[urn]}
 	}
 	result := &PatchStateResult{}
 	// Providers first: the patch engine reads each resource's provider
 	// version from its provider's inputs.
 	fillUnrecordedInputs(resourcesRaw, program, result, true)
-	opts := patchEngineOptions{report: true, sourceKind: providers.SourceImportFile, program: func(urn string) map[string]interface{} {
+	opts := patchEngineOptions{report: true, sourceKind: providers.SourceProgram, program: func(urn string) map[string]interface{} {
 		if p, ok := program[urn]; ok {
 			return p
 		}
@@ -386,8 +387,12 @@ func PatchStateFromPreview(stateData []byte, preview *PreviewDigest, reg *provid
 // fillUnrecordedInputs adds the program's inputs that a component or
 // provider resource's state lacks. Import records both without inputs, so
 // preview shows every argument as an addition; there is no cloud value to
-// compare. Existing state inputs are never overwritten. wantProviders selects
-// provider resources rather than components.
+// compare. A component's recorded input that differs from the program is
+// replaced, since a component's inputs come only from the program; a
+// provider's recorded inputs are kept. A value the preview redacted or did
+// not know yet is never written: it would be saved as if it were real. One
+// already recorded, by an earlier version of this tool, is removed.
+// wantProviders selects provider resources rather than components.
 func fillUnrecordedInputs(resourcesRaw []interface{}, program map[string]map[string]interface{},
 	result *PatchStateResult, wantProviders bool,
 ) {
@@ -407,26 +412,76 @@ func fillUnrecordedInputs(resourcesRaw []interface{}, program map[string]map[str
 		if inputs == nil {
 			inputs = map[string]interface{}{}
 		}
-		var added []providers.FieldChange
+		var added, dropped []providers.FieldChange
+		var notes []string
+		for _, k := range sortedMapKeys(inputs) {
+			if kind := placeholderKind(inputs[k]); kind != "" {
+				dropped = append(dropped, providers.FieldChange{Path: k, Value: inputs[k],
+					Reason: "saved-placeholder", Evidence: kind})
+				delete(inputs, k)
+			}
+		}
 		for _, k := range sortedMapKeys(program[urn]) {
-			if _, has := inputs[k]; has {
+			want := program[urn][k]
+			old, has := inputs[k]
+			if has && (provider || reflect.DeepEqual(old, want)) {
 				continue
 			}
-			inputs[k] = program[urn][k]
+			if kind := placeholderKind(want); kind != "" {
+				outcome := "left unset"
+				if has {
+					outcome = "keeps its recorded value"
+				}
+				notes = append(notes, fmt.Sprintf("%s %s: the program's value is %s in the preview", k, outcome, kind))
+				continue
+			}
+			inputs[k] = want
 			reason := "component-input"
 			if provider {
 				reason = "provider-input"
+			} else if has {
+				reason = "component-input-changed"
 			}
-			added = append(added, providers.FieldChange{Path: k, Value: program[urn][k],
+			added = append(added, providers.FieldChange{Path: k, Value: want,
 				Reason: reason, Evidence: "program"})
 		}
-		if len(added) == 0 {
+		if len(added) == 0 && len(dropped) == 0 && len(notes) == 0 {
 			continue
 		}
 		r["inputs"] = inputs
-		result.Patched++
-		result.Resources = append(result.Resources, ResourceCorrections{URN: urn, Type: typ, Adds: added})
+		if len(added) > 0 || len(dropped) > 0 {
+			result.Patched++
+		}
+		result.Resources = append(result.Resources, ResourceCorrections{URN: urn, Type: typ,
+			Adds: added, Drops: dropped, Notes: notes})
 	}
+}
+
+// placeholderKind reports whether v holds, at any depth, a value the preview
+// redacted ("secret") or did not know yet ("unknown"); "" when it holds neither.
+func placeholderKind(v interface{}) string {
+	switch val := v.(type) {
+	case string:
+		if val == secretPlaceholder || isRedactedPlaceholder(val) {
+			return "secret"
+		}
+		if val == unknownPlaceholder {
+			return "unknown"
+		}
+	case map[string]interface{}:
+		for _, e := range val {
+			if k := placeholderKind(e); k != "" {
+				return k
+			}
+		}
+	case []interface{}:
+		for _, e := range val {
+			if k := placeholderKind(e); k != "" {
+				return k
+			}
+		}
+	}
+	return ""
 }
 
 func sortedMapKeys(m map[string]interface{}) []string {

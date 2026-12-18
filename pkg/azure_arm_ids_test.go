@@ -62,7 +62,7 @@ func TestParseAzureARMIDs_RejectsInputForMissingSegment(t *testing.T) {
 }
 
 func armMatch(typ string, inputs map[string]interface{}) providers.Match {
-	return providers.Match{Type: typ, Name: "r", Source: providers.ImportFileSource{Inputs: inputs}}
+	return providers.Match{Type: typ, Name: "r", Source: providers.ProgramSource{Inputs: inputs}}
 }
 
 func TestAzureARMIDResolver(t *testing.T) {
@@ -90,9 +90,9 @@ func TestAzureARMIDResolver(t *testing.T) {
 
 	t.Run("a dependency's resolved ID when the input is unknown", func(t *testing.T) {
 		t.Parallel()
-		server := &providers.Match{Type: "azure:mssql/server:Server", Source: providers.ImportFileSource{ID: serverID}}
+		server := &providers.Match{Type: "azure:mssql/server:Server", Source: providers.ProgramSource{ID: serverID}}
 		m := armMatch("azure:mssql/database:Database", map[string]interface{}{"name": "db", "serverId": previewUnknown})
-		src := m.Source.(providers.ImportFileSource)
+		src := m.Source.(providers.ProgramSource)
 		src.InputDeps = map[string][]*providers.Match{"serverId": {server}}
 		m.Source = src
 		id, _, err := r.ImportID(ctx, m)
@@ -104,7 +104,7 @@ func TestAzureARMIDResolver(t *testing.T) {
 		t.Parallel()
 		m := armMatch("azure:network/subnet:Subnet", map[string]interface{}{"name": "snet-app"})
 		m.Parent = &providers.Match{Type: "azure:network/virtualNetwork:VirtualNetwork",
-			Source: providers.ImportFileSource{ID: vnetID}}
+			Source: providers.ProgramSource{ID: vnetID}}
 		id, _, err := r.ImportID(ctx, m)
 		require.NoError(t, err)
 		assert.Equal(t, vnetID+"/subnets/snet-app", id.ID)
@@ -199,4 +199,110 @@ func TestResolveProgramImportIDs_PulumiAzureAndAzureNative(t *testing.T) {
 	assert.Equal(t, 4, res.Filled, res.Notes)
 	assert.Equal(t, []string{"aws:s3/bucket:Bucket b: aws import IDs not supported from the program; supply them in the import file"},
 		res.Unsupported)
+}
+
+func TestAzureARMIDResolver_ScopedTypes(t *testing.T) {
+	t.Parallel()
+	r := azureARMIDResolver{ids: BuiltinAzureARMIDs(), subscription: "sub"}
+	ctx := context.Background()
+	const diag = "azure:monitoring/diagnosticSetting:DiagnosticSetting"
+	const lock = "azure:management/lock:Lock"
+
+	for name, tc := range map[string]struct{ typ, input, scope, want string }{
+		"diagnostic setting on a site": {diag, "targetResourceId", siteID, siteID + "|to-law"},
+		"diagnostic setting on a child": {
+			diag, "targetResourceId", serverID + "/databases/master", serverID + "/databases/master|to-law"},
+		"lock on a server": {lock, "scope", serverID, serverID + "/providers/Microsoft.Authorization/locks/to-law"},
+		"lock on a subscription": {
+			lock, "scope", "/subscriptions/sub", "/subscriptions/sub/providers/Microsoft.Authorization/locks/to-law"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			id, ok, err := r.ImportID(ctx, armMatch(tc.typ, map[string]interface{}{"name": "to-law", tc.input: tc.scope}))
+			require.NoError(t, err)
+			require.True(t, ok)
+			assert.Equal(t, tc.want, id.ID)
+		})
+	}
+
+	t.Run("the scope's resolved ID when the input is unknown", func(t *testing.T) {
+		t.Parallel()
+		site := &providers.Match{Source: providers.ProgramSource{ID: siteID}}
+		workspace := &providers.Match{Source: providers.ProgramSource{ID: rgID + "/providers/Microsoft.OperationalInsights/workspaces/law"}}
+		m := armMatch(diag, map[string]interface{}{"name": "to-law", "targetResourceId": previewUnknown})
+		src := m.Source.(providers.ProgramSource)
+		src.InputDeps = map[string][]*providers.Match{"logAnalyticsWorkspaceId": {workspace}, "targetResourceId": {site}}
+		m.Source = src
+		id, _, err := r.ImportID(ctx, m)
+		require.NoError(t, err)
+		assert.Equal(t, siteID+"|to-law", id.ID)
+		// The preview looks the same for site.id and site.id + "/slots/x", so say what was assumed.
+		assert.Contains(t, id.Warning, "assumes targetResourceId is exactly "+siteID)
+	})
+
+	t.Run("a known scope carries no warning", func(t *testing.T) {
+		t.Parallel()
+		id, _, err := r.ImportID(ctx, armMatch(diag, map[string]interface{}{"name": "to-law", "targetResourceId": siteID}))
+		require.NoError(t, err)
+		assert.Empty(t, id.Warning)
+	})
+
+	t.Run("a dependency without an ID yet is reported", func(t *testing.T) {
+		t.Parallel()
+		m := armMatch(lock, map[string]interface{}{"name": "to-law", "scope": previewUnknown})
+		src := m.Source.(providers.ProgramSource)
+		src.InputDeps = map[string][]*providers.Match{"scope": {{Source: providers.ProgramSource{}}}}
+		m.Source = src
+		_, ok, err := r.ImportID(ctx, m)
+		assert.False(t, ok)
+		assert.ErrorContains(t, err, "no value for scope")
+	})
+
+	for name, scope := range map[string]string{"redacted": "[secret]", "not an ID": "my-site"} {
+		t.Run("a scope that is "+name+" is not used", func(t *testing.T) {
+			t.Parallel()
+			_, ok, err := r.ImportID(ctx, armMatch(lock, map[string]interface{}{"name": "to-law", "scope": scope}))
+			assert.False(t, ok)
+			assert.ErrorContains(t, err, "no value for scope")
+		})
+	}
+
+	t.Run("a redacted name is not used", func(t *testing.T) {
+		t.Parallel()
+		_, ok, err := r.ImportID(ctx, armMatch(lock, map[string]interface{}{"name": "[secret]", "scope": serverID}))
+		assert.False(t, ok)
+		assert.ErrorContains(t, err, "no value for name")
+	})
+
+	t.Run("an unknown scope with several dependencies is not guessed", func(t *testing.T) {
+		t.Parallel()
+		// Such as an ID the program builds from a server ID: which parts it adds is unknown.
+		m := armMatch(lock, map[string]interface{}{"name": "to-law", "scope": previewUnknown})
+		src := m.Source.(providers.ProgramSource)
+		src.InputDeps = map[string][]*providers.Match{"scope": {
+			{Source: providers.ProgramSource{ID: siteID}}, {Source: providers.ProgramSource{ID: serverID}}}}
+		m.Source = src
+		_, ok, err := r.ImportID(ctx, m)
+		assert.False(t, ok)
+		assert.ErrorContains(t, err, "no value for scope")
+	})
+
+	t.Run("a diagnostic setting below a SQL server is not guessed", func(t *testing.T) {
+		t.Parallel()
+		server := &providers.Match{Type: "azure:mssql/server:Server", Source: providers.ProgramSource{ID: serverID}}
+		m := armMatch(diag, map[string]interface{}{"name": "audit", "targetResourceId": previewUnknown})
+		src := m.Source.(providers.ProgramSource)
+		src.InputDeps = map[string][]*providers.Match{"targetResourceId": {server}}
+		m.Source = src
+		_, ok, err := r.ImportID(ctx, m)
+		assert.False(t, ok)
+		assert.ErrorContains(t, err, "input targetResourceId is not set or not known")
+	})
+
+	t.Run("a missing name is reported", func(t *testing.T) {
+		t.Parallel()
+		_, ok, err := r.ImportID(ctx, armMatch(lock, map[string]interface{}{"scope": serverID}))
+		assert.False(t, ok)
+		assert.ErrorContains(t, err, "no value for name")
+	})
 }

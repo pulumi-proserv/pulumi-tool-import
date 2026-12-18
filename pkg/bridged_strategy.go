@@ -100,7 +100,7 @@ func (s *bridgedStrategy) Accepts(kind string) bool {
 	switch kind {
 	case providers.SourceTF, providers.SourceCFN, providers.SourceCFNImport:
 		return true
-	case providers.SourceImportFile:
+	case providers.SourceProgram:
 		return s.opts.patch != nil || (s.pkg == azurePackage && s.opts.armIDs != nil)
 	}
 	return false
@@ -187,7 +187,7 @@ func (p *bridgedProvider) ImportID(_ context.Context, m providers.Match) (provid
 	if cfn, ok := m.Source.(CFNImportSource); ok {
 		return cfnImportIDChain(m.Type, p.cfnProvider, cfn)
 	}
-	if _, ok := m.Source.(providers.ImportFileSource); ok && p.arm != nil {
+	if _, ok := m.Source.(providers.ProgramSource); ok && p.arm != nil {
 		return p.arm.ImportID(context.Background(), m)
 	}
 	if p.catalog == nil {

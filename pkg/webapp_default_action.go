@@ -44,7 +44,7 @@ var webAppTypes = map[string]bool{
 // When scm uses the main site's rules, its meaning is untested and it is left.
 func webAppDefaultActions(resType, sourceKind string, inputs, outputs map[string]interface{},
 ) ([]providers.FieldChange, []string) {
-	if !webAppTypes[resType] || sourceKind != providers.SourceImportFile {
+	if !webAppTypes[resType] || sourceKind != providers.SourceProgram {
 		return nil, nil
 	}
 	sc, ok := outputs["siteConfig"].(map[string]interface{})
