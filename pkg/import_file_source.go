@@ -18,6 +18,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"sort"
 	"strings"
 
@@ -386,8 +387,11 @@ func PatchStateFromPreview(stateData []byte, preview *PreviewDigest, reg *provid
 // fillUnrecordedInputs adds the program's inputs that a component or
 // provider resource's state lacks. Import records both without inputs, so
 // preview shows every argument as an addition; there is no cloud value to
-// compare. Existing state inputs are never overwritten. wantProviders selects
-// provider resources rather than components.
+// compare. A component's recorded input that differs from the program is
+// replaced, since a component's inputs come only from the program; a
+// provider's recorded inputs are kept. A value the preview redacted or did
+// not know yet is never written: it would be saved as if it were real.
+// wantProviders selects provider resources rather than components.
 func fillUnrecordedInputs(resourcesRaw []interface{}, program map[string]map[string]interface{},
 	result *PatchStateResult, wantProviders bool,
 ) {
@@ -408,25 +412,63 @@ func fillUnrecordedInputs(resourcesRaw []interface{}, program map[string]map[str
 			inputs = map[string]interface{}{}
 		}
 		var added []providers.FieldChange
+		var notes []string
 		for _, k := range sortedMapKeys(program[urn]) {
-			if _, has := inputs[k]; has {
+			want := program[urn][k]
+			old, has := inputs[k]
+			if has && (provider || reflect.DeepEqual(old, want)) {
 				continue
 			}
-			inputs[k] = program[urn][k]
+			if kind := placeholderKind(want); kind != "" {
+				notes = append(notes, fmt.Sprintf("%s left unset: its value is %s in the preview", k, kind))
+				continue
+			}
+			inputs[k] = want
 			reason := "component-input"
 			if provider {
 				reason = "provider-input"
+			} else if has {
+				reason = "component-input-changed"
 			}
-			added = append(added, providers.FieldChange{Path: k, Value: program[urn][k],
+			added = append(added, providers.FieldChange{Path: k, Value: want,
 				Reason: reason, Evidence: "program"})
 		}
-		if len(added) == 0 {
+		if len(added) == 0 && len(notes) == 0 {
 			continue
 		}
 		r["inputs"] = inputs
-		result.Patched++
-		result.Resources = append(result.Resources, ResourceCorrections{URN: urn, Type: typ, Adds: added})
+		if len(added) > 0 {
+			result.Patched++
+		}
+		result.Resources = append(result.Resources, ResourceCorrections{URN: urn, Type: typ, Adds: added, Notes: notes})
 	}
+}
+
+// placeholderKind reports whether v holds, at any depth, a value the preview
+// redacted ("secret") or did not know yet ("unknown"); "" when it holds neither.
+func placeholderKind(v interface{}) string {
+	switch val := v.(type) {
+	case string:
+		if val == secretPlaceholder || isRedactedPlaceholder(val) {
+			return "secret"
+		}
+		if val == unknownPlaceholder {
+			return "unknown"
+		}
+	case map[string]interface{}:
+		for _, e := range val {
+			if k := placeholderKind(e); k != "" {
+				return k
+			}
+		}
+	case []interface{}:
+		for _, e := range val {
+			if k := placeholderKind(e); k != "" {
+				return k
+			}
+		}
+	}
+	return ""
 }
 
 func sortedMapKeys(m map[string]interface{}) []string {

@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`patch-state program`** no longer saves a value the preview redacted or
+  did not know yet. It had saved a pulumi-azure provider's `subscriptionId`
+  as the text `[secret]`, which broke the next import, and an ID of a
+  not-yet-imported resource as the unknown placeholder. Such inputs are now
+  left unset and listed as notes. A component's saved input that differs from
+  the program is now replaced, so a component stops previewing as changed.
+
 ### Added
 
 - **`audit unmanaged`** (#180). Lists, per imported resource of a
