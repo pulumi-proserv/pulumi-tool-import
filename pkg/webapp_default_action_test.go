@@ -51,7 +51,7 @@ func patchWebApp(t *testing.T, siteConfig map[string]interface{}) (map[string]in
 	stateData, appURN := webAppState(t, siteConfig)
 	preview := anPreview(t, step(appURN, map[string]interface{}{"name": "app"}))
 	out, result, err := PatchStateFromPreview(stateData, preview,
-		NewImportFilePatchRegistry(azureNativeTestStrategy(t), &FieldsFile{Fields: map[string]FieldCategory{}}))
+		NewProgramPatchRegistry(azureNativeTestStrategy(t), &FieldsFile{Fields: map[string]FieldCategory{}}))
 	require.NoError(t, err)
 	var patched map[string]interface{}
 	require.NoError(t, json.Unmarshal(out, &patched))

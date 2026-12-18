@@ -64,7 +64,7 @@ func TestImportID_FromProgramInputs(t *testing.T) {
 	p := openProvider(t, &Strategy{SubscriptionID: sub})
 	id, ok, err := importID(t, p, providers.Match{
 		Type: "azure-native:network:Subnet", Name: "app",
-		Source: providers.ImportFileSource{Inputs: map[string]interface{}{
+		Source: providers.ProgramSource{Inputs: map[string]interface{}{
 			"resourceGroupName": "rg", "virtualNetworkName": "vnet", "subnetName": "snet-app",
 		}},
 	})
@@ -80,10 +80,10 @@ func TestImportID_FromARMAncestorID(t *testing.T) {
 	p := openProvider(t, &Strategy{})
 	component := &providers.Match{Type: "example:appservice:WebApp", Name: "api"}
 	site := &providers.Match{Type: "azure-native:web:WebApp", Name: "api", Parent: component,
-		Source: providers.ImportFileSource{ID: siteID}}
+		Source: providers.ProgramSource{ID: siteID}}
 	id, ok, err := importID(t, p, providers.Match{
 		Type: "azure-native:web:WebAppSlot", Name: "staging", Parent: site,
-		Source: providers.ImportFileSource{Inputs: map[string]interface{}{"slot": "staging"}},
+		Source: providers.ProgramSource{Inputs: map[string]interface{}{"slot": "staging"}},
 	})
 	require.NoError(t, err)
 	require.True(t, ok)
@@ -95,12 +95,12 @@ func TestImportID_FromInputDependencyID(t *testing.T) {
 	p := openProvider(t, &Strategy{SubscriptionID: sub})
 	component := &providers.Match{Type: "example:networking:Networking", Name: "network"}
 	vnet := &providers.Match{Type: "azure-native:network:VirtualNetwork", Name: "network-vnet", Parent: component,
-		Source: providers.ImportFileSource{ID: vnetID}}
+		Source: providers.ProgramSource{ID: vnetID}}
 	other := &providers.Match{Type: "azure-native:resources:ResourceGroup",
-		Source: providers.ImportFileSource{ID: "/subscriptions/" + sub + "/resourceGroups/other"}}
+		Source: providers.ProgramSource{ID: "/subscriptions/" + sub + "/resourceGroups/other"}}
 	id, ok, err := importID(t, p, providers.Match{
 		Type: "azure-native:network:Subnet", Name: "network-app", Parent: component,
-		Source: providers.ImportFileSource{
+		Source: providers.ProgramSource{
 			Inputs: map[string]interface{}{
 				"resourceGroupName": "rg", "virtualNetworkName": unknownValue, "subnetName": "snet-app",
 			},
@@ -116,10 +116,10 @@ func TestImportID_InputDependencyThatIsNotAnARMAncestorContributesNothing(t *tes
 	t.Parallel()
 	p := openProvider(t, &Strategy{SubscriptionID: sub})
 	plan := &providers.Match{Type: "azure-native:web:AppServicePlan",
-		Source: providers.ImportFileSource{ID: rgID + "/providers/Microsoft.Web/serverfarms/vnet"}}
+		Source: providers.ProgramSource{ID: rgID + "/providers/Microsoft.Web/serverfarms/vnet"}}
 	_, ok, err := importID(t, p, providers.Match{
 		Type: "azure-native:network:Subnet",
-		Source: providers.ImportFileSource{
+		Source: providers.ProgramSource{
 			Inputs: map[string]interface{}{
 				"resourceGroupName": "rg", "virtualNetworkName": unknownValue, "subnetName": "snet-app",
 			},
@@ -134,10 +134,10 @@ func TestImportID_UnrelatedParentContributesNothing(t *testing.T) {
 	t.Parallel()
 	p := openProvider(t, &Strategy{})
 	plan := &providers.Match{Type: "azure-native:web:AppServicePlan",
-		Source: providers.ImportFileSource{ID: rgID + "/providers/Microsoft.Web/serverfarms/plan"}}
+		Source: providers.ProgramSource{ID: rgID + "/providers/Microsoft.Web/serverfarms/plan"}}
 	_, ok, err := importID(t, p, providers.Match{
 		Type: "azure-native:web:WebApp", Name: "api", Parent: plan,
-		Source: providers.ImportFileSource{Inputs: map[string]interface{}{}},
+		Source: providers.ProgramSource{Inputs: map[string]interface{}{}},
 	})
 	assert.False(t, ok)
 	assert.ErrorContains(t, err, "no value for name, resourceGroupName, subscriptionId")
@@ -147,10 +147,10 @@ func TestImportID_CaseInsensitiveAncestor(t *testing.T) {
 	t.Parallel()
 	p := openProvider(t, &Strategy{})
 	rg := &providers.Match{Type: "azure-native:resources:ResourceGroup",
-		Source: providers.ImportFileSource{ID: "/subscriptions/" + sub + "/resourcegroups/rg"}}
+		Source: providers.ProgramSource{ID: "/subscriptions/" + sub + "/resourcegroups/rg"}}
 	id, ok, err := importID(t, p, providers.Match{
 		Type: "azure-native:network:VirtualNetwork", Parent: rg,
-		Source: providers.ImportFileSource{Inputs: map[string]interface{}{"virtualNetworkName": "vnet"}},
+		Source: providers.ProgramSource{Inputs: map[string]interface{}{"virtualNetworkName": "vnet"}},
 	})
 	require.NoError(t, err)
 	require.True(t, ok)
@@ -162,7 +162,7 @@ func TestImportID_AutonameCopyFallsBackToNameWithWarning(t *testing.T) {
 	p := openProvider(t, &Strategy{SubscriptionID: sub})
 	id, ok, err := importID(t, p, providers.Match{
 		URN: "urn:x", Type: "azure-native:network:Subnet", Name: "snet-app",
-		Source: providers.ImportFileSource{Inputs: map[string]interface{}{
+		Source: providers.ProgramSource{Inputs: map[string]interface{}{
 			"resourceGroupName": "rg", "virtualNetworkName": "vnet",
 		}},
 	})
@@ -177,7 +177,7 @@ func TestImportID_RandomAutonameIsNotGuessed(t *testing.T) {
 	p := openProvider(t, &Strategy{SubscriptionID: sub})
 	_, ok, err := importID(t, p, providers.Match{
 		Type: "azure-native:network:VirtualNetwork", Name: "vnet",
-		Source: providers.ImportFileSource{Inputs: map[string]interface{}{"resourceGroupName": "rg"}},
+		Source: providers.ProgramSource{Inputs: map[string]interface{}{"resourceGroupName": "rg"}},
 	})
 	assert.False(t, ok)
 	assert.ErrorContains(t, err, "no value for virtualNetworkName")
@@ -190,7 +190,7 @@ func TestImportID_OtherSourcesAndTypesAreLeftAlone(t *testing.T) {
 	assert.NoError(t, err)
 	assert.False(t, ok)
 	_, ok, err = importID(t, p, providers.Match{Type: "azure-native:compute:VirtualMachine",
-		Source: providers.ImportFileSource{}})
+		Source: providers.ProgramSource{}})
 	assert.NoError(t, err)
 	assert.False(t, ok)
 }

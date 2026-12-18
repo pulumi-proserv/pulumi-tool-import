@@ -62,7 +62,7 @@ func TestParseAzureARMIDs_RejectsInputForMissingSegment(t *testing.T) {
 }
 
 func armMatch(typ string, inputs map[string]interface{}) providers.Match {
-	return providers.Match{Type: typ, Name: "r", Source: providers.ImportFileSource{Inputs: inputs}}
+	return providers.Match{Type: typ, Name: "r", Source: providers.ProgramSource{Inputs: inputs}}
 }
 
 func TestAzureARMIDResolver(t *testing.T) {
@@ -90,9 +90,9 @@ func TestAzureARMIDResolver(t *testing.T) {
 
 	t.Run("a dependency's resolved ID when the input is unknown", func(t *testing.T) {
 		t.Parallel()
-		server := &providers.Match{Type: "azure:mssql/server:Server", Source: providers.ImportFileSource{ID: serverID}}
+		server := &providers.Match{Type: "azure:mssql/server:Server", Source: providers.ProgramSource{ID: serverID}}
 		m := armMatch("azure:mssql/database:Database", map[string]interface{}{"name": "db", "serverId": previewUnknown})
-		src := m.Source.(providers.ImportFileSource)
+		src := m.Source.(providers.ProgramSource)
 		src.InputDeps = map[string][]*providers.Match{"serverId": {server}}
 		m.Source = src
 		id, _, err := r.ImportID(ctx, m)
@@ -104,7 +104,7 @@ func TestAzureARMIDResolver(t *testing.T) {
 		t.Parallel()
 		m := armMatch("azure:network/subnet:Subnet", map[string]interface{}{"name": "snet-app"})
 		m.Parent = &providers.Match{Type: "azure:network/virtualNetwork:VirtualNetwork",
-			Source: providers.ImportFileSource{ID: vnetID}}
+			Source: providers.ProgramSource{ID: vnetID}}
 		id, _, err := r.ImportID(ctx, m)
 		require.NoError(t, err)
 		assert.Equal(t, vnetID+"/subnets/snet-app", id.ID)
@@ -227,10 +227,10 @@ func TestAzureARMIDResolver_ScopedTypes(t *testing.T) {
 
 	t.Run("the scope's resolved ID when the input is unknown", func(t *testing.T) {
 		t.Parallel()
-		site := &providers.Match{Source: providers.ImportFileSource{ID: siteID}}
-		workspace := &providers.Match{Source: providers.ImportFileSource{ID: rgID + "/providers/Microsoft.OperationalInsights/workspaces/law"}}
+		site := &providers.Match{Source: providers.ProgramSource{ID: siteID}}
+		workspace := &providers.Match{Source: providers.ProgramSource{ID: rgID + "/providers/Microsoft.OperationalInsights/workspaces/law"}}
 		m := armMatch(diag, map[string]interface{}{"name": "to-law", "targetResourceId": previewUnknown})
-		src := m.Source.(providers.ImportFileSource)
+		src := m.Source.(providers.ProgramSource)
 		src.InputDeps = map[string][]*providers.Match{"logAnalyticsWorkspaceId": {workspace}, "targetResourceId": {site}}
 		m.Source = src
 		id, _, err := r.ImportID(ctx, m)
@@ -242,9 +242,9 @@ func TestAzureARMIDResolver_ScopedTypes(t *testing.T) {
 		t.Parallel()
 		// Such as an ID the program builds from a server ID: which parts it adds is unknown.
 		m := armMatch(lock, map[string]interface{}{"name": "to-law", "scope": previewUnknown})
-		src := m.Source.(providers.ImportFileSource)
+		src := m.Source.(providers.ProgramSource)
 		src.InputDeps = map[string][]*providers.Match{"scope": {
-			{Source: providers.ImportFileSource{ID: siteID}}, {Source: providers.ImportFileSource{ID: serverID}}}}
+			{Source: providers.ProgramSource{ID: siteID}}, {Source: providers.ProgramSource{ID: serverID}}}}
 		m.Source = src
 		_, ok, err := r.ImportID(ctx, m)
 		assert.False(t, ok)
@@ -253,9 +253,9 @@ func TestAzureARMIDResolver_ScopedTypes(t *testing.T) {
 
 	t.Run("a diagnostic setting below a SQL server is not guessed", func(t *testing.T) {
 		t.Parallel()
-		server := &providers.Match{Type: "azure:mssql/server:Server", Source: providers.ImportFileSource{ID: serverID}}
+		server := &providers.Match{Type: "azure:mssql/server:Server", Source: providers.ProgramSource{ID: serverID}}
 		m := armMatch(diag, map[string]interface{}{"name": "audit", "targetResourceId": previewUnknown})
-		src := m.Source.(providers.ImportFileSource)
+		src := m.Source.(providers.ProgramSource)
 		src.InputDeps = map[string][]*providers.Match{"targetResourceId": {server}}
 		m.Source = src
 		_, ok, err := r.ImportID(ctx, m)

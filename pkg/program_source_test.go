@@ -59,7 +59,7 @@ func step(urn string, inputs map[string]interface{}) map[string]interface{} {
 	return map[string]interface{}{"op": "create", "urn": urn, "newState": map[string]interface{}{"urn": urn, "inputs": inputs}}
 }
 
-func TestResolveImportFileIDs_AzureNative(t *testing.T) {
+func TestResolveProgramIDs_AzureNative(t *testing.T) {
 	t.Parallel()
 	importFile := &ImportFile{Resources: []ImportEntry{
 		{Type: "pulumi:providers:azure-native", Name: "workload"},
@@ -78,7 +78,7 @@ func TestResolveImportFileIDs_AzureNative(t *testing.T) {
 		step(anStack+"azure-native:web:WebAppSlot::staging", map[string]interface{}{"slot": "staging"}),
 	)
 
-	res := ResolveImportFileIDs(importFile, preview, NewImportFileRegistry(azureNativeTestStrategy(t)),
+	res := ResolveProgramIDs(importFile, preview, NewProgramRegistry(azureNativeTestStrategy(t)),
 		map[string]string{"azure-native": "3.27.0"})
 
 	assert.Equal(t, "/subscriptions/sub/resourceGroups/rg/providers/Microsoft.Network/virtualNetworks/vnet-1/subnets/snet-app",
@@ -96,7 +96,7 @@ func TestResolveImportFileIDs_AzureNative(t *testing.T) {
 		res.Unsupported)
 }
 
-func TestResolveImportFileIDs_SiblingThroughPropertyDependency(t *testing.T) {
+func TestResolveProgramIDs_SiblingThroughPropertyDependency(t *testing.T) {
 	t.Parallel()
 	// The subnet is listed before its VNet and is not its child: both sit
 	// under a component, and the VNet name is an unknown output of it.
@@ -116,7 +116,7 @@ func TestResolveImportFileIDs_SiblingThroughPropertyDependency(t *testing.T) {
 		step(vnetURN, map[string]interface{}{"resourceGroupName": "rg", "virtualNetworkName": "vnet-1"}),
 		subnet)
 
-	res := ResolveImportFileIDs(importFile, preview, NewImportFileRegistry(azureNativeTestStrategy(t)),
+	res := ResolveProgramIDs(importFile, preview, NewProgramRegistry(azureNativeTestStrategy(t)),
 		map[string]string{"azure-native": "3.27.0"})
 
 	assert.Equal(t, "/subscriptions/sub/resourceGroups/rg/providers/Microsoft.Network/virtualNetworks/vnet-1/subnets/snet-app",
@@ -144,7 +144,7 @@ func TestPatchStateFromPreview_ExplicitProviderImportedWithoutInputs(t *testing.
 		step(peURN, map[string]interface{}{"resourceGroupName": "rg", "customDnsConfigs": []interface{}{}}),
 	)
 
-	out, result, err := PatchStateFromPreview(stateData, preview, NewImportFileRegistry(azureNativeTestStrategy(t)))
+	out, result, err := PatchStateFromPreview(stateData, preview, NewProgramRegistry(azureNativeTestStrategy(t)))
 	require.NoError(t, err)
 
 	var patched map[string]interface{}
@@ -189,7 +189,7 @@ func TestPatchStateFromPreview_AzureNative(t *testing.T) {
 		}),
 	)
 
-	out, result, err := PatchStateFromPreview(stateData, preview, NewImportFileRegistry(azureNativeTestStrategy(t)))
+	out, result, err := PatchStateFromPreview(stateData, preview, NewProgramRegistry(azureNativeTestStrategy(t)))
 	require.NoError(t, err)
 
 	var patched map[string]interface{}

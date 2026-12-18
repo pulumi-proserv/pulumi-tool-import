@@ -21,10 +21,11 @@ import "context"
 // Strategies type-assert the kinds they understand.
 type SourceRecord interface{ Kind() string }
 
-// ImportFileSource is an entry of a Pulumi import file, with the program's
-// checked inputs for that resource when a preview supplied them. Native
+// ProgramSource is a resource of the Pulumi program, read from its preview:
+// the program's checked inputs, and the import ID of its entry in the import
+// file being filled. Native
 // providers such as azure-native compose import IDs from these inputs.
-type ImportFileSource struct {
+type ProgramSource struct {
 	ID     string                 // the entry's import ID; "" when not yet known
 	Inputs map[string]interface{} // the program's inputs; nil without a preview
 	// InputDeps maps an input to the entries in the same import file that
@@ -32,14 +33,14 @@ type ImportFileSource struct {
 	InputDeps map[string][]*Match
 }
 
-func (ImportFileSource) Kind() string { return SourceImportFile }
+func (ProgramSource) Kind() string { return SourceProgram }
 
 // Source kinds, as SourceRecord.Kind returns them.
 const (
-	SourceTF         = "tf"
-	SourceCFN        = "cfn"
-	SourceCFNImport  = "cfn-import"
-	SourceImportFile = "import-file"
+	SourceTF        = "tf"
+	SourceCFN       = "cfn"
+	SourceCFNImport = "cfn-import"
+	SourceProgram   = "program"
 )
 
 // SourceAware is implemented by strategies that understand only some
@@ -63,7 +64,7 @@ func DescribeSource(kind string) string {
 		return "from Terraform state"
 	case SourceCFN, SourceCFNImport:
 		return "from CloudFormation"
-	case SourceImportFile:
+	case SourceProgram:
 		return "from the program"
 	}
 	return "from " + kind

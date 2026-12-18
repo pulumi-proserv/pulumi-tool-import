@@ -106,7 +106,7 @@ type azureARMIDResolver struct {
 // of a Pulumi ancestor); and for subscriptionId the configured
 // subscription.
 func (r azureARMIDResolver) ImportID(_ context.Context, m providers.Match) (providers.ImportID, bool, error) {
-	src, ok := m.Source.(providers.ImportFileSource)
+	src, ok := m.Source.(providers.ProgramSource)
 	if !ok {
 		return providers.ImportID{}, false, nil
 	}
@@ -182,12 +182,12 @@ var azureScopedTypes = map[string]azureScopedType{
 // itself or, when the preview doesn't know it, the resolved ID of the one
 // resource it depends on. With several, the program builds the scope from
 // them in a way the preview doesn't show, so it is reported, not guessed.
-func scopedImportID(m providers.Match, src providers.ImportFileSource, st azureScopedType) (providers.ImportID, bool, error) {
+func scopedImportID(m providers.Match, src providers.ProgramSource, st azureScopedType) (providers.ImportID, bool, error) {
 	scope, _ := src.Inputs[st.scopeInput].(string)
 	if scope == previewUnknown {
 		scope = ""
 		if deps := src.InputDeps[st.scopeInput]; len(deps) == 1 && !st.notScopes[deps[0].Type] {
-			if ds, ok := deps[0].Source.(providers.ImportFileSource); ok {
+			if ds, ok := deps[0].Source.(providers.ProgramSource); ok {
 				scope = ds.ID
 			}
 		}
@@ -231,7 +231,7 @@ func armMatchName(m providers.Match) string {
 // armRefs lists the ARM IDs a resource refers to: string inputs that are
 // ARM IDs, the resolved IDs of resources its inputs depend on, and the IDs
 // of its Pulumi ancestors. Earlier ones win.
-func armRefs(src providers.ImportFileSource, parent *providers.Match) []string {
+func armRefs(src providers.ProgramSource, parent *providers.Match) []string {
 	var out []string
 	for _, k := range armSortedKeys(src.Inputs) {
 		if s, ok := src.Inputs[k].(string); ok && strings.HasPrefix(strings.ToLower(s), "/subscriptions/") {
@@ -240,13 +240,13 @@ func armRefs(src providers.ImportFileSource, parent *providers.Match) []string {
 	}
 	for _, k := range armSortedKeys(src.InputDeps) {
 		for _, d := range src.InputDeps[k] {
-			if ds, ok := d.Source.(providers.ImportFileSource); ok && ds.ID != "" {
+			if ds, ok := d.Source.(providers.ProgramSource); ok && ds.ID != "" {
 				out = append(out, ds.ID)
 			}
 		}
 	}
 	for a := parent; a != nil; a = a.Parent {
-		if as, ok := a.Source.(providers.ImportFileSource); ok && as.ID != "" {
+		if as, ok := a.Source.(providers.ProgramSource); ok && as.ID != "" {
 			out = append(out, as.ID)
 		}
 	}

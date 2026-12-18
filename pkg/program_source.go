@@ -52,10 +52,10 @@ func (d *PreviewDigest) ProgramInputsByURN() map[string]map[string]interface{} {
 	return out
 }
 
-// ImportFileMatches pairs each import-file entry with the preview step of
+// ProgramMatches pairs each import-file entry with the preview step of
 // the same type and name, and links parents. Entries whose (type, name) is
 // shared by more than one preview step get no inputs, with a note.
-func ImportFileMatches(importFile *ImportFile, preview *PreviewDigest) ([]*providers.Match, []string) {
+func ProgramMatches(importFile *ImportFile, preview *PreviewDigest) ([]*providers.Match, []string) {
 	type key struct{ typ, name string }
 	steps := map[key][]PreviewStep{}
 	if preview != nil {
@@ -81,7 +81,7 @@ func ImportFileMatches(importFile *ImportFile, preview *PreviewDigest) ([]*provi
 	for i := range importFile.Resources {
 		e := &importFile.Resources[i]
 		m := &providers.Match{Type: e.Type, Name: e.Name}
-		src := providers.ImportFileSource{ID: placeholderFree(e.ID)}
+		src := providers.ProgramSource{ID: placeholderFree(e.ID)}
 		switch found := steps[key{e.Type, e.Name}]; len(found) {
 		case 0:
 		case 1:
@@ -113,7 +113,7 @@ func ImportFileMatches(importFile *ImportFile, preview *PreviewDigest) ([]*provi
 		matches[i].Parent = parent
 	}
 	for m, d := range deps {
-		src := m.Source.(providers.ImportFileSource)
+		src := m.Source.(providers.ProgramSource)
 		for input, urns := range d {
 			list, _ := urns.([]interface{})
 			for _, u := range list {
@@ -146,8 +146,8 @@ func placeholderFree(id string) string {
 	return id
 }
 
-// ImportFileResolveResult reports ResolveImportFileIDs.
-type ImportFileResolveResult struct {
+// ProgramResolveResult reports ResolveProgramIDs.
+type ProgramResolveResult struct {
 	Filled, AlreadySet, Unresolved int
 	Notes                          []string
 	// Unsupported has one line per entry whose provider cannot compose its
@@ -155,16 +155,16 @@ type ImportFileResolveResult struct {
 	Unsupported []string
 }
 
-// ResolveImportFileIDs fills missing import IDs through each entry's
+// ResolveProgramIDs fills missing import IDs through each entry's
 // provider strategy. Parents are resolved before their children so a child
 // can compose its ID from its ARM ancestor's. defaultVersions supplies a
 // provider version by package for entries without one.
-func ResolveImportFileIDs(importFile *ImportFile, preview *PreviewDigest, reg *providers.Registry,
+func ResolveProgramIDs(importFile *ImportFile, preview *PreviewDigest, reg *providers.Registry,
 	defaultVersions map[string]string,
-) ImportFileResolveResult {
+) ProgramResolveResult {
 	ctx := context.Background()
-	matches, notes := ImportFileMatches(importFile, preview)
-	res := ImportFileResolveResult{Notes: notes}
+	matches, notes := ProgramMatches(importFile, preview)
+	res := ProgramResolveResult{Notes: notes}
 	noted := map[string]bool{}
 	note := func(s string) {
 		if s != "" && !noted[s] {
@@ -214,7 +214,7 @@ func ResolveImportFileIDs(importFile *ImportFile, preview *PreviewDigest, reg *p
 		if j, ok := index[m.Parent]; ok {
 			resolve(j)
 		}
-		if src, ok := m.Source.(providers.ImportFileSource); ok {
+		if src, ok := m.Source.(providers.ProgramSource); ok {
 			for _, ds := range src.InputDeps {
 				for _, d := range ds {
 					if j, ok := index[d]; ok {
@@ -232,11 +232,11 @@ func ResolveImportFileIDs(importFile *ImportFile, preview *PreviewDigest, reg *p
 			res.AlreadySet++
 			return
 		}
-		if s := reg.Lookup(e.Type); !providers.Accepts(s, providers.SourceImportFile) {
+		if s := reg.Lookup(e.Type); !providers.Accepts(s, providers.SourceProgram) {
 			res.Unresolved++
 			res.Unsupported = append(res.Unsupported, fmt.Sprintf(
 				"%s %s: %s import IDs not supported %s; supply them in the import file",
-				e.Type, e.Name, providers.PackageOf(e.Type), providers.DescribeSource(providers.SourceImportFile)))
+				e.Type, e.Name, providers.PackageOf(e.Type), providers.DescribeSource(providers.SourceProgram)))
 			return
 		}
 		p, err := open(e)
@@ -265,7 +265,7 @@ func ResolveImportFileIDs(importFile *ImportFile, preview *PreviewDigest, reg *p
 		}
 		note(id.Warning)
 		e.ID = id.ID
-		src, _ := m.Source.(providers.ImportFileSource)
+		src, _ := m.Source.(providers.ProgramSource)
 		src.ID = id.ID
 		m.Source = src
 		res.Filled++
@@ -276,17 +276,17 @@ func ResolveImportFileIDs(importFile *ImportFile, preview *PreviewDigest, reg *p
 	return res
 }
 
-// NewImportFileRegistry is the shared registry with the given azure-native
+// NewProgramRegistry is the shared registry with the given azure-native
 // strategy, for the import-file source.
-func NewImportFileRegistry(an *azurenative.Strategy) *providers.Registry {
+func NewProgramRegistry(an *azurenative.Strategy) *providers.Registry {
 	return newRegistry(bridgedOptions{azureNative: an})
 }
 
-// NewImportFilePatchRegistry is the import-file registry for patch-state:
-// azure-native as in NewImportFileRegistry, and bridged packages patched
+// NewProgramPatchRegistry is the import-file registry for patch-state:
+// azure-native as in NewProgramRegistry, and bridged packages patched
 // from the given field data, with the program's inputs as the values of
 // fields Read never returns.
-func NewImportFilePatchRegistry(an *azurenative.Strategy, fields *FieldsFile) *providers.Registry {
+func NewProgramPatchRegistry(an *azurenative.Strategy, fields *FieldsFile) *providers.Registry {
 	return newPatchRegistryWith(bridgedOptions{azureNative: an,
 		patch: newBridgedPatchOptions(fields, nil, "", ArchiveOptions{}, nil)})
 }
@@ -315,17 +315,17 @@ func NewAzureNativeStrategy(fieldsPath, subscriptionID string) (*azurenative.Str
 // are reported as unsupported.
 func ResolveProgramImportIDs(importFile *ImportFile, preview *PreviewDigest, an *azurenative.Strategy,
 	subscription, azureNativeVersion string,
-) ImportFileResolveResult {
+) ProgramResolveResult {
 	reg := newRegistry(bridgedOptions{azureNative: an,
 		armIDs: &azureARMIDResolver{ids: BuiltinAzureARMIDs(), subscription: subscription}})
-	return ResolveImportFileIDs(importFile, preview, reg, map[string]string{azurenative.Package: azureNativeVersion})
+	return ResolveProgramIDs(importFile, preview, reg, map[string]string{azurenative.Package: azureNativeVersion})
 }
 
-// ResolveImportFileIDsAzureNative fills azure-native import IDs.
-func ResolveImportFileIDsAzureNative(importFile *ImportFile, preview *PreviewDigest, s *azurenative.Strategy,
+// ResolveProgramIDsAzureNative fills azure-native import IDs.
+func ResolveProgramIDsAzureNative(importFile *ImportFile, preview *PreviewDigest, s *azurenative.Strategy,
 	version string,
-) ImportFileResolveResult {
-	return ResolveImportFileIDs(importFile, preview, NewImportFileRegistry(s),
+) ProgramResolveResult {
+	return ResolveProgramIDs(importFile, preview, NewProgramRegistry(s),
 		map[string]string{azurenative.Package: version})
 }
 
@@ -360,13 +360,13 @@ func PatchStateFromPreview(stateData []byte, preview *PreviewDigest, reg *provid
 		}
 	}
 	matchSource := func(urn, _, _ string) providers.SourceRecord {
-		return providers.ImportFileSource{ID: ids[urn], Inputs: program[urn]}
+		return providers.ProgramSource{ID: ids[urn], Inputs: program[urn]}
 	}
 	result := &PatchStateResult{}
 	// Providers first: the patch engine reads each resource's provider
 	// version from its provider's inputs.
 	fillUnrecordedInputs(resourcesRaw, program, result, true)
-	opts := patchEngineOptions{report: true, sourceKind: providers.SourceImportFile, program: func(urn string) map[string]interface{} {
+	opts := patchEngineOptions{report: true, sourceKind: providers.SourceProgram, program: func(urn string) map[string]interface{} {
 		if p, ok := program[urn]; ok {
 			return p
 		}

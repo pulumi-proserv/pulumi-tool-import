@@ -106,7 +106,7 @@ func (p bridgedPatcher) Compare(_ context.Context, req providers.CompareRequest)
 		digResource, tfNames = src.Resource, true
 	case CFNSource:
 		digResource = src.Resource
-	case providers.ImportFileSource:
+	case providers.ProgramSource:
 		digResource, fromProgram, programDiffs = programRecord(src.Inputs, notReadFields)
 	}
 

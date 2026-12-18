@@ -51,13 +51,13 @@ func TestTranslateImportIDs_NativeEntryIsUnsupportedForTerraform(t *testing.T) {
 	assert.Equal(t, "/subscriptions/s/x", importFile.Resources[0].ID)
 }
 
-func TestResolveImportFileIDs_UnsupportedPackageIsReported(t *testing.T) {
+func TestResolveProgramIDs_UnsupportedPackageIsReported(t *testing.T) {
 	t.Parallel()
 	importFile := &ImportFile{Resources: []ImportEntry{
 		{Type: "gcp:storage/bucket:Bucket", Name: "b"},
 		{Type: "aws:s3/bucket:Bucket", Name: "logs"},
 	}}
-	res := ResolveImportFileIDs(importFile, anPreview(t), NewImportFileRegistry(azureNativeTestStrategy(t)), nil)
+	res := ResolveProgramIDs(importFile, anPreview(t), NewProgramRegistry(azureNativeTestStrategy(t)), nil)
 	assert.Equal(t, []string{
 		"gcp:storage/bucket:Bucket b: gcp import IDs not supported; supply them in the import file",
 		"aws:s3/bucket:Bucket logs: aws import IDs not supported from the program; supply them in the import file",
@@ -79,7 +79,7 @@ func TestPatchStateFromPreview_UnsupportedPackageIsReported(t *testing.T) {
 	stateData, err := json.Marshal(state)
 	require.NoError(t, err)
 
-	_, result, err := PatchStateFromPreview(stateData, anPreview(t), NewImportFileRegistry(azureNativeTestStrategy(t)))
+	_, result, err := PatchStateFromPreview(stateData, anPreview(t), NewProgramRegistry(azureNativeTestStrategy(t)))
 	require.NoError(t, err)
 	assert.Equal(t, []string{
 		bucketURN + ": aws state patching not supported from the program; state left as imported",
