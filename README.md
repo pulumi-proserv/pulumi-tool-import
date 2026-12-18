@@ -398,9 +398,11 @@ from:
 
 pulumi-azure diagnostic settings and management locks attach to a resource of
 any type, so their ID is built from that resource's ID and their name. When
-the program builds the target ID from another resource's ID, such as
-`<server ID>/databases/master`, preview can't show it before the import: the
-entry is reported. Import the rest first, then resolve again.
+the target isn't known until the update, the ID of the one resource it depends
+on is used, with a note: preview can't show whether the program adds to that
+ID, as in `<storage account ID>/blobServices/default`. Check those entries. A
+target under a SQL server, or with several dependencies, gets no ID; import
+the rest first, then resolve again.
 
 Provider entries carry inputs, not IDs, and are left alone. Entries for
 other packages are reported as unsupported and left without an ID, as are

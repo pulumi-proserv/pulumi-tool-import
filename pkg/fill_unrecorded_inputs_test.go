@@ -141,3 +141,61 @@ func TestFillUnrecordedInputs_KeepsRecordedProviderInputs(t *testing.T) {
 		t.Fatalf("provider input overwritten: %v", got)
 	}
 }
+
+// State written before placeholders were skipped can already hold one. It is
+// repaired whether or not the program's value is known now.
+func TestFillUnrecordedInputs_RepairsSavedPlaceholders(t *testing.T) {
+	for name, tc := range map[string]struct {
+		urn, typ        string
+		provider        bool
+		recorded, value interface{}
+		want            interface{} // nil: the input is removed
+	}{
+		"provider secret, still redacted": {provURN, "pulumi:providers:azure", true, "[secret]", "[secret]", nil},
+		"provider secret, now known":      {provURN, "pulumi:providers:azure", true, "[secret]", "sub", "sub"},
+		"provider tagged placeholder": {
+			provURN, "pulumi:providers:azure", true, redactedPlaceholder, "[secret]", nil},
+		"component unknown, still unknown": {compURN, "pkg:index:Comp", false, unknownPlaceholder, unknownPlaceholder, nil},
+		"component unknown, now known":     {compURN, "pkg:index:Comp", false, unknownPlaceholder, "/real", "/real"},
+		"placeholder in a list": {
+			compURN, "pkg:index:Comp", false, []interface{}{"a", unknownPlaceholder}, []interface{}{"a", unknownPlaceholder}, nil},
+		"input the program no longer has": {compURN, "pkg:index:Comp", false, unknownPlaceholder, nil, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			raw := []interface{}{map[string]interface{}{"urn": tc.urn, "type": tc.typ, "custom": tc.provider,
+				"inputs": map[string]interface{}{"x": tc.recorded, "kept": "v"}}}
+			program := map[string]interface{}{"kept": "v"}
+			if tc.value != nil {
+				program["x"] = tc.value
+			}
+			res := &PatchStateResult{}
+			fillUnrecordedInputs(raw, map[string]map[string]interface{}{tc.urn: program}, res, tc.provider)
+
+			in := inputsOf(t, raw, tc.urn)
+			got, has := in["x"]
+			if has != (tc.want != nil) || got != tc.want {
+				t.Fatalf("x = %v (present %v), want %v", got, has, tc.want)
+			}
+			if in["kept"] != "v" {
+				t.Fatalf("unrelated input changed: %v", in)
+			}
+			if res.Patched != 1 || len(res.Resources) != 1 {
+				t.Fatalf("repair not reported: %+v", res)
+			}
+			if rc := res.Resources[0]; len(rc.Drops) != 1 || rc.Drops[0].Path != "x" {
+				t.Fatalf("want the removed placeholder as a drop, got %+v", rc)
+			}
+		})
+	}
+}
+
+// When a real recorded value is kept, the note must not call it unset.
+func TestFillUnrecordedInputs_NoteSaysRecordedValueKept(t *testing.T) {
+	raw := fillTestState(t, `[{"urn":"`+compURN+`","type":"pkg:index:Comp","custom":false,"inputs":{"id":"/real"}}]`)
+	res := &PatchStateResult{}
+	fillUnrecordedInputs(raw, map[string]map[string]interface{}{compURN: {"id": unknownPlaceholder}}, res, false)
+	if len(res.Resources) != 1 || len(res.Resources[0].Notes) != 1 ||
+		!strings.Contains(res.Resources[0].Notes[0], "id keeps its recorded value") {
+		t.Fatalf("got %+v", res.Resources)
+	}
+}

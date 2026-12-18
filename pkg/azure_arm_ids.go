@@ -90,7 +90,7 @@ const azurePackage = "azure"
 
 // previewUnknown is the value "pulumi preview --json" shows for an input
 // that is not known until the update.
-const previewUnknown = "04da6b54-80e4-46f7-96ec-b56ff0331ba9"
+const previewUnknown = unknownPlaceholder
 
 // azureARMIDResolver composes pulumi-azure import IDs from the program's
 // inputs for the program source.
@@ -180,12 +180,17 @@ var azureScopedTypes = map[string]azureScopedType{
 
 // scopedImportID composes an azureScopedType's ID. The scope is the input
 // itself or, when the preview doesn't know it, the resolved ID of the one
-// resource it depends on. With several, the program builds the scope from
-// them in a way the preview doesn't show, so it is reported, not guessed.
+// resource it depends on. The preview can't show whether the program adds to
+// that ID (site.id + "/slots/x"), so that case carries a warning. With several
+// dependencies the scope is reported, not guessed.
 func scopedImportID(m providers.Match, src providers.ProgramSource, st azureScopedType) (providers.ImportID, bool, error) {
 	scope, _ := src.Inputs[st.scopeInput].(string)
-	if scope == previewUnknown {
+	unknown := scope == previewUnknown
+	if placeholderKind(scope) != "" || !strings.HasPrefix(scope, "/") {
 		scope = ""
+	}
+	warning := ""
+	if unknown {
 		if deps := src.InputDeps[st.scopeInput]; len(deps) == 1 && !st.notScopes[deps[0].Type] {
 			if ds, ok := deps[0].Source.(providers.ProgramSource); ok {
 				scope = ds.ID
@@ -193,8 +198,12 @@ func scopedImportID(m providers.Match, src providers.ProgramSource, st azureScop
 		}
 	}
 	name, _ := src.Inputs["name"].(string)
-	if name == previewUnknown {
+	if placeholderKind(name) != "" {
 		name = ""
+	}
+	if unknown && scope != "" {
+		warning = fmt.Sprintf("%s: import ID assumes %s is exactly %s; if the program adds to that ID, correct the entry",
+			armMatchName(m), st.scopeInput, scope)
 	}
 	var missing []string
 	if name == "" {
@@ -208,7 +217,7 @@ func scopedImportID(m providers.Match, src providers.ProgramSource, st azureScop
 			"%s: cannot compose import ID {scope}%s{name}: no value for %s",
 			armMatchName(m), st.separator, strings.Join(missing, ", "))}
 	}
-	return providers.ImportID{ID: scope + st.separator + name, Evidence: "arm-id:" + st.resource}, true, nil
+	return providers.ImportID{ID: scope + st.separator + name, Evidence: "arm-id:" + st.resource, Warning: warning}, true, nil
 }
 
 func armMissing(seg, input string) string {

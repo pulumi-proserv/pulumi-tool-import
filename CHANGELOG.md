@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   not-yet-imported resource as the unknown placeholder. Such inputs are now
   left unset and listed as notes. A component's saved input that differs from
   the program is now replaced, so a component stops previewing as changed.
+  Placeholders an earlier version saved on a provider or component are
+  removed and listed as drops.
 
 ### Added
 
@@ -26,7 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`resolve program` fills import IDs for diagnostic settings and management
   locks** in pulumi-azure (`monitoring.DiagnosticSetting`, `management.Lock`).
   Their IDs hold the whole ID of the resource they attach to, so they have no
-  generated template.
+  generated template. A note marks each ID whose target had to be assumed.
 
 ### Changed
 

@@ -390,7 +390,8 @@ func PatchStateFromPreview(stateData []byte, preview *PreviewDigest, reg *provid
 // compare. A component's recorded input that differs from the program is
 // replaced, since a component's inputs come only from the program; a
 // provider's recorded inputs are kept. A value the preview redacted or did
-// not know yet is never written: it would be saved as if it were real.
+// not know yet is never written: it would be saved as if it were real. One
+// already recorded, by an earlier version of this tool, is removed.
 // wantProviders selects provider resources rather than components.
 func fillUnrecordedInputs(resourcesRaw []interface{}, program map[string]map[string]interface{},
 	result *PatchStateResult, wantProviders bool,
@@ -411,8 +412,15 @@ func fillUnrecordedInputs(resourcesRaw []interface{}, program map[string]map[str
 		if inputs == nil {
 			inputs = map[string]interface{}{}
 		}
-		var added []providers.FieldChange
+		var added, dropped []providers.FieldChange
 		var notes []string
+		for _, k := range sortedMapKeys(inputs) {
+			if kind := placeholderKind(inputs[k]); kind != "" {
+				dropped = append(dropped, providers.FieldChange{Path: k, Value: inputs[k],
+					Reason: "saved-placeholder", Evidence: kind})
+				delete(inputs, k)
+			}
+		}
 		for _, k := range sortedMapKeys(program[urn]) {
 			want := program[urn][k]
 			old, has := inputs[k]
@@ -420,7 +428,11 @@ func fillUnrecordedInputs(resourcesRaw []interface{}, program map[string]map[str
 				continue
 			}
 			if kind := placeholderKind(want); kind != "" {
-				notes = append(notes, fmt.Sprintf("%s left unset: its value is %s in the preview", k, kind))
+				outcome := "left unset"
+				if has {
+					outcome = "keeps its recorded value"
+				}
+				notes = append(notes, fmt.Sprintf("%s %s: the program's value is %s in the preview", k, outcome, kind))
 				continue
 			}
 			inputs[k] = want
@@ -433,14 +445,15 @@ func fillUnrecordedInputs(resourcesRaw []interface{}, program map[string]map[str
 			added = append(added, providers.FieldChange{Path: k, Value: want,
 				Reason: reason, Evidence: "program"})
 		}
-		if len(added) == 0 && len(notes) == 0 {
+		if len(added) == 0 && len(dropped) == 0 && len(notes) == 0 {
 			continue
 		}
 		r["inputs"] = inputs
-		if len(added) > 0 {
+		if len(added) > 0 || len(dropped) > 0 {
 			result.Patched++
 		}
-		result.Resources = append(result.Resources, ResourceCorrections{URN: urn, Type: typ, Adds: added, Notes: notes})
+		result.Resources = append(result.Resources, ResourceCorrections{URN: urn, Type: typ,
+			Adds: added, Drops: dropped, Notes: notes})
 	}
 }
 

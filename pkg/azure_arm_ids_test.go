@@ -236,6 +236,42 @@ func TestAzureARMIDResolver_ScopedTypes(t *testing.T) {
 		id, _, err := r.ImportID(ctx, m)
 		require.NoError(t, err)
 		assert.Equal(t, siteID+"|to-law", id.ID)
+		// The preview looks the same for site.id and site.id + "/slots/x", so say what was assumed.
+		assert.Contains(t, id.Warning, "assumes targetResourceId is exactly "+siteID)
+	})
+
+	t.Run("a known scope carries no warning", func(t *testing.T) {
+		t.Parallel()
+		id, _, err := r.ImportID(ctx, armMatch(diag, map[string]interface{}{"name": "to-law", "targetResourceId": siteID}))
+		require.NoError(t, err)
+		assert.Empty(t, id.Warning)
+	})
+
+	t.Run("a dependency without an ID yet is reported", func(t *testing.T) {
+		t.Parallel()
+		m := armMatch(lock, map[string]interface{}{"name": "to-law", "scope": previewUnknown})
+		src := m.Source.(providers.ProgramSource)
+		src.InputDeps = map[string][]*providers.Match{"scope": {{Source: providers.ProgramSource{}}}}
+		m.Source = src
+		_, ok, err := r.ImportID(ctx, m)
+		assert.False(t, ok)
+		assert.ErrorContains(t, err, "no value for scope")
+	})
+
+	for name, scope := range map[string]string{"redacted": "[secret]", "not an ID": "my-site"} {
+		t.Run("a scope that is "+name+" is not used", func(t *testing.T) {
+			t.Parallel()
+			_, ok, err := r.ImportID(ctx, armMatch(lock, map[string]interface{}{"name": "to-law", "scope": scope}))
+			assert.False(t, ok)
+			assert.ErrorContains(t, err, "no value for scope")
+		})
+	}
+
+	t.Run("a redacted name is not used", func(t *testing.T) {
+		t.Parallel()
+		_, ok, err := r.ImportID(ctx, armMatch(lock, map[string]interface{}{"name": "[secret]", "scope": serverID}))
+		assert.False(t, ok)
+		assert.ErrorContains(t, err, "no value for name")
 	})
 
 	t.Run("an unknown scope with several dependencies is not guessed", func(t *testing.T) {
