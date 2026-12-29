@@ -149,8 +149,9 @@ For each node, in dependency order (roots → downstream):
    **cdk-construct-to-component**), with the logical ID as the child name suffix.
 2. Fill this node's import IDs with `resolve cfn` (Phase 4).
 3. Use the tool's `import` command at every node size. It consumes the file from
-   `resolve cfn`, batches it, and isolates failed imports. Inspect with `--dry-run`,
-   then run without it:
+   `resolve cfn`, batches it, and isolates failed imports. Check with `--dry-run`, which
+   prints the batch plan and reads every resource without importing, so it
+   needs the same AWS credentials as the import. Then run without it:
 
    ```bash
    pulumi plugin run import -- import \
@@ -191,8 +192,9 @@ pulumi plugin run import -- resolve cfn \
   set the provider-populated integration defaults.
 - Validate the import file with the tool's `import --dry-run`, then inspect the
   actual import summary. Imports can partially succeed; the tool reads state to
-  determine what landed and isolates failures. A dry run plans batches and resume
-  behavior; it does not prove the provider will accept every ID.
+  determine what landed and isolates failures. A dry run plans batches and
+  resume behavior, and reads every resource with the provider, so it reports
+  IDs and permissions the import would fail on. It needs cloud credentials.
 
 Per-type import-ID formats and the API Gateway family details:
 `references/import-id-and-provider.md`.
