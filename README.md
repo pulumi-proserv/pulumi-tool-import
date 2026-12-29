@@ -136,11 +136,9 @@ pulumi plugin run import -- resolve tf \
   --digest /tmp/digest.json --import-file import.json \
   --mapping-file mappings.yaml --out imports-ready.json
 
-# 4. Inspect, check that every resource can be read, and run the batched import
+# 4. Check the plan and that every resource can be read, then run the batched import
 pulumi plugin run import -- import \
   --file imports-ready.json --project-dir . --stack "$STACK" --dry-run
-pulumi plugin run import -- import \
-  --file imports-ready.json --project-dir . --stack "$STACK" --check
 pulumi plugin run import -- import \
   --file imports-ready.json --project-dir . --stack "$STACK"
 
@@ -434,20 +432,17 @@ resource that failed — instead of aborting the whole run on the first bad ID.
 Use this command for Terraform and CloudFormation migrations at every stack size.
 
 ```bash
-# Inspect the plan without importing
+# Print the plan and check that every resource can be read, without importing
 pulumi plugin run import -- import \
   --file imports-ready.json --project-dir . --stack my-org/myproject/dev --dry-run
-
-# Check that every resource can be read, without importing
-pulumi plugin run import -- import \
-  --file imports-ready.json --project-dir . --stack my-org/myproject/dev --check
 
 # Import, 50 resources per batch
 pulumi plugin run import -- import \
   --file imports-ready.json --project-dir . --stack my-org/myproject/dev --batch-size 50
 ```
 
-`--check` runs `pulumi import --preview-only` in batches: the provider reads
+`--dry-run` prints the batch plan, then runs `pulumi import --preview-only`
+in batches: the provider reads
 each resource as the real import would, and nothing is written. It lists the
 resources whose read fails, with the missing permission when the cloud's
 error names one (Azure `AuthorizationFailed`, AWS `not authorized to
@@ -471,7 +466,7 @@ name against the wrong default organization. Batch size controls how the import
 is grouped; it does not determine whether to use this command.
 
 Key flags: `--file`, `--project-dir`, `--stack`, `--batch-size` (default 100),
-`--dry-run`, `--check`, `--no-resume`.
+`--dry-run`, `--no-resume`.
 
 ## `patch-state tf` / `patch-state cfn`
 

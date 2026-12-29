@@ -31,7 +31,6 @@ func newImportCmd() *cobra.Command {
 	var batchSize int
 	var noResume bool
 	var dryRun bool
-	var check bool
 
 	cmd := &cobra.Command{
 		Use:   "import",
@@ -69,13 +68,10 @@ Cloud credentials come from the environment. Wrap the command if you use ESC:
 
 Examples:
 
-  # Inspect the plan without importing
+  # Print the batch plan and check that every resource can be read
+  # (permissions, IDs), without importing
   pulumi plugin run import -- import \
     --file imports-ready.json --project-dir . --stack my-org/myproject/dev --dry-run
-
-  # Check that every resource can be read (permissions, IDs) without importing
-  pulumi plugin run import -- import \
-    --file imports-ready.json --project-dir . --stack my-org/myproject/dev --check
 
   # Import, 50 resources per batch
   pulumi plugin run import -- import \
@@ -98,7 +94,14 @@ Examples:
 				return err
 			}
 
-			if check {
+			if dryRun {
+				res, err := batchimport.Run(ctx, imp, file, batchimport.Options{
+					BatchSize: batchSize, Resume: !noResume, DryRun: true, Progress: cmd.ErrOrStderr(),
+				})
+				if err != nil {
+					return err
+				}
+				_, _ = fmt.Fprint(cmd.OutOrStdout(), formatResult(res, true))
 				return runImportCheck(cmd, imp, file, batchSize, !noResume)
 			}
 
@@ -136,9 +139,8 @@ Examples:
 	cmd.Flags().StringVar(&stack, "stack", "", "Pulumi stack name")
 	cmd.Flags().IntVar(&batchSize, "batch-size", batchimport.DefaultBatchSize, "Resources per batch")
 	cmd.Flags().BoolVar(&noResume, "no-resume", false, "Import resources even if already in stack state")
-	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "Print the batch plan without importing")
-	cmd.Flags().BoolVar(&check, "check", false,
-		"Read every resource with pulumi import --preview-only and report reads that fail, such as missing permissions; nothing is imported")
+	cmd.Flags().BoolVar(&dryRun, "dry-run", false,
+		"Print the batch plan, then read every resource with pulumi import --preview-only and report reads that fail, such as missing permissions; nothing is imported")
 
 	cmd.MarkFlagRequired("file")
 	cmd.MarkFlagRequired("stack")

@@ -179,16 +179,16 @@ func TestAzureClickOpsImport(t *testing.T) {
 	assertUnmanagedAudit(t, ctx, binPath, repoRoot, pulumiDir, env, stackName)
 }
 
-// assertImportCheck runs import --check: it must pass on the resolved file,
+// assertImportCheck runs import --dry-run: it must pass on the resolved file,
 // and must name the resource whose read fails when one ID points at nothing.
 func assertImportCheck(t *testing.T, ctx context.Context, binPath, repoRoot, pulumiDir string,
 	env []string, stackName, filledPath string,
 ) {
 	t.Helper()
 	out, err := runToolAllowFail(t, ctx, binPath, repoRoot, env, "import",
-		"--file", filledPath, "--project-dir", pulumiDir, "--stack", stackName, "--check")
+		"--file", filledPath, "--project-dir", pulumiDir, "--stack", stackName, "--dry-run")
 	if err != nil || !strings.Contains(out, "Check passed") {
-		t.Fatalf("import --check on the resolved file: %v\n%s", err, out)
+		t.Fatalf("import --dry-run on the resolved file: %v\n%s", err, out)
 	}
 
 	data, err := os.ReadFile(filledPath)
@@ -216,10 +216,10 @@ func assertImportCheck(t *testing.T, ctx context.Context, binPath, repoRoot, pul
 		t.Fatal(err)
 	}
 	out, err = runToolAllowFail(t, ctx, binPath, repoRoot, env, "import",
-		"--file", brokenPath, "--project-dir", pulumiDir, "--stack", stackName, "--check")
-	t.Logf("import --check with a missing web app:\n%s", out)
+		"--file", brokenPath, "--project-dir", pulumiDir, "--stack", stackName, "--dry-run")
+	t.Logf("import --dry-run with a missing web app:\n%s", out)
 	if err == nil || !strings.Contains(out, "Reads that failed: 1") || !strings.Contains(out, " "+broken+" (") {
-		t.Errorf("import --check did not report the web app whose ID points at nothing")
+		t.Errorf("import --dry-run did not report the web app whose ID points at nothing")
 	}
 }
 
