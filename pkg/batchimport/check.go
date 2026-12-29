@@ -15,7 +15,9 @@
 package batchimport
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"regexp"
@@ -27,10 +29,37 @@ import (
 // Previewer runs pulumi import --preview-only: the provider reads each
 // resource as the real import would, and nothing is written to state.
 type Previewer interface {
-	PreviewBatch(ctx context.Context, rs []*optimport.ImportResource, nameTable map[string]string) error
+	// PreviewBatch returns the preview's diagnostics, and an error when the
+	// preview failed.
+	PreviewBatch(ctx context.Context, rs []*optimport.ImportResource, nameTable map[string]string) ([]Diagnostic, error)
 }
 
-// CheckFailure is a resource whose read failed in a preview-only import.
+// Diagnostic is one entry of the diagnostics list that pulumi import --json
+// prints. URN is empty for messages about the whole operation.
+type Diagnostic struct {
+	URN      string `json:"urn"`
+	Severity string `json:"severity"`
+	Message  string `json:"message"`
+}
+
+// decodeDiagnostics reads the diagnostics from pulumi import --json output.
+func decodeDiagnostics(out []byte) ([]Diagnostic, error) {
+	i := bytes.IndexByte(out, '{')
+	if i < 0 {
+		return nil, fmt.Errorf("no JSON in pulumi output")
+	}
+	var doc struct {
+		Diagnostics []Diagnostic `json:"diagnostics"`
+	}
+	if err := json.NewDecoder(bytes.NewReader(out[i:])).Decode(&doc); err != nil {
+		return nil, fmt.Errorf("decoding pulumi output: %w", err)
+	}
+	return doc.Diagnostics, nil
+}
+
+// CheckFailure is a resource whose read failed in a preview-only import. Key
+// is zero when the error is not about one resource, e.g. the provider
+// could not start; it then applies to every resource in the batch.
 type CheckFailure struct {
 	Key ResourceKey
 	ID  string
@@ -61,8 +90,8 @@ func MissingPermission(errText string) string {
 }
 
 // Check runs a preview-only import of file's resources in batches and
-// returns the resources whose read fails. A batch that fails is retried one
-// resource at a time, so each failure is tied to its resource.
+// returns the resources whose read fails, matched by URN from the preview's
+// diagnostics.
 func Check(ctx context.Context, p Previewer, file *ImportFile, batchSize int, progress io.Writer) []CheckFailure {
 	if batchSize <= 0 {
 		batchSize = DefaultBatchSize
@@ -82,39 +111,78 @@ func Check(ctx context.Context, p Previewer, file *ImportFile, batchSize int, pr
 		if progress != nil {
 			fmt.Fprintf(progress, "Checking batch %d/%d (%d resources)\n", start/batchSize+1, batches, len(batch))
 		}
-		if p.PreviewBatch(ctx, withComponents(components, batch...), file.NameTable) == nil {
+		diags, err := p.PreviewBatch(ctx, withComponents(components, batch...), file.NameTable)
+		if err == nil {
 			continue
 		}
-		for _, r := range batch {
-			err := p.PreviewBatch(ctx, withComponents(components, r), file.NameTable)
-			if err == nil {
-				continue
-			}
-			text := err.Error()
-			failures = append(failures, CheckFailure{
-				Key: keyOf(r), ID: r.ID, Permission: MissingPermission(text), Err: firstErrorLine(text),
-			})
-		}
+		failures = append(failures, batchFailures(batch, diags, err)...)
 	}
 	return failures
 }
 
-// firstErrorLine picks the most useful line of a pulumi error: the first
-// that mentions an error, else the first non-empty one.
-func firstErrorLine(text string) string {
-	var first string
-	for _, l := range strings.Split(text, "\n") {
-		// Progress rows start with an operation symbol such as "=" or "+".
-		l = strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(l), "=+-~ "))
-		if l == "" {
+// batchFailures ties a failed preview's error diagnostics to the resources
+// they name. When none names a resource, the failure is reported once for
+// the batch.
+func batchFailures(batch []*optimport.ImportResource, diags []Diagnostic, err error) []CheckFailure {
+	byKey := map[ResourceKey][]string{}
+	var general []string
+	for _, d := range diags {
+		if d.Severity != "error" {
 			continue
 		}
-		if first == "" {
-			first = l
-		}
-		if strings.Contains(strings.ToLower(l), "error") && !strings.HasPrefix(l, "code:") {
-			return l
+		if k, ok := keyFromURN(d.URN); ok {
+			byKey[k] = append(byKey[k], d.Message)
+		} else {
+			general = append(general, d.Message)
 		}
 	}
-	return first
+	var failures []CheckFailure
+	for _, r := range batch {
+		msgs := byKey[keyOf(r)]
+		if len(msgs) == 0 {
+			continue
+		}
+		failures = append(failures, CheckFailure{
+			Key: keyOf(r), ID: r.ID,
+			Permission: MissingPermission(strings.Join(msgs, "\n")),
+			Err:        cleanMessage(msgs[0]),
+		})
+	}
+	if len(failures) > 0 {
+		return failures
+	}
+	text := err.Error()
+	if len(general) > 0 {
+		text = strings.Join(general, "\n")
+	}
+	return []CheckFailure{{Permission: MissingPermission(text), Err: cleanMessage(text)}}
+}
+
+// keyFromURN returns the type and name a resource URN ends with. A child's
+// type segment lists its parents' types first, separated by "$".
+func keyFromURN(urn string) (ResourceKey, bool) {
+	parts := strings.Split(urn, "::")
+	if len(parts) < 4 || !strings.HasPrefix(urn, "urn:pulumi:") {
+		return ResourceKey{}, false
+	}
+	typ := parts[len(parts)-2]
+	if i := strings.LastIndex(typ, "$"); i >= 0 {
+		typ = typ[i+1:]
+	}
+	return ResourceKey{Type: typ, Name: parts[len(parts)-1]}, true
+}
+
+// cleanMessage returns a diagnostic's first line without the "error:"
+// prefix and the bridge's source-location prefix. A multi-error list
+// ("1 error occurred:\n\t* ...") is joined onto that line first.
+func cleanMessage(msg string) string {
+	msg = strings.TrimSpace(strings.ReplaceAll(msg, "\n\t* ", " "))
+	if i := strings.IndexByte(msg, '\n'); i >= 0 {
+		msg = msg[:i]
+	}
+	msg = strings.TrimSpace(strings.TrimPrefix(msg, "error:"))
+	if _, rest, ok := strings.Cut(msg, "sdk.helper_schema: "); ok {
+		msg = rest
+	}
+	return msg
 }

@@ -327,7 +327,11 @@ func runImportCheck(cmd *cobra.Command, imp batchimport.Importer, file *batchimp
 	fmt.Fprintf(w, "Reads that failed: %d\n", len(failures))
 	perms := map[string]bool{}
 	for _, f := range failures {
-		fmt.Fprintf(w, "  %s %s (%s)\n", f.Key.Type, f.Key.Name, f.ID)
+		if f.Key == (batchimport.ResourceKey{}) {
+			fmt.Fprintln(w, "  every resource in a batch (the error names no resource)")
+		} else {
+			fmt.Fprintf(w, "  %s %s (%s)\n", f.Key.Type, f.Key.Name, f.ID)
+		}
 		if f.Permission != "" {
 			fmt.Fprintf(w, "    missing permission: %s\n", f.Permission)
 			perms[f.Permission] = true
@@ -343,5 +347,5 @@ func runImportCheck(cmd *cobra.Command, imp batchimport.Importer, file *batchimp
 	}
 	cmd.SilenceUsage = true
 	cmd.SilenceErrors = true
-	return fmt.Errorf("%d resource(s) cannot be read", len(failures))
+	return fmt.Errorf("%d read(s) failed", len(failures))
 }

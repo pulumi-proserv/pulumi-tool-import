@@ -454,7 +454,8 @@ error names one (Azure `AuthorizationFailed`, AWS `not authorized to
 perform`), so a read-only identity's gaps show up before import. For
 example, pulumi-azure reads a web app through
 `Microsoft.Web/sites/config/list/action`, which Azure's built-in Reader role
-doesn't include.
+doesn't include. An error that names no resource, such as invalid
+credentials, is reported once for its batch.
 
 A single malformed import ID fails a whole `pulumi import` deployment, but
 already-succeeded steps are committed to state and not rolled back. When a batch
