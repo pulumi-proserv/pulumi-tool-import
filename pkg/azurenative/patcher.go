@@ -392,7 +392,7 @@ func publishingUsername(typ, id string) string {
 // path, and its ARM type from the path's literal segments after the last
 // "providers".
 func resourceSelf(res *Resource, m providers.Match) armSelf {
-	src, _ := m.Source.(providers.ImportFileSource)
+	src, _ := m.Source.(providers.ProgramSource)
 	if src.ID == "" {
 		return armSelf{}
 	}

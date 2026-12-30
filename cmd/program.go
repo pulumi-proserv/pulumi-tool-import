@@ -178,7 +178,7 @@ cloud's value.
 				s.Azurerm = nil
 			}
 			out, result, err := pkg.PatchStateFromPreview(stateData, preview,
-				pkg.NewImportFilePatchRegistry(s, pkg.BuiltinFieldData()))
+				pkg.NewProgramPatchRegistry(s, pkg.BuiltinFieldData()))
 			if err != nil {
 				return err
 			}

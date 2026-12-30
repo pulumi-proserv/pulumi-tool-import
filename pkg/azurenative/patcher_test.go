@@ -352,7 +352,7 @@ func compareWithID(t *testing.T, typ, id string, inputs, program obj) providers.
 	t.Helper()
 	p := &Patcher{Meta: testMetadata(t), Version: "3.27.0"}
 	c, err := p.Compare(context.Background(), providers.CompareRequest{
-		Match:   providers.Match{URN: "urn:pulumi:s::p::" + typ + "::r", Type: typ, Source: providers.ImportFileSource{ID: id}},
+		Match:   providers.Match{URN: "urn:pulumi:s::p::" + typ + "::r", Type: typ, Source: providers.ProgramSource{ID: id}},
 		Inputs:  inputs,
 		Program: program,
 	})

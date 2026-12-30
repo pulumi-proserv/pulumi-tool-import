@@ -26,7 +26,7 @@ import (
 
 const bridgedDBType = "azure:mssql/database:Database"
 
-func bridgedImportFileFields() *FieldsFile {
+func bridgedProgramFields() *FieldsFile {
 	return &FieldsFile{Fields: map[string]FieldCategory{
 		bridgedDBType: {NotRead: map[string]FieldInfo{
 			"sampleName":         {},
@@ -37,9 +37,9 @@ func bridgedImportFileFields() *FieldsFile {
 	}}
 }
 
-// bridgedImportFileState is a pulumi-azure database as "pulumi import" left
-// it: Read never returns the fields in bridgedImportFileFields.
-func bridgedImportFileState(t *testing.T) ([]byte, string) {
+// bridgedProgramState is a pulumi-azure database as "pulumi import" left
+// it: Read never returns the fields in bridgedProgramFields.
+func bridgedProgramState(t *testing.T) ([]byte, string) {
 	t.Helper()
 	provURN := anStack + "pulumi:providers:azure::default_6_40_2"
 	dbURN := anStack + bridgedDBType + "::db"
@@ -75,7 +75,7 @@ func patchedInputs(t *testing.T, out []byte, urn string) map[string]interface{} 
 // patch writes only schema defaults and reports every other program value.
 func TestPatchStateFromPreview_BridgedReportsUnreturnedProgramValues(t *testing.T) {
 	t.Parallel()
-	stateData, dbURN := bridgedImportFileState(t)
+	stateData, dbURN := bridgedProgramState(t)
 	preview := anPreview(t, step(dbURN, map[string]interface{}{
 		"name":               "appdb",
 		"sampleName":         "AdventureWorksLT",
@@ -84,7 +84,7 @@ func TestPatchStateFromPreview_BridgedReportsUnreturnedProgramValues(t *testing.
 	}))
 
 	out, result, err := PatchStateFromPreview(stateData, preview,
-		NewImportFilePatchRegistry(azureNativeTestStrategy(t), bridgedImportFileFields()))
+		NewProgramPatchRegistry(azureNativeTestStrategy(t), bridgedProgramFields()))
 	require.NoError(t, err)
 
 	assert.Empty(t, result.Unsupported)
@@ -111,11 +111,11 @@ func TestPatchStateFromPreview_BridgedReportsUnreturnedProgramValues(t *testing.
 // anyway, so it's written, from the program.
 func TestPatchStateFromPreview_BridgedWritesProgramValueEqualToDefault(t *testing.T) {
 	t.Parallel()
-	stateData, dbURN := bridgedImportFileState(t)
+	stateData, dbURN := bridgedProgramState(t)
 	preview := anPreview(t, step(dbURN, map[string]interface{}{"name": "appdb", "createMode": "Default"}))
 
 	out, result, err := PatchStateFromPreview(stateData, preview,
-		NewImportFilePatchRegistry(azureNativeTestStrategy(t), bridgedImportFileFields()))
+		NewProgramPatchRegistry(azureNativeTestStrategy(t), bridgedProgramFields()))
 	require.NoError(t, err)
 
 	assert.Equal(t, "Default", patchedInputs(t, out, dbURN)["createMode"])
@@ -130,11 +130,11 @@ func TestPatchStateFromPreview_BridgedWritesProgramValueEqualToDefault(t *testin
 // default isn't written in its place.
 func TestPatchStateFromPreview_BridgedReportsProgramValueOtherThanDefault(t *testing.T) {
 	t.Parallel()
-	stateData, dbURN := bridgedImportFileState(t)
+	stateData, dbURN := bridgedProgramState(t)
 	preview := anPreview(t, step(dbURN, map[string]interface{}{"name": "appdb", "createMode": "Copy"}))
 
 	out, result, err := PatchStateFromPreview(stateData, preview,
-		NewImportFilePatchRegistry(azureNativeTestStrategy(t), bridgedImportFileFields()))
+		NewProgramPatchRegistry(azureNativeTestStrategy(t), bridgedProgramFields()))
 	require.NoError(t, err)
 
 	_, has := patchedInputs(t, out, dbURN)["createMode"]
@@ -146,10 +146,10 @@ func TestPatchStateFromPreview_BridgedReportsProgramValueOtherThanDefault(t *tes
 
 func TestPatchStateFromPreview_BridgedWithoutRegistryStaysUnsupported(t *testing.T) {
 	t.Parallel()
-	stateData, dbURN := bridgedImportFileState(t)
+	stateData, dbURN := bridgedProgramState(t)
 	preview := anPreview(t, step(dbURN, map[string]interface{}{"sampleName": "AdventureWorksLT"}))
 
-	_, result, err := PatchStateFromPreview(stateData, preview, NewImportFileRegistry(azureNativeTestStrategy(t)))
+	_, result, err := PatchStateFromPreview(stateData, preview, NewProgramRegistry(azureNativeTestStrategy(t)))
 	require.NoError(t, err)
 	assert.Equal(t, []string{dbURN + ": azure state patching not supported from the program; state left as imported"},
 		result.Unsupported)
@@ -157,14 +157,14 @@ func TestPatchStateFromPreview_BridgedWithoutRegistryStaysUnsupported(t *testing
 
 func TestPatchStateFromPreview_BridgedFalsyDefaultSuppressionUsesProviderVersion(t *testing.T) {
 	t.Parallel()
-	stateData, dbURN := bridgedImportFileState(t)
-	fields := bridgedImportFileFields()
+	stateData, dbURN := bridgedProgramState(t)
+	fields := bridgedProgramFields()
 	fields.Fields[bridgedDBType].NotRead["ledgerEnabled"] = FieldInfo{Default: false}
 	fields.FalsyDefaultSuppression = map[string]string{"azure": "6.0.0"}
 	preview := anPreview(t, step(dbURN, map[string]interface{}{"name": "appdb"}))
 
 	out, result, err := PatchStateFromPreview(stateData, preview,
-		NewImportFilePatchRegistry(azureNativeTestStrategy(t), fields))
+		NewProgramPatchRegistry(azureNativeTestStrategy(t), fields))
 	require.NoError(t, err)
 
 	_, has := patchedInputs(t, out, dbURN)["ledgerEnabled"]

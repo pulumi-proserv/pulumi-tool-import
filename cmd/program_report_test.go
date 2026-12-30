@@ -79,3 +79,31 @@ func TestWriteCorrectionsJSON(t *testing.T) {
 	assert.Equal(t, "siteConfig.phpVersion", got.Resources[0].Differences[0].Path)
 	assert.Equal(t, "5.6", got.Resources[0].Differences[0].Imported)
 }
+
+// A resource with only a removed placeholder and a note still appears in both
+// reports: those lines are the only sign that an input is missing.
+func TestCorrectionReports_DropAndNoteOnly(t *testing.T) {
+	t.Parallel()
+	const note = "subscriptionId left unset: the program's value is secret in the preview"
+	in := &pkg.PatchStateResult{Patched: 1, Resources: []pkg.ResourceCorrections{{
+		URN:   "urn:p",
+		Type:  "pulumi:providers:azure",
+		Drops: []providers.FieldChange{{Path: "subscriptionId", Value: "[secret]", Reason: "saved-placeholder", Evidence: "secret"}},
+		Notes: []string{note},
+	}}}
+
+	var buf bytes.Buffer
+	printCorrections(&buf, in)
+	assert.Contains(t, buf.String(), "drop    subscriptionId (saved-placeholder, secret)")
+	assert.Contains(t, buf.String(), "note    "+note)
+
+	path := filepath.Join(t.TempDir(), "report.json")
+	require.NoError(t, writeCorrectionsJSON(path, in))
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	var got pkg.PatchStateResult
+	require.NoError(t, json.Unmarshal(data, &got))
+	require.Len(t, got.Resources, 1)
+	assert.Equal(t, []string{note}, got.Resources[0].Notes)
+	assert.Equal(t, "subscriptionId", got.Resources[0].Drops[0].Path)
+}

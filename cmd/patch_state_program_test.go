@@ -29,7 +29,7 @@ import (
 // the password or its write-only version, so the built-in field data names
 // both. Nothing can check the program's values for them against Azure, so
 // both are reported and left unset.
-func TestPatchStateImportFile_PulumiAzureNotReadFieldsFromProgram(t *testing.T) {
+func TestPatchStateProgram_PulumiAzureNotReadFieldsFromProgram(t *testing.T) {
 	dir := t.TempDir()
 	const stack = "urn:pulumi:dev::app::"
 	provURN := stack + "pulumi:providers:azure::default_6_40_2"
