@@ -70,6 +70,34 @@ func TestFillUnrecordedInputs_SkipsRedactedSecrets(t *testing.T) {
 	}
 }
 
+// A provider secret that can't be filled means pulumi import created the
+// provider; the report says to create it first.
+func TestFillUnrecordedInputs_SuggestsCreatingProviderFirst(t *testing.T) {
+	raw := fillTestState(t, `[{"urn":"`+provURN+`","type":"pulumi:providers:azure","custom":true}]`)
+	program := map[string]map[string]interface{}{provURN: {"subscriptionId": "[secret]", "clientSecret": "[secret]"}}
+	res := &PatchStateResult{}
+	fillUnrecordedInputs(raw, program, res, true)
+
+	notes := strings.Join(res.Resources[0].Notes, "\n")
+	if strings.Count(notes, "pulumi up --target '"+provURN+"'") != 1 {
+		t.Fatalf("want one create-first note: %s", notes)
+	}
+}
+
+// A recorded provider secret is kept, so there is nothing to suggest.
+func TestFillUnrecordedInputs_NoCreateFirstNoteWhenRecorded(t *testing.T) {
+	raw := fillTestState(t, `[{"urn":"`+provURN+`","type":"pulumi:providers:azure","custom":true,"inputs":{"subscriptionId":"sub"}}]`)
+	res := &PatchStateResult{}
+	fillUnrecordedInputs(raw, map[string]map[string]interface{}{provURN: {"subscriptionId": "[secret]"}}, res, true)
+	for _, rc := range res.Resources {
+		for _, n := range rc.Notes {
+			if strings.Contains(n, "pulumi up --target") {
+				t.Fatalf("unexpected note: %s", n)
+			}
+		}
+	}
+}
+
 // An input unknown at preview time (here, an ID of a resource not yet
 // imported) must not be recorded as if it were the real value.
 func TestFillUnrecordedInputs_SkipsUnknowns(t *testing.T) {

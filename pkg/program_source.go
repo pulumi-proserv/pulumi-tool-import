@@ -414,6 +414,7 @@ func fillUnrecordedInputs(resourcesRaw []interface{}, program map[string]map[str
 		}
 		var added, dropped []providers.FieldChange
 		var notes []string
+		createFirstNoted := false
 		for _, k := range sortedMapKeys(inputs) {
 			if kind := placeholderKind(inputs[k]); kind != "" {
 				dropped = append(dropped, providers.FieldChange{Path: k, Value: inputs[k],
@@ -433,6 +434,10 @@ func fillUnrecordedInputs(resourcesRaw []interface{}, program map[string]map[str
 					outcome = "keeps its recorded value"
 				}
 				notes = append(notes, fmt.Sprintf("%s %s: the program's value is %s in the preview", k, outcome, kind))
+				if provider && !has && !createFirstNoted {
+					notes = append(notes, providerCreateFirstNote(urn))
+					createFirstNoted = true
+				}
 				continue
 			}
 			inputs[k] = want
@@ -455,6 +460,15 @@ func fillUnrecordedInputs(resourcesRaw []interface{}, program map[string]map[str
 		result.Resources = append(result.Resources, ResourceCorrections{URN: urn, Type: typ,
 			Adds: added, Drops: dropped, Notes: notes})
 	}
+}
+
+// providerCreateFirstNote explains a provider input that can't be filled.
+// pulumi import creates a provider that isn't in state yet from the import
+// file, without the program's settings. Created first by the program, it
+// records them all, secrets included, and needs no patch.
+func providerCreateFirstNote(urn string) string {
+	return fmt.Sprintf("the provider was probably created by pulumi import; create providers first with "+
+		"pulumi up --target '%s', then import", urn)
 }
 
 // placeholderKind reports whether v holds, at any depth, a value the preview
