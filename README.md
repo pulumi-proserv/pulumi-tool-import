@@ -136,7 +136,7 @@ pulumi plugin run import -- resolve tf \
   --digest /tmp/digest.json --import-file import.json \
   --mapping-file mappings.yaml --out imports-ready.json
 
-# 4. Inspect and run the batched import (at every stack size)
+# 4. Check the plan and that every resource can be read, then run the batched import
 pulumi plugin run import -- import \
   --file imports-ready.json --project-dir . --stack "$STACK" --dry-run
 pulumi plugin run import -- import \
@@ -432,7 +432,7 @@ resource that failed — instead of aborting the whole run on the first bad ID.
 Use this command for Terraform and CloudFormation migrations at every stack size.
 
 ```bash
-# Inspect the plan without importing
+# Print the plan and check that every resource can be read, without importing
 pulumi plugin run import -- import \
   --file imports-ready.json --project-dir . --stack my-org/myproject/dev --dry-run
 
@@ -440,6 +440,17 @@ pulumi plugin run import -- import \
 pulumi plugin run import -- import \
   --file imports-ready.json --project-dir . --stack my-org/myproject/dev --batch-size 50
 ```
+
+`--dry-run` prints the batch plan, then runs `pulumi import --preview-only`
+in batches: the provider reads
+each resource as the real import would, and nothing is written. It lists the
+resources whose read fails, with the missing permission when the cloud's
+error names one (Azure `AuthorizationFailed`, AWS `not authorized to
+perform`), so a read-only identity's gaps show up before import. For
+example, pulumi-azure reads a web app through
+`Microsoft.Web/sites/config/list/action`, which Azure's built-in Reader role
+doesn't include. An error that names no resource, such as invalid
+credentials, is reported once for its batch.
 
 A single malformed import ID fails a whole `pulumi import` deployment, but
 already-succeeded steps are committed to state and not rolled back. When a batch

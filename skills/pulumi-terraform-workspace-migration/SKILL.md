@@ -311,7 +311,7 @@ or an interruption resumes rather than starts over:
 
     pulumi plugin run import -- import \
       --file .import/imports-ready.json \
-      --project-dir . --stack "<org>/<project>/<stack>" --dry-run   # inspect the plan
+      --project-dir . --stack "<org>/<project>/<stack>" --dry-run   # plan + read every resource; needs cloud credentials
     pulumi plugin run import -- import \
       --file .import/imports-ready.json \
       --project-dir . --stack "<org>/<project>/<stack>"

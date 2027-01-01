@@ -15,6 +15,7 @@
 package batchimport
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -61,6 +62,39 @@ func (s *stackImporter) ImportBatch(
 		optimport.ErrorProgressStreams(os.Stderr),
 	)
 	return err
+}
+
+// PreviewBatch runs pulumi import --preview-only for the given resources and
+// returns the engine's diagnostics. The provider reads each one; state is
+// unchanged.
+//
+// The automation API has no option for import's --json flag, so it is set
+// with PULUMI_OPTION_JSON, the environment variable the CLI reads for it,
+// and stdout is collected even when the preview fails.
+func (s *stackImporter) PreviewBatch(
+	ctx context.Context,
+	rs []*optimport.ImportResource,
+	nameTable map[string]string,
+) ([]Diagnostic, error) {
+	ws := s.stack.Workspace()
+	ws.SetEnvVar("PULUMI_OPTION_JSON", "true")
+	defer ws.UnsetEnvVar("PULUMI_OPTION_JSON")
+	var stdout bytes.Buffer
+	_, err := s.stack.ImportResources(ctx,
+		optimport.Resources(rs),
+		optimport.NameTable(nameTable),
+		optimport.Protect(false),
+		optimport.GenerateCode(false),
+		optimport.PreviewOnly(true),
+		optimport.ProgressStreams(&stdout),
+	)
+	diags, decodeErr := decodeDiagnostics(stdout.Bytes())
+	if err != nil && decodeErr != nil {
+		// No JSON to explain the failure, e.g. the CLI failed before the
+		// preview started: return the CLI's own error.
+		return nil, err
+	}
+	return diags, err
 }
 
 // ExistingResources reads the stack's current resources.

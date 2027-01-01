@@ -159,7 +159,8 @@ individually to identify exactly which import IDs are bad. A bare
 error does not say which resources landed.
 
 ```bash
-# Inspect the plan first
+# Print the plan and read every resource without importing. This needs cloud
+# credentials, like the import (wrap in `pulumi env run <esc-env> --` for ESC)
 pulumi plugin run import -- import \
   --file .import/imports-ready.json \
   --project-dir . --stack "<org>/<project>/<stack>" --dry-run

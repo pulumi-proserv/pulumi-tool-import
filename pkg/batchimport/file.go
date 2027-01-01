@@ -43,6 +43,9 @@ func LoadImportFile(path string) (*ImportFile, error) {
 	return &f, nil
 }
 
+// KeyOf returns the resource's type and name.
+func KeyOf(r *optimport.ImportResource) ResourceKey { return keyOf(r) }
+
 // keyOf builds the ResourceKey identifying an import entry.
 func keyOf(r *optimport.ImportResource) ResourceKey {
 	return ResourceKey{Type: r.Type, Name: r.Name}
